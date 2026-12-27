@@ -1,0 +1,10 @@
+# Rust / Tauri build artifacts
+/src-tauri/target/
+/src-tauri/gen/
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp

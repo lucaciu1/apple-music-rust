@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iTunes — Rust Edition</title>
+  <link rel="icon" type="image/png" href="icons/itunes4.png" />
+  <link rel="stylesheet" href="styles/main.css" />
+  <link rel="stylesheet" href="styles/itunes-theme.css" />
+  <script src="vendor/hls.min.js"></script>
+  <script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" async></script>
+</head>
+<body class="theme-itunes light-mode is-idle">
+  <!-- Dynamic Ambient Glow Backdrop -->
+  <div id="ambient-backdrop" class="ambient-backdrop">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+  </div>
+
+  <div id="app-shell" class="app-shell">
+    <!-- Top Chrome Band: Translucent Bar in Modern / Brushed Metal Deck in Classic iTunes -->
+    <div class="chrome-band">
+      <div class="itunes-drag-bar" data-tauri-drag-region></div>
+      <header class="titlebar">
+        <div class="titlebar-left">
+          <div class="brand-pill" data-tauri-drag-region>
+            <span class="brand-dot"></span>
+            <img class="brand-itunes-icon" src="icons/itunes4.png" alt="" />
+            <span class="brand-text brand-modern">Music</span>
+            <span class="brand-text brand-itunes">iTunes</span>
+            <span class="rust-badge">RUST</span>
+          </div>
+          <div class="nav-arrows">
+            <button id="btn-nav-back" class="icon-btn" title="Back" disabled aria-label="Back">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="titlebar-center">
+          <div class="search-wrap-itunes">
+            <div class="search-box">
+              <svg class="mod-search-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+              <img class="itunes-search-lens" src="icons/itunes4/search-lens.png" alt="" />
+              <input id="global-search-input" type="text" placeholder="Search Music, albums, artists..." autocomplete="off" />
+              <kbd>Ctrl K</kbd>
+            </div>
+            <span class="itunes-caption">Search Music</span>
+          </div>
+          <button id="btn-browse-iris" class="itunes-browse-btn" title="Animated Cover Studio &amp; Browse" aria-label="Browse">
+            <span class="iris-sphere"></span>
+            <span class="itunes-caption">Studio</span>
+          </button>
+        </div>
+
+        <div class="titlebar-right">
+          <div class="titlebar-actions">
+            <button id="btn-mini-player" class="pill-btn subtle" title="Toggle Mini Player (Ctrl+M)" aria-label="Toggle Mini Player">
+              <span id="mini-btn-icon">◱</span>
+              <span id="mini-btn-label">Mini</span>
+            </button>
+            <button id="btn-dark-mode" class="pill-btn subtle theme-toggle-btn" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+              <span id="dark-mode-icon" class="dark-mode-icon">☾</span>
+              <span id="dark-mode-label">Dark</span>
+            </button>
+            <button id="btn-account-pill" class="pill-btn subtle" title="Apple Music Account &amp; Token Login">
+              <span id="account-dot" class="account-dot"></span>
+              <span id="account-label">Sign In</span>
+            </button>
+            <button id="btn-open-apple-web" class="pill-btn subtle" title="Open Apple Music Web / MusicKit Sign-In">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.05.62-2.71 1.4-.59.68-1.1 1.78-.96 2.84 1.04.08 2.07-.52 2.71-1.3z"/></svg>
+              <span>Web Player</span>
+            </button>
+          </div>
+          <div class="win-controls">
+            <button id="win-min" class="win-btn win-min" title="Minimize" aria-label="Minimize"><span class="win-glyph">─</span></button>
+            <button id="win-max" class="win-btn win-max" title="Maximize" aria-label="Maximize"><span class="win-glyph">□</span></button>
+            <button id="win-close" class="win-btn win-close close" title="Close" aria-label="Close"><span class="win-glyph">✕</span></button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Floating Capsule (Modern) / Brushed LCD & Transport Deck (Classic iTunes) -->
+      <footer class="player-bar">
+        <div class="itunes-lcd-backdrop" aria-hidden="true">
+          <div class="lcd-idle-apple">
+            <svg class="lcd-apple-svg" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.05.62-2.71 1.4-.59.68-1.1 1.78-.96 2.84 1.04.08 2.07-.52 2.71-1.3z"/></svg>
+            <img class="lcd-apple-img" src="icons/itunes4/lcd-apple.png" alt="" />
+          </div>
+        </div>
+
+        <div class="player-track">
+          <div id="mini-cover-slot" class="mini-cover-slot" title="Expand Now Playing Stage"></div>
+          <div class="player-meta">
+            <div id="np-title" class="np-title">Nothing Playing</div>
+            <div id="np-artist" class="np-artist">Select a track or browse Apple Music</div>
+          </div>
+          <button id="btn-np-fav" class="icon-btn" title="Favorite" aria-label="Favorite">♡</button>
+        </div>
+
+        <div class="player-center">
+          <div class="transport-row">
+            <button id="btn-shuffle" class="icon-btn small" title="Shuffle" aria-label="Shuffle">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+            </button>
+            <button id="btn-prev" class="icon-btn transport-btn" title="Previous" aria-label="Previous">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button id="btn-play-pause" class="play-circle-btn" title="Play / Pause" aria-label="Play or Pause">
+              <svg id="icon-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="icon-pause" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:none"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            </button>
+            <button id="btn-next" class="icon-btn transport-btn" title="Next" aria-label="Next">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+            </button>
+            <button id="btn-repeat" class="icon-btn small" title="Repeat" aria-label="Repeat">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            </button>
+          </div>
+          <div class="scrubber-row">
+            <span id="time-current" class="time-label">0:00</span>
+            <div id="seek-scrubber" class="fluid-scrubber" role="slider" aria-label="Seek">
+              <div class="scrubber-track">
+                <div class="scrubber-fill"></div>
+              </div>
+              <div class="scrubber-thumb"></div>
+            </div>
+            <span id="time-remaining" class="time-label">-0:00</span>
+          </div>
+        </div>
+
+        <div class="player-right">
+          <div class="volume-wrap">
+            <svg class="vol-min-svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M7 9v6h4l5 5V4l-5 5H7z"/></svg>
+            <span class="it-vol-icon it-vol-min" aria-hidden="true"></span>
+            <div id="volume-scrubber" class="fluid-scrubber vol" role="slider" aria-label="Volume">
+              <div class="scrubber-track">
+                <div class="scrubber-fill" style="width:85%"></div>
+              </div>
+              <div class="scrubber-thumb" style="left:85%"></div>
+            </div>
+            <svg class="vol-max-icon vol-max-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+            <span class="it-vol-icon it-vol-max" aria-hidden="true"></span>
+          </div>
+          <button id="btn-open-lyrics" class="icon-btn" title="Lyrics &amp; Motion Stage" aria-label="Lyrics">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </button>
+          <button id="btn-fullscreen" class="icon-btn" title="Full-Screen Animated Cover" aria-label="Expand">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <div class="workspace">
+      <!-- Heavier Translucent Sidebar (Modern) / Classic Source List (iTunes) -->
+      <aside class="sidebar">
+        <div class="sidebar-source-bar">Source</div>
+        <div class="sidebar-section">
+          <div class="sidebar-heading">Store &amp; Motion</div>
+          <button class="nav-item active" data-view="home">
+            <svg class="mod-nav-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="10,8 16,12 10,16" fill="currentColor" stroke="none"/></svg>
+            <img class="it-src-icon" src="icons/itunes4/src-radio.png" alt="" />
+            <span>Listen Now</span>
+          </button>
+          <button class="nav-item" data-view="search">
+            <svg class="mod-nav-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <img class="it-src-icon it-src-badge" src="icons/itunes4/badge-store.png" alt="" />
+            <span>Music Store</span>
+          </button>
+          <button class="nav-item" data-view="covers">
+            <svg class="mod-nav-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9.5 8.5l6 3.5-6 3.5z" fill="currentColor"/></svg>
+            <img class="it-src-icon" src="icons/itunes4/browse-iris-normal.png" alt="" />
+            <span>Motion Studio</span>
+            <span id="badge-cover-count" class="nav-badge">0</span>
+          </button>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="sidebar-heading">Library</div>
+          <button class="nav-item" data-view="recents">
+            <svg class="mod-nav-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+            <img class="it-src-icon" src="icons/itunes4/src-smart.png" alt="" />
+            <span>Recently Added</span>
+          </button>
+          <button class="nav-item" data-view="songs">
+            <svg class="mod-nav-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <img class="it-src-icon" src="icons/itunes4/src-library.png" alt="" />
+            <span>Songs</span>
+            <span id="badge-song-count" class="nav-badge">0</span>
+          </button>
+          <button class="nav-item" data-view="albums">
+            <svg class="mod-nav-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+            <img class="it-src-icon" src="icons/itunes4/src-cd.png" alt="" />
+            <span>Albums</span>
+          </button>
+          <button class="nav-item" data-view="artists">
+            <svg class="mod-nav-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
+            <img class="it-src-icon" src="icons/itunes4/src-playlist.png" alt="" />
+            <span>Artists</span>
+          </button>
+          <button class="nav-item" data-view="favorites">
+            <svg class="mod-nav-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-9.5-9C.5 8.5 3 4.5 7 4.5c2.2 0 3.9 1.2 5 2.7 1.1-1.5 2.8-2.7 5-2.7 4 0 6.5 4 4.5 7.5-2.5 4.5-9.5 9-9.5 9z"/></svg>
+            <img class="it-src-icon" src="icons/itunes4/src-smart.png" alt="" />
+            <span>Favorites</span>
+          </button>
+          <button class="nav-item" data-view="unreleased">
+            <svg class="mod-nav-svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+            <img class="it-src-icon" src="icons/itunes4/src-playlist.png" alt="" />
+            <span>Cloud &amp; Unreleased</span>
+            <span id="badge-unreleased-count" class="nav-badge">0</span>
+          </button>
+        </div>
+
+        <div class="sidebar-section">
+          <div class="sidebar-heading-row">
+            <span class="sidebar-heading">Playlists</span>
+            <button id="btn-new-playlist" class="mini-plus" title="New Playlist">+</button>
+          </div>
+          <div id="sidebar-playlists" class="sidebar-playlists"></div>
+        </div>
+
+        <div id="sidebar-apple-section" class="sidebar-section hidden">
+          <div class="sidebar-heading">Apple Music Playlists</div>
+          <div id="sidebar-apple-playlists" class="sidebar-playlists"></div>
+        </div>
+
+        <div class="sidebar-footer">
+          <button id="btn-add-folder" class="sidebar-action-btn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <span>Add Music Folder</span>
+          </button>
+          <button id="btn-sync-apple" class="sidebar-action-btn accent">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            <span>Sync Apple Library</span>
+          </button>
+          <button class="nav-item compact" data-view="settings">
+            <svg class="mod-nav-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74 0-1.25.4-1.51 1z"/></svg>
+            <img class="it-src-icon" src="icons/itunes4/src-smart.png" alt="" />
+            <span>Settings &amp; Account</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Scrollable Viewport -->
+      <main id="main-content" class="main-content"></main>
+
+      <!-- Classic OG iTunes 4 In-Window Visualizer Stage (Ctrl+T / Flower Button) -->
+      <div id="it-visualizer-stage" class="it-visualizer-stage hidden" aria-hidden="true">
+        <canvas id="it-viz-canvas" class="it-viz-canvas"></canvas>
+        <div id="it-viz-info" class="it-viz-info">
+          <img id="it-viz-art" class="it-viz-art" alt="" />
+          <div class="it-viz-meta">
+            <div id="it-viz-title" class="it-viz-title">iTunes Visualizer</div>
+            <div id="it-viz-artist" class="it-viz-artist"></div>
+            <div id="it-viz-album" class="it-viz-album"></div>
+          </div>
+        </div>
+        <div id="it-viz-status" class="it-viz-status"></div>
+        <div class="it-viz-hud">
+          <div class="it-viz-size-seg" role="group" aria-label="Visualizer Size">
+            <button type="button" data-viz-size="small" title="Small (Retro Crisp)">S</button>
+            <button type="button" data-viz-size="medium" title="Medium">M</button>
+            <button type="button" data-viz-size="large" class="active" title="Large (Full Res)">L</button>
+          </div>
+          <button type="button" data-viz-action="mode" title="Next Visual Mode (M)">Mode</button>
+          <button type="button" data-viz-action="palette" title="Next Color Palette (C)">Colors</button>
+          <button type="button" data-viz-action="info" title="Show Track Info (I)">Info</button>
+          <button type="button" id="it-viz-fs" title="Full Screen Visualizer (F)">⛶ Full</button>
+          <button type="button" id="it-viz-close" title="Turn Visualizer Off (Ctrl+T)">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Classic iTunes Bottom Brushed Metal Status Bar -->
+    <div class="itunes-statusbar">
+      <div class="it-status-group">
+        <button id="it-btn-add-pl" class="it-bevel-btn it-sprite-btn" title="New Playlist" aria-label="New Playlist"></button>
+        <button id="it-btn-shuffle" class="it-bevel-btn it-sprite-btn" title="Shuffle" aria-label="Shuffle"></button>
+        <button id="it-btn-repeat" class="it-bevel-btn it-sprite-btn" title="Repeat" aria-label="Repeat"></button>
+      </div>
+      <div id="itunes-status-text" class="it-status-readout">iTunes — Rust Edition</div>
+      <div class="it-status-group">
+        <button id="it-btn-replay" class="it-bevel-btn wide" title="Sign in / Connect Apple Music Web Player for Replay minutes">♫ Replay Web</button>
+        <button id="it-btn-lyrics" class="it-bevel-btn it-sprite-btn" title="Lyrics &amp; Stage" aria-label="Lyrics &amp; Stage"></button>
+        <button id="it-btn-expand" class="it-bevel-btn it-sprite-btn" title="Turn Visualizer On/Off (Ctrl+T)" aria-label="Visualizer"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet Dimming Scrim -->
+  <div id="fs-scrim" class="sheet-scrim"></div>
+
+  <!-- Physical Swipeable Full-Screen Now Playing Sheet -->
+  <div id="fullscreen-overlay" class="fullscreen-overlay" aria-hidden="true">
+    <div id="fs-ambient" class="fs-ambient">
+      <img id="fs-backdrop-img" class="fs-backdrop-img" alt="" />
+    </div>
+    <div id="fs-drag-zone" class="fs-drag-zone">
+      <div class="fs-topbar">
+        <div class="fs-topbar-left">
+          <div class="fs-mode-tabs">
+            <button id="fs-tab-split" class="fs-tab active">Lyrics</button>
+            <button id="fs-tab-showcase" class="fs-tab">Artwork Only</button>
+            <button id="fs-tab-visualizer" class="fs-tab">Visualizer</button>
+          </div>
+        </div>
+        <div class="fs-actions">
+          <button id="fs-btn-customize" class="pill-btn subtle">✦ Cover</button>
+          <button id="fs-btn-close" class="icon-btn large" title="Exit Fullscreen (Esc)" aria-label="Close">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fs-body">
+      <div class="fs-art-col">
+        <div id="fs-cover-slot" class="fs-cover-slot"></div>
+        <div class="fs-itunes-console">
+          <div class="fs-lcd-panel">
+            <div class="fs-track-info">
+              <div id="fs-title" class="fs-title">Nothing Playing</div>
+              <div id="fs-subtitle" class="fs-subtitle">Select a track to begin</div>
+            </div>
+            <div class="fs-scrubber-wrap">
+              <span id="fs-time-current" class="time-label">0:00</span>
+              <div id="fs-seek-scrubber" class="fluid-scrubber" role="slider" aria-label="Fullscreen Seek">
+                <div class="scrubber-track">
+                  <div class="scrubber-fill"></div>
+                </div>
+                <div class="scrubber-thumb"></div>
+              </div>
+              <span id="fs-time-remaining" class="time-label">-0:00</span>
+            </div>
+          </div>
+          <div class="fs-transport">
+            <button id="fs-prev" class="icon-btn large" aria-label="Previous">⏮</button>
+            <button id="fs-play" class="play-circle-btn large" aria-label="Play or Pause">▶</button>
+            <button id="fs-next" class="icon-btn large" aria-label="Next">⏭</button>
+          </div>
+          <div class="fs-volume-wrap">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 9v6h4l5 5V4l-5 5H7z"/></svg>
+            <div id="fs-volume-scrubber" class="fluid-scrubber vol" role="slider" aria-label="Fullscreen Volume">
+              <div class="scrubber-track">
+                <div class="scrubber-fill" style="width:85%"></div>
+              </div>
+              <div class="scrubber-thumb" style="left:85%"></div>
+            </div>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div id="fs-visualizer-pane" class="fs-visualizer-pane hidden" aria-hidden="true">
+        <canvas id="fs-viz-canvas" class="it-viz-canvas"></canvas>
+        <div id="fs-viz-info" class="it-viz-info">
+          <img id="fs-viz-art" class="it-viz-art" alt="" />
+          <div class="it-viz-meta">
+            <div id="fs-viz-title" class="it-viz-title">iTunes Visualizer</div>
+            <div id="fs-viz-artist" class="it-viz-artist"></div>
+            <div id="fs-viz-album" class="it-viz-album"></div>
+          </div>
+        </div>
+        <div id="fs-viz-status" class="it-viz-status"></div>
+        <div class="it-viz-hud fs">
+          <div class="it-viz-size-seg" role="group" aria-label="Visualizer Size">
+            <button type="button" data-viz-size="small" title="Small (Retro Crisp)">S</button>
+            <button type="button" data-viz-size="medium" title="Medium">M</button>
+            <button type="button" data-viz-size="large" class="active" title="Large (Full Res)">L</button>
+          </div>
+          <button type="button" data-viz-action="mode" title="Next Visual Mode (M)">Mode</button>
+          <button type="button" data-viz-action="palette" title="Next Color Palette (C)">Colors</button>
+          <button type="button" data-viz-action="auto" title="Toggle Auto-Morph">Auto</button>
+          <button type="button" data-viz-action="info" title="Show Track Info (I)">Info</button>
+        </div>
+      </div>
+
+      <div id="fs-lyrics-col" class="fs-lyrics-col">
+        <div id="fs-lyrics-toolbar" class="fs-lyrics-toolbar hidden">
+          <div class="fs-lyrics-badge-wrap">
+            <span id="fs-lyrics-badge" class="ai-lyrics-badge hidden"></span>
+            <span id="fs-lyrics-provider" class="fs-lyrics-provider"></span>
+          </div>
+          <div class="fs-lyrics-tools">
+            <button id="fs-paste-lyrics-btn" class="pill-btn tiny subtle" title="Paste Plain Lyrics (e.g. from Genius)">📋 Paste Lyrics</button>
+            <button id="fs-ai-lyrics-btn" class="pill-btn tiny accent-outline hidden">✦ Generate AI Lyrics</button>
+            <button id="fs-ai-regen-btn" class="pill-btn tiny subtle hidden" title="Regenerate AI Lyrics">↻ Regenerate</button>
+            <button id="fs-ai-clear-btn" class="pill-btn tiny subtle hidden" title="Clear Cached AI Lyrics">Clear Cache</button>
+          </div>
+        </div>
+        <div id="fs-paste-box" class="fs-paste-box hidden">
+          <div class="fs-paste-hint">Paste plain lyrics from Genius or anywhere — sync timestamps with AI or save as plain lyrics:</div>
+          <textarea id="fs-paste-textarea" class="fs-paste-textarea" rows="8" placeholder="Paste lyrics lines here..."></textarea>
+          <div class="fs-paste-actions">
+            <button id="fs-paste-sync-btn" class="pill-btn tiny primary">✦ Sync with AI</button>
+            <button id="fs-paste-save-btn" class="pill-btn tiny subtle">Save Plain</button>
+            <button id="fs-paste-cancel-btn" class="pill-btn tiny subtle">Cancel</button>
+          </div>
+        </div>
+        <div id="fs-lyrics-container" class="fs-lyrics-container">
+          <div class="lyrics-empty">Play a track to load synced lyrics...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Anchored Animated Cover Studio Modal -->
+  <div id="cover-modal" class="modal-backdrop" aria-hidden="true">
+    <div id="cover-modal-card" class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="cm-heading">Customize Animated Cover</h2>
+          <p id="cm-sub" class="modal-sub">Assign MP4/WebM/GIF/APNG, Apple HLS motion, or audio-reactive shaders</p>
+        </div>
+        <button id="cm-close" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-grid">
+        <div class="cm-preview-col">
+          <div id="cm-preview-slot" class="cm-preview-slot"></div>
+          <div class="cm-badge-row">
+            <span id="cm-active-mode-pill" class="pill-tag">SHADER</span>
+            <button id="cm-remove-rule" class="text-danger-btn" style="display:none">Reset to Default</button>
+          </div>
+        </div>
+
+        <div class="cm-controls-col">
+          <div class="form-group">
+            <label>Apply To</label>
+            <div class="segmented" id="cm-scope-seg">
+              <button type="button" data-scope="album" class="active">Whole Album</button>
+              <button type="button" data-scope="track">This Track Only</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Animation Source</label>
+            <div class="segmented" id="cm-mode-seg">
+              <button type="button" data-mode="video">Video / GIF</button>
+              <button type="button" data-mode="tenor">Tenor GIF</button>
+              <button type="button" data-mode="hls">HLS (.m3u8)</button>
+              <button type="button" data-mode="shader" class="active">Audio Shader</button>
+            </div>
+          </div>
+
+          <div id="cm-panel-video" class="cm-subpanel hidden">
+            <button id="cm-pick-file" class="pill-btn primary full-width">
+              Choose MP4, WebM, MOV, GIF, WebP or APNG...
+            </button>
+            <div id="cm-file-label" class="file-chosen-label">No local file selected yet</div>
+          </div>
+
+          <div id="cm-panel-hls" class="cm-subpanel hidden">
+            <div class="inline-input-row">
+              <input id="cm-hls-url" type="text" placeholder="https://mvod.itunes.apple.com/.../default.m3u8" />
+              <button id="cm-fetch-apple-motion" class="pill-btn subtle">Auto-Fetch Apple</button>
+            </div>
+            <p class="help-text">Supports official Apple Music editorialVideo streams or any custom HLS .m3u8 loop.</p>
+          </div>
+
+          <div id="cm-panel-tenor" class="cm-subpanel hidden">
+            <div class="inline-input-row">
+              <input id="cm-tenor-query" type="text" placeholder="Search Tenor GIFs (album, artist, aesthetic...)" />
+              <button id="cm-tenor-search" type="button" class="pill-btn subtle">Search Tenor</button>
+            </div>
+            <div id="cm-tenor-status" class="help-text">Pick a Tenor GIF below to preview it on this cover, then Save.</div>
+            <div id="cm-tenor-grid" class="tenor-grid"></div>
+          </div>
+
+          <div id="cm-panel-shader" class="cm-subpanel">
+            <label>Shader Effect</label>
+            <div class="shader-grid" id="cm-shader-grid">
+              <button type="button" class="shader-chip active" data-shader="liquid_pulse">Liquid Pulse</button>
+              <button type="button" class="shader-chip" data-shader="vinyl_spin">Vinyl Spin</button>
+              <button type="button" class="shader-chip" data-shader="aurora_mesh">Aurora Mesh</button>
+              <button type="button" class="shader-chip" data-shader="chromatic_bloom">Chromatic Bloom</button>
+              <button type="button" class="shader-chip" data-shader="ken_burns">Ken Burns 3D</button>
+              <button type="button" class="shader-chip" data-shader="none">Static</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Motion Intensity <span id="cm-intensity-val">1.0x</span></label>
+            <input id="cm-intensity" type="range" min="0.2" max="2.0" step="0.1" value="1.0" class="apple-slider" />
+          </div>
+
+          <div class="form-group two-col">
+            <div>
+              <label>Glow Primary</label>
+              <input id="cm-glow1" type="color" value="#fa243c" />
+            </div>
+            <div>
+              <label>Glow Secondary</label>
+              <input id="cm-glow2" type="color" value="#7c3aed" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="cm-cancel" class="pill-btn subtle">Cancel</button>
+        <button id="cm-save" class="pill-btn primary">Save Animated Cover</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Anchored Apple Music Account / Token Login Modal -->
+  <div id="login-modal" class="modal-backdrop" aria-hidden="true">
+    <div id="login-modal-card" class="modal-card" style="width:min(540px, 94vw);">
+      <div class="modal-header">
+        <div>
+          <h2>Apple Music Account</h2>
+          <p class="modal-sub">Sign in with your Apple Music User Token or Apple Music Web</p>
+        </div>
+        <button id="lm-close" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div id="lm-status-banner" class="folder-chip">
+          <span id="lm-status-text">Not signed in</span>
+        </div>
+
+        <div class="form-group">
+          <label>Display Name</label>
+          <input id="lm-username" class="settings-input" type="text" placeholder="lucaciu" />
+        </div>
+
+        <div class="form-group">
+          <label>Apple Music User Token (music-user-token)</label>
+          <textarea id="lm-token" class="settings-input" rows="3" placeholder="Paste your 0.A... music-user-token here" style="resize:vertical;font-family:monospace;font-size:12px;"></textarea>
+          <p class="help-text">Unlocks your personal Apple Music playlists, library albums, recently played, and MusicKit playback.</p>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="lm-open-web" class="pill-btn primary">1-Click Sign In via Apple Music Web</button>
+          <button id="lm-sync-cloud" class="pill-btn accent-outline hidden">Sync Cloud Songs to Library</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="lm-logout" class="text-danger-btn" style="margin-right:auto;display:none;">Sign Out</button>
+        <button id="lm-cancel" class="pill-btn subtle">Close</button>
+        <button id="lm-login-btn" class="pill-btn primary">Verify &amp; Sign In</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Classic iTunes 4 Get Info / Song Metadata Modal -->
+  <div id="info-modal" class="modal-backdrop" aria-hidden="true">
+    <div id="info-modal-card" class="modal-card itunes-info-dialog">
+      <div class="modal-header">
+        <div class="info-hero-head">
+          <div id="im-cover-slot" class="im-cover-slot"></div>
+          <div>
+            <h2 id="im-title">Song Metadata</h2>
+            <p id="im-subtitle" class="modal-sub">Artist — Album</p>
+            <span id="im-kind-pill" class="pill-tag" style="margin-top:6px;display:inline-block;">Apple Music</span>
+          </div>
+        </div>
+        <button id="im-close" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="segmented" id="im-tabs" style="max-width:340px;margin-bottom:14px;">
+        <button type="button" data-tab="summary" class="active">Summary</button>
+        <button type="button" data-tab="info">Info &amp; Tags</button>
+        <button type="button" data-tab="lyrics">Lyrics</button>
+      </div>
+
+      <div id="im-panel-summary" class="im-panel">
+        <dl id="im-summary-grid" class="meta-kv-grid"></dl>
+      </div>
+      <div id="im-panel-info" class="im-panel hidden">
+        <dl id="im-info-grid" class="meta-kv-grid"></dl>
+      </div>
+      <div id="im-panel-lyrics" class="im-panel hidden">
+        <div id="im-lyrics-box" class="im-lyrics-box">Loading lyrics...</div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="im-open-artist" class="pill-btn subtle">Go to Artist</button>
+        <button id="im-open-album" class="pill-btn subtle">View Album</button>
+        <button id="im-customize-cover" class="pill-btn subtle">✦ Cover</button>
+        <button id="im-copy-meta" class="pill-btn subtle">Copy Info</button>
+        <button id="im-play" class="pill-btn primary">▶ Play</button>
+        <button id="im-ok" class="pill-btn subtle">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Classic iTunes 4 Right-Click Context Menu -->
+  <div id="song-context-menu" class="it-ctx-menu hidden" role="menu">
+    <button class="it-ctx-item" id="ctx-add-album"><span class="ctx-label">Add Album to Library</span></button>
+    <button class="it-ctx-item" id="ctx-pin-album"><span class="ctx-label">Pin Album</span></button>
+    <div class="it-ctx-item has-sub" id="ctx-add-playlist">
+      <span class="ctx-label">Add to Playlist</span>
+      <span class="ctx-arrow">▸</span>
+      <div id="ctx-playlist-submenu" class="it-ctx-menu it-ctx-submenu"></div>
+    </div>
+    <div class="it-ctx-sep"></div>
+    <button class="it-ctx-item" id="ctx-play-track"><span class="ctx-label">Play</span></button>
+    <button class="it-ctx-item" id="ctx-play-album"><span class="ctx-label">Play Album</span></button>
+    <button class="it-ctx-item" id="ctx-shuffle-album"><span class="ctx-label">Shuffle Album</span></button>
+    <button class="it-ctx-item" id="ctx-play-next"><span class="ctx-label">Play Next</span></button>
+    <button class="it-ctx-item" id="ctx-add-queue"><span class="ctx-label">Add to Queue</span></button>
+    <button class="it-ctx-item" id="ctx-go-artist"><span class="ctx-label">Go to Artist</span></button>
+    <div class="it-ctx-sep"></div>
+    <button class="it-ctx-item" id="ctx-favorite"><span class="ctx-label">Favorite</span></button>
+    <button class="it-ctx-item" id="ctx-animate-cover"><span class="ctx-label">Customize Animated Cover</span></button>
+    <button class="it-ctx-item" id="ctx-get-info"><span class="ctx-label">Get Info / Properties</span><span class="ctx-kbd">Ctrl+I</span></button>
+    <div class="it-ctx-sep"></div>
+    <button class="it-ctx-item" id="ctx-open-pc-app"><span class="ctx-label">Play in Apple Music App</span></button>
+    <button class="it-ctx-item" id="ctx-find-store"><span class="ctx-label">Find in Apple Music</span></button>
+    <div class="it-ctx-sep"></div>
+    <button class="it-ctx-item" id="ctx-copy"><span class="ctx-label">Copy</span><span class="ctx-kbd">Ctrl+C</span></button>
+    <button class="it-ctx-item danger" id="ctx-delete"><span class="ctx-label">Delete from Library</span><span class="ctx-kbd">Delete</span></button>
+  </div>
+
+  <!-- Drag & Drop Unreleased Audio Upload Overlay -->
+  <div id="drop-upload-overlay" class="drop-upload-overlay hidden" aria-hidden="true">
+    <div class="drop-upload-card">
+      <img src="icons/itunes4.png" alt="" class="drop-upload-icon" />
+      <h2>Drop Audio Files to Upload Unreleased Music</h2>
+      <p>MP3, M4A, FLAC, WAV, OGG, AAC, OPUS, AIFF — tags &amp; embedded covers imported automatically</p>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Hidden Audio Element -->
+  <audio id="audio-player" preload="auto"></audio>
+
+  <script src="js/fluid.js"></script>
+  <script src="js/shaders.js"></script>
+  <script src="js/visualizer.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

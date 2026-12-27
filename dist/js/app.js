@@ -1,0 +1,4610 @@
+const invoke = (cmd, args = {}) => window.__TAURI__.core.invoke(cmd, args);
+
+const state = {
+  store: {
+    tracks: [],
+    coverRules: {},
+    playlists: [],
+    favorites: [],
+    pinnedAlbums: [],
+    session: { musicUserToken: null, userName: 'lucaciu', storefront: 'us', hasMusickitAuth: false },
+    settings: {
+      musicFolders: [],
+      defaultShaderPreset: 'liquid_pulse',
+      autoAppleMotion: true,
+      ambientGlowIntensity: 0.85,
+      audioReactiveCovers: true,
+      theme: localStorage.getItem('am_theme') || 'itunes',
+      darkMode: localStorage.getItem('am_dark_mode') === 'true',
+    },
+  },
+  charts: [],
+  applePlaylists: [],
+  appleAlbums: [],
+  appleRecent: [],
+  appleFavorites: [],
+  cloudSongs: [],
+  unreleasedFilter: 'uploads', // 'uploads' | 'all' | 'albums'
+  unreleasedQuery: '',
+  recentsFilter: 'songs', // 'songs' | 'albums'
+  applePlaylistTracks: new Map(),
+  musicKit: null,
+  usingMusicKit: false,
+  appleWebReady: false,
+  appleWebAuthorized: false,
+  appleWebStartedSec: 0,
+  appleWebEnding: false,
+  appleWebNoticeShown: false,
+  selectedTrack: null,
+  miniPlayer: false,
+  playGeneration: 0,
+  searchResults: null,
+  searchQuery: '',
+  view: 'home', // home | covers | search | albums | songs | favorites | playlist | apple_playlist | album_detail | settings
+  viewArg: null,
+  history: [],
+  queue: [],
+  queueIndex: -1,
+  currentTrack: null,
+  isPlaying: false,
+  shuffle: false,
+  repeat: false,
+  lyrics: [], // [{ time, text }]
+  plainLyrics: '',
+  lyricsSource: '',
+  lyricsProvider: '',
+  aiLyricsBusyTrackId: null,
+  modalState: null,
+};
+
+const audioEl = document.getElementById('audio-player');
+window.coverShaderEngine.bindAudioElement(audioEl);
+window.FluidUI.installPointerPressFeedback();
+
+let currentVolume = 0.85;
+let seekScrubber = null;
+let fsSeekScrubber = null;
+let volScrubber = null;
+let fsVolScrubber = null;
+
+function updatePlaybackProgressUI(cur, dur) {
+  const safeCur = Math.max(0, cur || 0);
+  const safeDur = Math.max(0, dur || 0);
+  const rem = Math.max(0, safeDur - safeCur);
+  const curStr = fmtTime(safeCur);
+  const remStr = safeDur > 0 ? `-${fmtTime(rem)}` : '-0:00';
+
+  document.getElementById('time-current').textContent = curStr;
+  document.getElementById('time-remaining').textContent = remStr;
+  document.getElementById('fs-time-current').textContent = curStr;
+  document.getElementById('fs-time-remaining').textContent = remStr;
+
+  const ratio = safeDur > 0 ? safeCur / safeDur : 0;
+  if (seekScrubber) seekScrubber.setRatio(ratio);
+  if (fsSeekScrubber) fsSeekScrubber.setRatio(ratio);
+}
+
+// Physical Swipeable Now Playing Sheet (Interruptible + Momentum Projection)
+const sheetEl = document.getElementById('fullscreen-overlay');
+const sheetScrim = document.getElementById('fs-scrim');
+const appShellEl = document.getElementById('app-shell');
+let isSheetOpen = false;
+
+const sheetSpring = new window.FluidUI.FluidSpring(window.innerHeight || 900, (y) => {
+  const h = Math.max(window.innerHeight, 500);
+  const progress = Math.max(0, Math.min(1, 1 - y / h));
+  sheetEl.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+  sheetEl.style.opacity = Math.min(1, 0.25 + progress * 0.75).toFixed(3);
+  sheetScrim.style.opacity = (progress * 0.9).toFixed(3);
+
+  // Subtle background push-back ("dim to focus")
+  const shellScale = 1 - progress * 0.036;
+  appShellEl.style.transform = `scale(${shellScale.toFixed(4)})`;
+  appShellEl.style.opacity = (1 - progress * 0.25).toFixed(3);
+});
+
+let isWindowVisualizerOpen = false;
+let currentFsTab = 'split'; // 'split' | 'showcase' | 'visualizer'
+
+window.itunesVisualizer?.setPlayingCheck(() => state.isPlaying);
+
+function syncVisualizerSizeButtons() {
+  const cur = window.itunesVisualizer?.sizePreset || 'large';
+  document.querySelectorAll('[data-viz-size]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.vizSize === cur);
+  });
+}
+
+function mountVisualizerFor(target) {
+  if (!window.itunesVisualizer) return;
+  const isFs = target === 'fs';
+  const suffix = isFs ? 'fs-viz' : 'it-viz';
+  window.itunesVisualizer.mount({
+    id: target,
+    canvas: document.getElementById(`${suffix}-canvas`),
+    infoCardEl: document.getElementById(`${suffix}-info`),
+    artEl: document.getElementById(`${suffix}-art`),
+    titleEl: document.getElementById(`${suffix}-title`),
+    artistEl: document.getElementById(`${suffix}-artist`),
+    albumEl: document.getElementById(`${suffix}-album`),
+    statusEl: document.getElementById(`${suffix}-status`),
+  });
+  const t = state.currentTrack;
+  window.itunesVisualizer.notifyTrack(t, t ? window.motionCovers.getStaticArt(t) : '');
+  syncVisualizerSizeButtons();
+}
+
+function setWindowVisualizer(open) {
+  const stage = document.getElementById('it-visualizer-stage');
+  const btn = document.getElementById('it-btn-expand');
+  isWindowVisualizerOpen = !!open;
+  if (stage) {
+    stage.classList.toggle('hidden', !isWindowVisualizerOpen);
+    stage.setAttribute('aria-hidden', isWindowVisualizerOpen ? 'false' : 'true');
+  }
+  btn?.classList.toggle('active', isWindowVisualizerOpen);
+  if (isWindowVisualizerOpen) {
+    mountVisualizerFor('window');
+  } else {
+    window.itunesVisualizer?.unmount('window');
+  }
+}
+
+function setFullscreenTab(tab) {
+  currentFsTab = tab;
+  const overlay = document.getElementById('fullscreen-overlay');
+  const vizPane = document.getElementById('fs-visualizer-pane');
+  document.getElementById('fs-tab-split')?.classList.toggle('active', tab === 'split');
+  document.getElementById('fs-tab-showcase')?.classList.toggle('active', tab === 'showcase');
+  document.getElementById('fs-tab-visualizer')?.classList.toggle('active', tab === 'visualizer');
+
+  overlay?.classList.toggle('showcase-mode', tab === 'showcase');
+  overlay?.classList.toggle('visualizer-mode', tab === 'visualizer');
+  if (vizPane) {
+    vizPane.classList.toggle('hidden', tab !== 'visualizer');
+    vizPane.setAttribute('aria-hidden', tab === 'visualizer' ? 'false' : 'true');
+  }
+  if (tab === 'visualizer' && isSheetOpen) {
+    mountVisualizerFor('fs');
+  } else {
+    window.itunesVisualizer?.unmount('fs');
+  }
+}
+
+function openFullscreenSheet(velocity = null, initialTab = null) {
+  if (isWindowVisualizerOpen) setWindowVisualizer(false);
+  isSheetOpen = true;
+  sheetEl.classList.add('is-open');
+  sheetEl.setAttribute('aria-hidden', 'false');
+  invoke('set_fullscreen_mode', { enabled: true }).catch(() => {});
+  if (fsVolScrubber) fsVolScrubber.setRatio(currentVolume);
+  if (initialTab) setFullscreenTab(initialTab);
+  else if (currentFsTab === 'visualizer') mountVisualizerFor('fs');
+  updateNowPlayingUI();
+  sheetSpring.setTarget(0, {
+    dampingRatio: velocity ? 0.84 : 1.0,
+    response: 0.36,
+    velocity,
+  });
+}
+
+function closeFullscreenSheet(velocity = null) {
+  isSheetOpen = false;
+  window.itunesVisualizer?.unmount('fs');
+  sheetEl.setAttribute('aria-hidden', 'true');
+  invoke('set_fullscreen_mode', { enabled: false }).catch(() => {});
+  const h = Math.max(window.innerHeight, 500);
+  sheetSpring.setTarget(h, {
+    dampingRatio: 1.0,
+    response: 0.34,
+    velocity,
+    onRest: () => {
+      if (!isSheetOpen) sheetEl.classList.remove('is-open');
+    },
+  });
+}
+
+window.addEventListener('resize', () => {
+  if (!isSheetOpen && !sheetSpring.animating) {
+    const h = Math.max(window.innerHeight, 500);
+    sheetSpring.snap(h);
+  }
+});
+
+// 1:1 Pointer Gesture on Sheet Drag Zone (interruptible mid-flight)
+(function setupSheetGesture() {
+  const dragZone = document.getElementById('fs-drag-zone');
+  if (!dragZone) return;
+  const vt = new window.FluidUI.VelocityTracker();
+  let dragging = false;
+  let startClientY = 0;
+  let startSheetY = 0;
+
+  dragZone.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    e.preventDefault();
+    dragging = true;
+    sheetSpring.stop(); // Catch sheet mid-flight!
+    dragZone.setPointerCapture(e.pointerId);
+    startClientY = e.clientY;
+    startSheetY = sheetSpring.value;
+    vt.reset();
+    vt.add(e.clientY);
+  });
+
+  dragZone.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    vt.add(e.clientY);
+    const dy = e.clientY - startClientY;
+    let nextY = startSheetY + dy;
+    const h = Math.max(window.innerHeight, 500);
+    if (nextY < 0) {
+      nextY = window.FluidUI.rubberband(nextY, h * 0.35, 0.45);
+    }
+    sheetSpring.snap(nextY);
+  });
+
+  const finishDrag = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    try { dragZone.releasePointerCapture(e.pointerId); } catch (_) {}
+    const h = Math.max(window.innerHeight, 500);
+    const vy = vt.velocity();
+    const projectedY = sheetSpring.value + window.FluidUI.project(vy, 0.996);
+    if (projectedY > h * 0.28) {
+      closeFullscreenSheet(vy);
+    } else {
+      openFullscreenSheet(vy);
+    }
+  };
+
+  dragZone.addEventListener('pointerup', finishDrag);
+  dragZone.addEventListener('pointercancel', finishDrag);
+})();
+
+// Anchored Materializing Modal Controller
+function createModalController(backdropId, cardId) {
+  const backdrop = document.getElementById(backdropId);
+  const card = document.getElementById(cardId);
+  let isOpen = false;
+  const spring = new window.FluidUI.FluidSpring(0, (p) => {
+    const scale = 0.86 + p * 0.14;
+    const blurPx = (1 - p) * 10;
+    backdrop.style.opacity = Math.max(0, Math.min(1, p)).toFixed(3);
+    card.style.opacity = Math.max(0, Math.min(1, p * 1.15)).toFixed(3);
+    card.style.transform = `scale(${scale.toFixed(4)})`;
+    card.style.filter = blurPx > 0.2 ? `blur(${blurPx.toFixed(1)}px)` : 'none';
+    if (!isSheetOpen) {
+      const shellScale = 1 - p * 0.022;
+      appShellEl.style.transform = `scale(${shellScale.toFixed(4)})`;
+    }
+  });
+
+  return {
+    open(triggerEl = null) {
+      isOpen = true;
+      backdrop.classList.add('is-open');
+      backdrop.setAttribute('aria-hidden', 'false');
+      card.style.transformOrigin = triggerEl
+        ? window.FluidUI.computeOriginFromTrigger(triggerEl, card)
+        : '50% 50%';
+      spring.setTarget(1, { dampingRatio: 1.0, response: 0.34 });
+    },
+    close() {
+      if (!isOpen) return;
+      isOpen = false;
+      backdrop.setAttribute('aria-hidden', 'true');
+      spring.setTarget(0, {
+        dampingRatio: 1.0,
+        response: 0.28,
+        onRest: () => {
+          if (!isOpen) backdrop.classList.remove('is-open');
+        },
+      });
+    },
+    isOpen: () => isOpen,
+  };
+}
+
+const coverModalCtrl = createModalController('cover-modal', 'cover-modal-card');
+const loginModalCtrl = createModalController('login-modal', 'login-modal-card');
+const infoModalCtrl = createModalController('info-modal', 'info-modal-card');
+
+// ============================================================================
+// Utilities & Toast
+// ============================================================================
+function toast(msg) {
+  const wrap = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.3s';
+    setTimeout(() => el.remove(), 300);
+  }, 3200);
+}
+
+function fmtTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const s = Math.floor(sec);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${r < 10 ? '0' : ''}${r}`;
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function normalizeKey(a, b) {
+  const clean = (s) =>
+    String(s || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .join(' ');
+  return `${clean(a)}::${clean(b)}`;
+}
+
+let _cachedTracksRef = null;
+let _cachedAlbums = [];
+let _cachedArtists = [];
+const albumDetailCache = new Map();
+const artistDetailCache = new Map();
+
+function extractPrimaryArtist(artistStr) {
+  const s = String(artistStr || 'Unknown Artist').trim();
+  const part = s.split(/\s*(?:,|&|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\/)\s*/i)[0];
+  return (part || s).trim() || 'Unknown Artist';
+}
+
+function getAlbumGroupKey(t) {
+  const cleanPart = (v) =>
+    String(v || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .join(' ');
+  const albNorm = cleanPart(t.album || 'Unknown Album');
+  if (!albNorm || albNorm === 'unknown album' || albNorm === 'local library') {
+    return t.albumKey || normalizeKey(t.artist, t.album);
+  }
+  const rawArt = String(t.artworkUrl || t.artworkPath || '').trim();
+  const artSig = rawArt.replace(/\/\d+x\d+[a-z]*\.[a-z]+(?:\?.*)?$/i, '').toLowerCase();
+  if (artSig) {
+    return `art:${artSig}::${albNorm}`;
+  }
+  const primaryNorm = cleanPart(extractPrimaryArtist(t.artist));
+  return `pa:${primaryNorm}::${albNorm}`;
+}
+
+function computeAlbumAndArtistGroups(tracks) {
+  const albumMap = new Map();
+  const artistMap = new Map();
+
+  for (const t of tracks || []) {
+    const gKey = getAlbumGroupKey(t);
+    const baseAlbumKey = t.albumKey || normalizeKey(t.artist, t.album);
+    const leadArtist = extractPrimaryArtist(t.artist);
+    if (!albumMap.has(gKey)) {
+      albumMap.set(gKey, {
+        albumKey: baseAlbumKey,
+        groupKey: gKey,
+        title: t.album || 'Unknown Album',
+        artist: leadArtist,
+        _leadArtists: new Set([leadArtist]),
+        artworkPath: t.artworkPath,
+        artworkUrl: t.artworkUrl,
+        addedAt: Number(t.addedAt) || 0,
+        tracks: [],
+      });
+    }
+    const ag = albumMap.get(gKey);
+    ag.tracks.push(t);
+    ag.addedAt = Math.max(ag.addedAt || 0, Number(t.addedAt) || 0);
+    ag._leadArtists.add(leadArtist);
+    if (t.artist && t.artist.length < ag.artist.length) {
+      ag.artist = leadArtist;
+    }
+    if (!ag.artworkPath && t.artworkPath) ag.artworkPath = t.artworkPath;
+    if (!ag.artworkUrl && t.artworkUrl) ag.artworkUrl = t.artworkUrl;
+
+    const artKey = leadArtist.trim().toLowerCase();
+    if (!artistMap.has(artKey)) {
+      artistMap.set(artKey, {
+        name: leadArtist,
+        artworkPath: t.artworkPath,
+        artworkUrl: t.artworkUrl,
+        tracks: [],
+        albumKeys: new Set(),
+      });
+    }
+    const artG = artistMap.get(artKey);
+    artG.tracks.push(t);
+    artG.albumKeys.add(gKey);
+    if (!artG.artworkPath && t.artworkPath) artG.artworkPath = t.artworkPath;
+    if (!artG.artworkUrl && t.artworkUrl) artG.artworkUrl = t.artworkUrl;
+  }
+
+  const albums = Array.from(albumMap.values()).map((ag) => {
+    if (ag._leadArtists.size > 3) {
+      ag.artist = 'Various Artists';
+    } else if (ag._leadArtists.size > 1) {
+      ag.artist = Array.from(ag._leadArtists).slice(0, 2).join(' & ');
+    }
+    delete ag._leadArtists;
+    return ag;
+  });
+  const artists = Array.from(artistMap.values()).sort((a, b) => b.tracks.length - a.tracks.length);
+  return { albums, artists };
+}
+
+function ensureLibraryGrouping() {
+  const tracks = state.store.tracks || [];
+  if (_cachedTracksRef === tracks) return;
+  _cachedTracksRef = tracks;
+  const grouped = computeAlbumAndArtistGroups(tracks);
+  _cachedAlbums = grouped.albums;
+  _cachedArtists = grouped.artists;
+}
+
+function groupAlbums(tracks) {
+  if (tracks === state.store.tracks) {
+    ensureLibraryGrouping();
+    return _cachedAlbums;
+  }
+  return computeAlbumAndArtistGroups(tracks).albums;
+}
+
+function groupArtists(tracks) {
+  if (tracks === state.store.tracks) {
+    ensureLibraryGrouping();
+    return _cachedArtists;
+  }
+  return computeAlbumAndArtistGroups(tracks).artists;
+}
+
+function updateAmbientColors(track) {
+  const rule = window.motionCovers.resolveRule(track, state.store);
+  let c1 = rule?.glowPrimary;
+  let c2 = rule?.glowSecondary;
+  if (!c1 || !c2) {
+    const palettes = [
+      ['#fa243c', '#7c3aed'],
+      ['#3b82f6', '#06b6d4'],
+      ['#f59e0b', '#ef4444'],
+      ['#10b981', '#2563eb'],
+      ['#ec4899', '#8b5cf6'],
+    ];
+    const seed = (track?.title || 'a').charCodeAt(0) % palettes.length;
+    [c1, c2] = palettes[seed];
+  }
+  document.documentElement.style.setProperty('--glow-1', c1);
+  document.documentElement.style.setProperty('--glow-2', c2);
+}
+
+// ============================================================================
+// Navigation & Bootstrap
+// ============================================================================
+function navigate(view, arg = null, pushHistory = true) {
+  if (pushHistory && state.view) {
+    state.history.push({ view: state.view, arg: state.viewArg });
+  }
+  state.view = view;
+  state.viewArg = arg;
+  document.getElementById('btn-nav-back').disabled = state.history.length === 0;
+
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    const v = btn.dataset.view;
+    btn.classList.toggle('active', v === view && (!arg || btn.dataset.arg === arg));
+  });
+
+  document.querySelectorAll('.it-scope-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.view === view);
+  });
+
+  renderCurrentView();
+}
+
+function refreshSidebarBadges() {
+  document.getElementById('badge-song-count').textContent = state.store.tracks.length;
+  const coverCount = Object.keys(state.store.coverRules || {}).length;
+  document.getElementById('badge-cover-count').textContent = coverCount;
+  const localUploads = state.store.tracks.filter((t) => t.sourceType === 'local_upload');
+  const cloudUploads = state.cloudSongs.filter((t) => t.sourceType === 'cloud_upload').length
+    || state.store.tracks.filter((t) => t.sourceType === 'cloud_upload').length;
+  const unreleasedCount = cloudUploads + localUploads.length;
+  const unrBadge = document.getElementById('badge-unreleased-count');
+  if (unrBadge) unrBadge.textContent = unreleasedCount;
+
+  const statusEl = document.getElementById('itunes-status-text');
+  if (statusEl) {
+    statusEl.textContent = `${state.store.tracks.length} songs • ${coverCount} animated covers`;
+  }
+
+  const plWrap = document.getElementById('sidebar-playlists');
+  plWrap.innerHTML = '';
+  for (const pl of state.store.playlists || []) {
+    const btn = document.createElement('button');
+    btn.className = `nav-item${state.view === 'playlist' && state.viewArg === pl.id ? ' active' : ''}`;
+    btn.dataset.view = 'playlist';
+    btn.dataset.arg = pl.id;
+    btn.innerHTML = `<svg class="mod-nav-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><img class="it-src-icon" src="icons/itunes4/src-playlist.png" alt="" /><span>${escapeHtml(pl.title)}</span>`;
+    btn.onclick = () => navigate('playlist', pl.id);
+    plWrap.appendChild(btn);
+  }
+
+  const appleSec = document.getElementById('sidebar-apple-section');
+  const appleWrap = document.getElementById('sidebar-apple-playlists');
+  if (state.applePlaylists.length > 0 && state.store.session?.hasMusickitAuth) {
+    appleSec.classList.remove('hidden');
+    appleWrap.innerHTML = '';
+    for (const pl of state.applePlaylists) {
+      const btn = document.createElement('button');
+      btn.className = `nav-item${state.view === 'apple_playlist' && state.viewArg === pl.id ? ' active' : ''}`;
+      btn.dataset.view = 'apple_playlist';
+      btn.dataset.arg = pl.id;
+      btn.innerHTML = `<svg class="mod-nav-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/></svg><img class="it-src-icon" src="icons/itunes4/src-playlist.png" alt="" /><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pl.title)}</span>`;
+      btn.onclick = () => navigate('apple_playlist', pl.id);
+      appleWrap.appendChild(btn);
+    }
+  } else {
+    appleSec.classList.add('hidden');
+    appleWrap.innerHTML = '';
+  }
+}
+
+function updateAccountUI() {
+  const sess = state.store.session || {};
+  const isAuth = !!(sess.hasMusickitAuth && sess.musicUserToken) && !state.appleAuthExpired;
+  const dot = document.getElementById('account-dot');
+  const label = document.getElementById('account-label');
+  dot.classList.toggle('online', isAuth);
+  if (state.appleAuthExpired) {
+    label.textContent = 'Session Expired';
+  } else {
+    label.textContent = isAuth
+      ? `${sess.userName || 'Apple Music'} (${(sess.storefront || 'us').toUpperCase()})`
+      : 'Sign In';
+  }
+}
+
+async function initMusicKit() {
+  const sess = state.store.session || {};
+  if (!sess.hasMusickitAuth || !sess.musicUserToken) {
+    state.musicKit = null;
+    return;
+  }
+  const waitForMK = () =>
+    new Promise((resolve) => {
+      if (window.MusicKit) return resolve(window.MusicKit);
+      let tries = 0;
+      const t = setInterval(() => {
+        tries++;
+        if (window.MusicKit || tries > 30) {
+          clearInterval(t);
+          resolve(window.MusicKit || null);
+        }
+      }, 250);
+    });
+
+  try {
+    const MK = await waitForMK();
+    if (!MK) return;
+    const devToken = await invoke('get_musickit_dev_token');
+    let inst;
+    try {
+      inst = MK.getInstance();
+    } catch (_) {
+      await MK.configure({
+        developerToken: devToken,
+        app: { name: 'Apple Music Rust', build: '1.0.0' },
+      });
+      inst = MK.getInstance();
+    }
+    inst.musicUserToken = sess.musicUserToken;
+    inst.storefrontId = sess.storefront || 'us';
+    inst.volume = currentVolume;
+
+    if (!inst.__rustBound) {
+      inst.__rustBound = true;
+      inst.addEventListener('playbackTimeDidChange', (e) => {
+        if (!state.usingMusicKit) return;
+        const cur = e.currentPlaybackTime || 0;
+        const dur = inst.currentPlaybackDuration || state.currentTrack?.duration || 0;
+        updatePlaybackProgressUI(cur, dur);
+        syncLyricsHighlight(cur);
+      });
+      inst.addEventListener('playbackStateDidChange', () => {
+        if (!state.usingMusicKit) return;
+        const ps = inst.playbackState;
+        // 2 = playing, 3 = paused, 10 = completed
+        state.isPlaying = ps === 2 || ps === MK.PlaybackStates?.playing;
+        window.coverShaderEngine.isPlaying = state.isPlaying;
+        updatePlayButtons();
+        if (ps === 10 || ps === MK.PlaybackStates?.completed) {
+          if (state.repeat) {
+            inst.seekToTime(0);
+            inst.play().catch(() => {});
+          } else {
+            playNext();
+          }
+        }
+      });
+    }
+    state.musicKit = inst;
+  } catch (e) {
+    console.warn('[MusicKit] Init skipped/fallback:', e);
+  }
+}
+
+async function loadAppleAccountData() {
+  const sess = state.store.session || {};
+  if (!sess.hasMusickitAuth || !sess.musicUserToken) {
+    state.applePlaylists = [];
+    state.appleAlbums = [];
+    state.appleRecent = [];
+    refreshSidebarBadges();
+    return;
+  }
+
+  initMusicKit();
+
+  try {
+    const safeInvoke = (cmd) =>
+      invoke(cmd).then((data) => ({ ok: true, data })).catch((err) => ({ ok: false, err: String(err) }));
+    const [plsR, albsR, recR, favsR] = await Promise.all([
+      safeInvoke('get_apple_playlists'),
+      safeInvoke('get_apple_library_albums'),
+      safeInvoke('get_apple_recent_played'),
+      safeInvoke('get_apple_favorites_tracks'),
+    ]);
+
+    const authErr = [plsR, albsR, favsR].find(
+      (r) => !r.ok && (r.err.includes('401') || r.err.includes('403') || r.err.toLowerCase().includes('rejected'))
+    );
+    if (authErr) {
+      state.appleAuthExpired = true;
+      updateAccountUI();
+      toast('Apple Music session expired — click Sign In to reconnect your account');
+    } else {
+      state.appleAuthExpired = false;
+      updateAccountUI();
+    }
+
+    state.applePlaylists = plsR.ok && Array.isArray(plsR.data) ? plsR.data : [];
+    state.appleAlbums = albsR.ok && Array.isArray(albsR.data) ? albsR.data : [];
+    state.appleRecent = recR.ok && Array.isArray(recR.data) ? recR.data : [];
+    state.appleFavorites = favsR.ok && Array.isArray(favsR.data) ? favsR.data : [];
+    refreshSidebarBadges();
+    if (state.appleFavorites.length) prefetchTrackList(state.appleFavorites.slice(0, 4));
+    if (state.view === 'home' || state.view === 'favorites') renderCurrentView();
+
+    // Fetch full cloud library songs (including uploaded unreleased tracks) in background
+    invoke('get_apple_library_songs')
+      .then((songs) => {
+        if (Array.isArray(songs) && songs.length) {
+          state.cloudSongs = songs;
+          // Refresh store tracks with merged cloud songs
+          invoke('get_bootstrap_state').then((st) => {
+            if (st?.tracks) state.store.tracks = st.tracks;
+            refreshSidebarBadges();
+            if (state.view === 'unreleased' || state.view === 'recents' || state.view === 'songs' || state.view === 'albums') {
+              renderCurrentView();
+            }
+          }).catch(() => {});
+        }
+      })
+      .catch(() => {});
+  } catch (e) {
+    console.warn('[Apple Account Load]', e);
+  }
+}
+
+function applyThemeState() {
+  const s = state.store.settings || {};
+  const theme = s.theme === 'modern' ? 'modern' : 'itunes';
+  const darkMode = !!s.darkMode;
+
+  document.body.classList.toggle('theme-itunes', theme === 'itunes');
+  document.body.classList.toggle('theme-modern', theme !== 'itunes');
+  document.body.classList.toggle('dark-mode', darkMode);
+  document.body.classList.toggle('light-mode', !darkMode);
+
+  localStorage.setItem('am_theme', theme);
+  localStorage.setItem('am_dark_mode', String(darkMode));
+
+  const iconEl = document.getElementById('dark-mode-icon');
+  const labelEl = document.getElementById('dark-mode-label');
+  const botBtn = document.getElementById('it-btn-dark-toggle');
+  if (iconEl) iconEl.textContent = darkMode ? '☀' : '☾';
+  if (labelEl) labelEl.textContent = darkMode ? 'Light' : 'Dark';
+  if (botBtn) botBtn.textContent = darkMode ? '☀ Light Mode' : '☾ Dark Mode';
+
+  const setDarkEl = document.getElementById('set-dark-mode');
+  if (setDarkEl) setDarkEl.checked = darkMode;
+}
+
+async function setDarkMode(enabled) {
+  state.store.settings.darkMode = !!enabled;
+  applyThemeState();
+  try {
+    await invoke('update_settings', { settings: state.store.settings });
+  } catch (e) {
+    console.warn('Settings save failed:', e);
+  }
+}
+
+async function setThemePreset(theme) {
+  state.store.settings.theme = theme === 'modern' ? 'modern' : 'itunes';
+  applyThemeState();
+  try {
+    await invoke('update_settings', { settings: state.store.settings });
+  } catch (e) {
+    console.warn('Settings save failed:', e);
+  }
+}
+
+async function bootstrap() {
+  applyThemeState();
+  setupAppleWebBridgeListener();
+  setupDragDropUploads();
+  setupAiLyricsListener();
+  try {
+    state.store = await invoke('get_bootstrap_state');
+  } catch (e) {
+    console.error('Bootstrap failed:', e);
+    toast('Failed to load saved library state');
+  }
+
+  applyThemeState();
+  updateAccountUI();
+  refreshSidebarBadges();
+  renderCurrentView();
+
+  // Warm up hidden Apple Music Web Audio Engine when signed in (for Replay-tracked playback)
+  if (state.store.session?.hasMusickitAuth) {
+    invoke('apple_web_init', { show: false }).catch(() => {});
+  }
+
+  // Auto-load authenticated Apple Music account data if signed in
+  loadAppleAccountData();
+
+  // Auto-scan local folders if empty
+  if (!state.store.tracks || state.store.tracks.length === 0) {
+    try {
+      const scanned = await invoke('scan_local_library', { folders: null });
+      if (scanned && scanned.length > 0) {
+        state.store.tracks = scanned;
+        refreshSidebarBadges();
+        renderCurrentView();
+      }
+    } catch (_) {}
+  }
+
+  // Load Apple Music charts in background for Home/Browse
+  try {
+    const charts = await invoke('get_charts_songs');
+    if (Array.isArray(charts)) {
+      state.charts = charts;
+      if (state.view === 'home' || state.view === 'search') {
+        renderCurrentView();
+      }
+    }
+  } catch (_) {}
+}
+
+// ============================================================================
+// Playback Engine & Synced Lyrics
+// ============================================================================
+async function playTrack(track, queueList = null) {
+  if (!track) return;
+  if (Array.isArray(queueList) && queueList.length > 0) {
+    state.queue = queueList;
+    state.queueIndex = queueList.findIndex((t) => t.id === track.id);
+  } else if (!state.queue.some((t) => t.id === track.id)) {
+    state.queue = [track];
+    state.queueIndex = 0;
+  } else {
+    state.queueIndex = state.queue.findIndex((t) => t.id === track.id);
+  }
+
+  const gen = ++state.playGeneration;
+  state.currentTrack = track;
+  updateAmbientColors(track);
+  updateNowPlayingUI();
+  updatePlaybackProgressUI(0, track.duration || 0);
+
+  // Pause previous player
+  audioEl.pause();
+  if (state.usingMusicKit) {
+    invoke('apple_web_control', { action: 'stop' }).catch(() => {});
+  }
+  state.usingMusicKit = false;
+  state.appleWebStartedSec = 0;
+  state.appleWebEnding = false;
+
+  // 1. Local file playback
+  if (track.audioPath) {
+    const src = window.toFileSrc(track.audioPath);
+    audioEl.crossOrigin = 'anonymous';
+    audioEl.src = src;
+    audioEl.volume = currentVolume;
+    try {
+      await audioEl.play();
+      state.isPlaying = true;
+      updatePlayButtons();
+    } catch (e) {
+      console.warn('Local playback error:', e);
+      state.isPlaying = false;
+      updatePlayButtons();
+    }
+  } else {
+    const tryPlayProxy = async (fetcher, isCloud) => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const resolved = await fetcher();
+        if (gen !== state.playGeneration) return 'superseded';
+        if (!resolved || !resolved.proxyUrl) return false;
+        if (resolved.duration && resolved.duration > 5) {
+          track.duration = resolved.duration;
+        }
+        audioEl.crossOrigin = 'anonymous';
+        audioEl.src = resolved.proxyUrl;
+        audioEl.volume = currentVolume;
+        try {
+          await audioEl.play();
+          if (gen !== state.playGeneration) return 'superseded';
+          document.getElementById('np-artist').textContent = `${track.artist} — ${track.album}`;
+          state.isPlaying = true;
+          updatePlayButtons();
+          prefetchNextInQueue();
+          return true;
+        } catch (playErr) {
+          if (gen !== state.playGeneration || playErr?.name === 'AbortError') return 'superseded';
+          console.warn('[Proxy play error, refreshing stream]', playErr);
+          if (attempt === 0) {
+            await invoke('invalidate_stream', {
+              artist: track.artist || '',
+              title: track.title || '',
+              libraryId: isCloud ? track.id : null,
+            }).catch(() => {});
+          }
+        }
+      }
+      return false;
+    };
+
+    const isCloudUpload = track.sourceType === 'cloud_upload' || (track.id && track.id.startsWith('am-i.'));
+    let played = false;
+
+    // 2. Uploaded iCloud track (unreleased / personal upload) direct from Apple iCloud webPlayback
+    if (isCloudUpload && state.store.session?.hasMusickitAuth) {
+      document.getElementById('np-artist').textContent = `${track.artist} — Loading iCloud upload...`;
+      try {
+        const status = await tryPlayProxy(
+          () => invoke('resolve_cloud_upload_stream', { libraryId: track.id }),
+          true
+        );
+        if (status === 'superseded') return;
+        played = status === true;
+      } catch (e) {
+        console.warn('[iCloud Upload playback fallback]:', e);
+      }
+    }
+
+    // 3. Official Apple Music Web Player Engine (streams directly from music.apple.com for Replay minutes)
+    if (!played && (track.remoteId || track.id)) {
+      document.getElementById('np-artist').textContent = `${track.artist} — Connecting Apple Music...`;
+      try {
+        await invoke('apple_web_init', { show: false });
+        // Wait up to 6s if MusicKit inside background music.apple.com is still finishing startup
+        if (!state.appleWebReady) {
+          const waitUntil = Date.now() + 6000;
+          while (!state.appleWebReady && Date.now() < waitUntil && gen === state.playGeneration) {
+            if (state.appleWebDiag?.err) break;
+            await new Promise((r) => setTimeout(r, 150));
+          }
+        }
+        if (gen !== state.playGeneration) return;
+
+        if (state.appleWebReady) {
+          state.usingMusicKit = true;
+          state.isPlaying = true;
+          window.coverShaderEngine.isPlaying = true;
+          updatePlayButtons();
+          await invoke('apple_web_play', {
+            catalogId: track.remoteId || null,
+            libraryId: track.id || null,
+            title: track.title || null,
+            artist: track.artist || null,
+            volume: currentVolume,
+          });
+          if (gen !== state.playGeneration) return;
+          document.getElementById('np-artist').textContent = `${track.artist} — ${track.album} (Apple Music)`;
+          played = true;
+        }
+      } catch (webErr) {
+        console.warn('[Apple Web Play error]:', webErr);
+        state.usingMusicKit = false;
+      }
+    }
+
+    if (gen !== state.playGeneration) return;
+    if (!played) {
+      document.getElementById('np-artist').textContent = `${track.artist} — ${track.album}`;
+      // 4. Fallback: official 30s Apple preview URL (no third-party YouTube audio)
+      let src = track.previewUrl || '';
+      if (!src) {
+        try {
+          const res = await invoke('search_catalog', { query: `${track.artist} ${track.title}` });
+          const match = res?.songs?.find((s) => s.previewUrl);
+          if (match) {
+            src = match.previewUrl;
+            track.previewUrl = match.previewUrl;
+          }
+        } catch (_) {}
+      }
+
+      if (gen !== state.playGeneration) return;
+      if (src) {
+        audioEl.crossOrigin = 'anonymous';
+        audioEl.src = src;
+        audioEl.volume = currentVolume;
+        try {
+          await audioEl.play();
+          state.isPlaying = true;
+          updatePlayButtons();
+          const diagErr = state.appleWebDiag?.err;
+          if (diagErr) {
+            toast(`30s preview fallback (${diagErr})`);
+          } else if (!state.appleWebAuthorized && !state.appleWebNoticeShown) {
+            state.appleWebNoticeShown = true;
+            toast('Playing Apple 30s preview — sign in inside Apple Music Web ("♫ Replay Web") for full Apple Music tracks');
+          } else {
+            toast('Playing official Apple Music 30s preview (Apple Music engine unavailable)');
+          }
+        } catch (e) {
+          console.warn('Playback error:', e);
+          toast('Could not start audio stream');
+          state.isPlaying = false;
+          updatePlayButtons();
+        }
+      } else {
+        toast('Sign in to Apple Music Web ("♫ Replay Web") to stream full Apple Music tracks');
+        state.isPlaying = false;
+        updatePlayButtons();
+      }
+    }
+  }
+
+  loadLyricsForTrack(track);
+
+  // Also try auto-fetching Apple Motion artwork in background if track has no custom rule
+  if (state.store.settings?.autoAppleMotion && !window.motionCovers.resolveRule(track, state.store)) {
+    window.motionCovers.resolveOnlineMotion(track, false).then((m3u8) => {
+      if (m3u8 && state.currentTrack?.id === track.id) {
+        const video = document.querySelector('#mini-cover-slot video');
+        if (video && video.style.display === 'none') {
+          window.motionCovers.attachHls(video, m3u8);
+        }
+        const fsVideo = document.querySelector('#fs-cover-slot video');
+        if (fsVideo && fsVideo.style.display === 'none') {
+          window.motionCovers.attachHls(fsVideo, m3u8);
+        }
+      }
+    });
+  }
+}
+
+function updateNowPlayingUI() {
+  const t = state.currentTrack;
+  document.body.classList.toggle('is-idle', !t);
+  document.getElementById('np-title').textContent = t ? t.title : 'Nothing Playing';
+  document.getElementById('np-artist').textContent = t ? `${t.artist} — ${t.album}` : 'Select a track or browse Apple Music';
+  document.getElementById('fs-title').textContent = t ? t.title : 'Nothing Playing';
+  document.getElementById('fs-subtitle').textContent = t ? `${t.artist} — ${t.album}` : '';
+
+  const isFav = t && (state.store.favorites || []).includes(t.id);
+  const favBtn = document.getElementById('btn-np-fav');
+  favBtn.textContent = isFav ? '♥' : '♡';
+  favBtn.classList.toggle('active', !!isFav);
+
+  window.motionCovers.renderCover(document.getElementById('mini-cover-slot'), t, state.store, {
+    showBadge: false,
+    enableShader: true,
+  });
+
+  const bgImg = document.getElementById('fs-backdrop-img');
+  const art = t ? window.motionCovers.getStaticArt(t) : '';
+  if (bgImg) {
+    if (art) {
+      if (bgImg.getAttribute('src') !== art) bgImg.src = art;
+      bgImg.classList.add('has-art');
+    } else {
+      bgImg.removeAttribute('src');
+      bgImg.classList.remove('has-art');
+    }
+  }
+  window.itunesVisualizer?.notifyTrack(t, art);
+
+  if (isSheetOpen) {
+    window.motionCovers.renderCover(document.getElementById('fs-cover-slot'), t, state.store, {
+      showBadge: true,
+      enableShader: true,
+    });
+  }
+}
+
+function updatePlayButtons() {
+  const playBtn = document.getElementById('btn-play-pause');
+  const playIcon = document.getElementById('icon-play');
+  const pauseIcon = document.getElementById('icon-pause');
+  const fsPlay = document.getElementById('fs-play');
+  playBtn?.classList.toggle('is-playing', !!state.isPlaying);
+  if (state.isPlaying) {
+    playIcon.style.display = 'none';
+    pauseIcon.style.display = 'block';
+    fsPlay.textContent = '⏸';
+  } else {
+    playIcon.style.display = 'block';
+    pauseIcon.style.display = 'none';
+    fsPlay.textContent = '▶';
+  }
+  syncDiscordPresence();
+}
+
+let _lastRpcSig = '';
+let _lastRpcAt = 0;
+
+function syncDiscordPresence(force = false) {
+  const t = state.currentTrack;
+  if (!t) {
+    if (_lastRpcSig !== '') {
+      _lastRpcSig = '';
+      invoke('clear_discord_presence').catch(() => {});
+    }
+    return;
+  }
+
+  const elapsed = state.usingMusicKit
+    ? (state.appleWebLastTime || 0)
+    : (audioEl.currentTime || 0);
+  const dur = getActiveDuration() || t.duration || 0;
+  const sig = `${t.id}|${state.isPlaying}|${Math.round(dur)}`;
+  const now = Date.now();
+  if (!force && sig === _lastRpcSig && now - _lastRpcAt < 1500) {
+    return;
+  }
+  _lastRpcSig = sig;
+  _lastRpcAt = now;
+
+  invoke('update_discord_presence', {
+    presence: {
+      title: t.title || 'Unknown Track',
+      artist: t.artist || 'Unknown Artist',
+      album: t.album || t.title || 'Apple Music',
+      artworkUrl: t.artworkUrl || null,
+      remoteId: t.remoteId || null,
+      elapsedSecs: Number(elapsed) || 0,
+      durationSecs: Number(dur) || 0,
+      isPlaying: !!state.isPlaying,
+      storefront: state.store?.session?.storefront || null,
+    },
+  }).catch(() => {});
+}
+
+function togglePlayPause() {
+  if (!state.currentTrack) {
+    const first = state.store.tracks[0] || state.charts[0];
+    if (first) playTrack(first, state.store.tracks.length ? state.store.tracks : state.charts);
+    return;
+  }
+  if (state.usingMusicKit) {
+    const nextPlay = !state.isPlaying;
+    invoke('apple_web_control', { action: nextPlay ? 'play' : 'pause' }).catch(() => {});
+    state.isPlaying = nextPlay;
+    window.coverShaderEngine.isPlaying = state.isPlaying;
+    updatePlayButtons();
+    return;
+  }
+  if (audioEl.paused) {
+    audioEl.play().then(() => {
+      state.isPlaying = true;
+      updatePlayButtons();
+    }).catch(() => {});
+  } else {
+    audioEl.pause();
+    state.isPlaying = false;
+    updatePlayButtons();
+  }
+}
+
+function playNext() {
+  if (!state.queue.length) return;
+  if (state.shuffle) {
+    const idx = Math.floor(Math.random() * state.queue.length);
+    playTrack(state.queue[idx], state.queue);
+  } else {
+    const nextIdx = (state.queueIndex + 1) % state.queue.length;
+    playTrack(state.queue[nextIdx], state.queue);
+  }
+}
+
+function playPrev() {
+  if (audioEl.currentTime > 3) {
+    audioEl.currentTime = 0;
+    return;
+  }
+  if (!state.queue.length) return;
+  const prevIdx = (state.queueIndex - 1 + state.queue.length) % state.queue.length;
+  playTrack(state.queue[prevIdx], state.queue);
+}
+
+function prefetchTrackList(tracks) {
+  const items = (tracks || [])
+    .filter((t) => t && !t.audioPath && (t.sourceType === 'cloud_upload' || (t.id && t.id.startsWith('am-i.'))))
+    .slice(0, 6)
+    .map((t) => ({
+      id: String(t.id || ''),
+      artist: String(t.artist || ''),
+      title: String(t.title || ''),
+      sourceType: String(t.sourceType || 'cloud_upload'),
+    }));
+  if (items.length) {
+    invoke('prefetch_streams', { items }).catch(() => {});
+  }
+}
+
+function prefetchNextInQueue() {
+  if (!state.queue.length || state.queue.length < 2) return;
+  const upcoming = [];
+  const count = Math.min(3, state.queue.length - 1);
+  for (let i = 1; i <= count; i++) {
+    const idx = (state.queueIndex + i) % state.queue.length;
+    if (state.queue[idx]) upcoming.push(state.queue[idx]);
+  }
+  prefetchTrackList(upcoming);
+}
+
+audioEl.addEventListener('timeupdate', () => {
+  if (state.usingMusicKit) return;
+  const cur = audioEl.currentTime || 0;
+  const dur = audioEl.duration || state.currentTrack?.duration || 0;
+  updatePlaybackProgressUI(cur, dur);
+  syncLyricsHighlight(cur);
+});
+
+audioEl.addEventListener('loadedmetadata', () => {
+  if (!state.usingMusicKit) syncDiscordPresence(true);
+});
+
+audioEl.addEventListener('seeked', () => {
+  if (!state.usingMusicKit) syncDiscordPresence(true);
+});
+
+audioEl.addEventListener('ended', () => {
+  if (state.repeat) {
+    audioEl.currentTime = 0;
+    audioEl.play().catch(() => {});
+  } else {
+    playNext();
+  }
+});
+
+// ============================================================================
+// Synced Lyrics (LRCLIB via Rust)
+// ============================================================================
+function parseLrc(lrcText) {
+  if (!lrcText) return [];
+  const out = [];
+  const re = /\[(\d+):(\d+(?:\.\d+)?)\](.*)/;
+  for (const line of lrcText.split(/\r?\n/)) {
+    const m = line.match(re);
+    if (m) {
+      const time = parseInt(m[1], 10) * 60 + parseFloat(m[2]);
+      const text = m[3].trim();
+      if (text) out.push({ time, text });
+    }
+  }
+  return out;
+}
+
+function openPasteLyricsBox(track) {
+  const box = document.getElementById('fs-paste-box');
+  const ta = document.getElementById('fs-paste-textarea');
+  if (!box || !ta || !track) return;
+  ta.value = state.plainLyrics || '';
+  box.classList.remove('hidden');
+  ta.focus();
+}
+
+function closePasteLyricsBox() {
+  const box = document.getElementById('fs-paste-box');
+  if (box) box.classList.add('hidden');
+}
+
+function updateLyricsToolbar({ source = '', provider = '', canGenerate = false, hasPlain = false, isAi = false, track = null }) {
+  const bar = document.getElementById('fs-lyrics-toolbar');
+  const badge = document.getElementById('fs-lyrics-badge');
+  const provEl = document.getElementById('fs-lyrics-provider');
+  const pasteBtn = document.getElementById('fs-paste-lyrics-btn');
+  const genBtn = document.getElementById('fs-ai-lyrics-btn');
+  const regenBtn = document.getElementById('fs-ai-regen-btn');
+  const clearBtn = document.getElementById('fs-ai-clear-btn');
+  if (!bar) return;
+
+  const showBar = !!track;
+  bar.classList.toggle('hidden', !showBar);
+  if (!showBar) return;
+
+  const isManual = source === 'pasted_plain';
+  badge.className = 'ai-lyrics-badge';
+  if (source === 'ai_synced') {
+    badge.textContent = 'AI Synced';
+    badge.classList.add('badge-synced');
+    badge.classList.remove('hidden');
+  } else if (source === 'ai_generated') {
+    badge.textContent = 'AI Generated';
+    badge.classList.add('badge-generated');
+    badge.classList.remove('hidden');
+  } else if (source === 'instrumental') {
+    badge.textContent = 'Instrumental';
+    badge.classList.add('badge-inst');
+    badge.classList.remove('hidden');
+  } else if (isManual) {
+    badge.textContent = 'Pasted Lyrics';
+    badge.classList.add('badge-inst');
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+
+  provEl.textContent = (isAi || source === 'instrumental' || isManual) ? (provider || '') : '';
+
+  if (pasteBtn) {
+    pasteBtn.onclick = () => {
+      const box = document.getElementById('fs-paste-box');
+      if (box && !box.classList.contains('hidden')) closePasteLyricsBox();
+      else openPasteLyricsBox(track);
+    };
+  }
+
+  const syncBtn = document.getElementById('fs-paste-sync-btn');
+  const saveBtn = document.getElementById('fs-paste-save-btn');
+  const cancelBtn = document.getElementById('fs-paste-cancel-btn');
+  if (syncBtn) {
+    syncBtn.onclick = async () => {
+      const txt = (document.getElementById('fs-paste-textarea')?.value || '').trim();
+      if (!txt) return toast('Paste lyrics text first');
+      closePasteLyricsBox();
+      state.plainLyrics = txt;
+      triggerAiLyricsGeneration(track, txt, true);
+    };
+  }
+  if (saveBtn) {
+    saveBtn.onclick = async () => {
+      const txt = (document.getElementById('fs-paste-textarea')?.value || '').trim();
+      if (!txt) return toast('Paste lyrics text first');
+      closePasteLyricsBox();
+      try {
+        const res = await invoke('save_plain_lyrics_cache', { track, plainLyrics: txt });
+        applyLyricsResultToUI(track, res, false);
+        toast('Saved plain lyrics');
+      } catch (e) {
+        toast(`Failed to save lyrics: ${e}`);
+      }
+    };
+  }
+  if (cancelBtn) cancelBtn.onclick = closePasteLyricsBox;
+
+  genBtn.classList.toggle('hidden', !canGenerate || state.aiLyricsBusyTrackId === track.id);
+  genBtn.textContent = hasPlain ? '✦ Sync Lyrics with AI' : '✦ Generate AI Lyrics';
+  genBtn.onclick = () => triggerAiLyricsGeneration(track, state.plainLyrics || '', false);
+
+  regenBtn.classList.toggle('hidden', !isAi && source !== 'instrumental');
+  regenBtn.onclick = () => triggerAiLyricsGeneration(track, state.plainLyrics || '', true);
+
+  clearBtn.classList.toggle('hidden', !isAi && source !== 'instrumental' && !isManual);
+  clearBtn.onclick = async () => {
+    try {
+      await invoke('clear_ai_lyrics_cache', { track });
+      toast('Cleared cached lyrics');
+      loadLyricsForTrack(track);
+    } catch (e) {
+      toast(`Failed to clear cache: ${e}`);
+    }
+  };
+}
+
+function renderAiLyricsLoading(message, progress = 0.25) {
+  const container = document.getElementById('fs-lyrics-container');
+  const pct = Math.max(8, Math.min(100, Math.round((progress || 0.2) * 100)));
+  container.innerHTML = `
+    <div class="ai-lyrics-loader">
+      <div class="ai-spinner-row">
+        <span class="ai-spinner"></span>
+        <span>${escapeHtml(message || 'Processing AI lyrics...')}</span>
+      </div>
+      <div class="ai-progress-track">
+        <div class="ai-progress-fill" style="width:${pct}%"></div>
+      </div>
+    </div>
+  `;
+}
+
+function setupAiLyricsListener() {
+  if (!window.__TAURI__?.event?.listen) return;
+  window.__TAURI__.event.listen('am-ai-lyrics-status', (ev) => {
+    const p = ev?.payload;
+    if (!p || !state.currentTrack || p.trackId !== state.currentTrack.id) return;
+    if (state.aiLyricsBusyTrackId !== p.trackId) return;
+
+    if (p.partialLrc && p.partialLrc.trim()) {
+      const parsed = parseLrc(p.partialLrc);
+      if (parsed.length > 0) {
+        state.lyrics = parsed;
+        renderLyricsLines();
+        const container = document.getElementById('fs-lyrics-container');
+        if (container) {
+          const banner = document.createElement('div');
+          banner.className = 'lyrics-empty';
+          banner.style.cssText = 'font-size:0.74rem;opacity:0.7;margin-bottom:8px;';
+          banner.textContent = p.message || 'Streaming remaining lyrics...';
+          container.prepend(banner);
+        }
+        const curSec = state.usingMusicKit ? (state.appleWebLastTime || 0) : (audioEl.currentTime || 0);
+        syncLyricsHighlight(curSec);
+        return;
+      }
+    }
+    if (!state.lyrics || state.lyrics.length === 0) {
+      renderAiLyricsLoading(p.message, p.progress);
+    }
+  });
+}
+
+async function triggerAiLyricsGeneration(track, plainLyrics = '', force = false) {
+  if (!track) return;
+  if (state.aiLyricsBusyTrackId === track.id) return;
+  state.aiLyricsBusyTrackId = track.id;
+  updateLyricsToolbar({
+    source: state.lyricsSource,
+    provider: state.lyricsProvider,
+    canGenerate: false,
+    hasPlain: !!plainLyrics,
+    isAi: false,
+    track,
+  });
+  renderAiLyricsLoading(plainLyrics ? 'Preparing forced alignment...' : 'Preparing AI transcription...', 0.08);
+
+  try {
+    const res = await invoke('generate_ai_lyrics', {
+      track,
+      plainLyrics: plainLyrics || null,
+      force,
+    });
+    if (state.aiLyricsBusyTrackId === track.id) state.aiLyricsBusyTrackId = null;
+    if (state.currentTrack?.id !== track.id) return;
+    applyLyricsResultToUI(track, res);
+  } catch (e) {
+    if (state.aiLyricsBusyTrackId === track.id) state.aiLyricsBusyTrackId = null;
+    if (state.currentTrack?.id !== track.id) return;
+    const container = document.getElementById('fs-lyrics-container');
+    container.innerHTML = `<div class="lyrics-empty">AI lyrics failed: ${escapeHtml(String(e))}</div>`;
+    updateLyricsToolbar({
+      source: '',
+      canGenerate: true,
+      hasPlain: !!plainLyrics,
+      isAi: false,
+      track,
+    });
+  }
+}
+
+function applyLyricsResultToUI(track, res, allowAuto = true) {
+  const container = document.getElementById('fs-lyrics-container');
+  state.lyricsSource = res?.source || '';
+  state.lyricsProvider = res?.provider || '';
+  const isAi = res?.source === 'ai_synced' || res?.source === 'ai_generated';
+
+  if (res?.source === 'instrumental') {
+    state.lyrics = [];
+    state.plainLyrics = '';
+    container.innerHTML = `<div class="lyrics-empty">${escapeHtml(res.plainLyrics || 'Instrumental / No vocals detected')}</div>`;
+    updateLyricsToolbar({ source: 'instrumental', provider: res.provider, isAi: false, track });
+    return;
+  }
+
+  if (res?.syncedLyrics) {
+    state.lyrics = parseLrc(res.syncedLyrics);
+    state.plainLyrics = res.plainLyrics || '';
+    renderLyricsLines();
+    updateLyricsToolbar({
+      source: res.source || 'lrclib',
+      provider: res.provider,
+      canGenerate: false,
+      isAi,
+      track,
+    });
+    return;
+  }
+
+  if (res?.plainLyrics) {
+    state.lyrics = [];
+    state.plainLyrics = res.plainLyrics;
+    container.innerHTML = res.plainLyrics
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((l) => `<div class="lyric-line is-plain">${escapeHtml(l)}</div>`)
+      .join('');
+    updateLyricsToolbar({
+      source: res.source || 'lrclib',
+      provider: res.provider,
+      canGenerate: true,
+      hasPlain: true,
+      isAi: false,
+      track,
+    });
+    if (allowAuto && state.store.settings?.aiLyricsAuto) {
+      triggerAiLyricsGeneration(track, res.plainLyrics, false);
+    }
+    return;
+  }
+
+  state.lyrics = [];
+  state.plainLyrics = '';
+  container.innerHTML = `
+    <div class="ai-lyrics-empty-cta">
+      <div class="lyrics-empty">No synced lyrics found for this track.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="inline-ai-gen-btn" class="pill-btn primary">✦ Generate AI Lyrics</button>
+        <button id="inline-paste-lyrics-btn" class="pill-btn subtle">📋 Paste Plain Lyrics</button>
+      </div>
+    </div>
+  `;
+  const inlineBtn = document.getElementById('inline-ai-gen-btn');
+  if (inlineBtn) inlineBtn.onclick = () => triggerAiLyricsGeneration(track, '', false);
+  const inlinePaste = document.getElementById('inline-paste-lyrics-btn');
+  if (inlinePaste) inlinePaste.onclick = () => openPasteLyricsBox(track);
+  updateLyricsToolbar({
+    source: '',
+    canGenerate: true,
+    hasPlain: false,
+    isAi: false,
+    track,
+  });
+  if (allowAuto && state.store.settings?.aiLyricsAuto) {
+    triggerAiLyricsGeneration(track, '', false);
+  }
+}
+
+async function loadLyricsForTrack(track) {
+  const container = document.getElementById('fs-lyrics-container');
+  container.innerHTML = '<div class="lyrics-empty">Loading synced lyrics...</div>';
+  closePasteLyricsBox();
+  state.lyrics = [];
+  state.plainLyrics = '';
+  state.lyricsSource = '';
+  state.lyricsProvider = '';
+  updateLyricsToolbar({ track });
+
+  try {
+    const res = await invoke('get_lyrics', {
+      artist: track.artist,
+      title: track.title,
+      duration: track.duration || null,
+      trackId: track.id || null,
+      audioPath: track.audioPath || null,
+      sourceType: track.sourceType || null,
+      trackKey: track.trackKey || null,
+    });
+    if (state.currentTrack?.id !== track.id) return;
+    applyLyricsResultToUI(track, res);
+  } catch (_) {
+    if (state.currentTrack?.id !== track.id) return;
+    applyLyricsResultToUI(track, null);
+  }
+}
+
+function renderLyricsLines() {
+  const container = document.getElementById('fs-lyrics-container');
+  container.innerHTML = '';
+  state.lyrics.forEach((line, idx) => {
+    const el = document.createElement('div');
+    el.className = 'lyric-line';
+    el.dataset.idx = idx;
+    el.textContent = line.text;
+    el.onclick = () => {
+      if (state.usingMusicKit) {
+        invoke('apple_web_control', { action: 'seek', value: line.time }).catch(() => {});
+      } else if (audioEl.duration) {
+        audioEl.currentTime = line.time;
+      }
+    };
+    container.appendChild(el);
+  });
+}
+
+function syncLyricsHighlight(currentSec) {
+  if (!state.lyrics.length) return;
+  let activeIdx = -1;
+  for (let i = 0; i < state.lyrics.length; i++) {
+    if (state.lyrics[i].time <= currentSec + 0.25) activeIdx = i;
+    else break;
+  }
+  const nodes = document.querySelectorAll('#fs-lyrics-container .lyric-line:not(.is-plain)');
+  nodes.forEach((n, i) => {
+    const isAct = i === activeIdx;
+    if (isAct && !n.classList.contains('active')) {
+      n.classList.add('active');
+      n.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    } else if (!isAct) {
+      n.classList.remove('active');
+    }
+  });
+}
+
+// ============================================================================
+// Views Rendering
+// ============================================================================
+function renderCurrentView() {
+  const root = document.getElementById('main-content');
+  root.scrollTop = 0;
+
+  switch (state.view) {
+    case 'home':
+      renderHomeView(root);
+      break;
+    case 'covers':
+      renderAnimatedCoversStudio(root);
+      break;
+    case 'search':
+      renderSearchAndChartsView(root);
+      break;
+    case 'albums':
+      renderAlbumsView(root);
+      break;
+    case 'artists':
+      renderArtistsView(root);
+      break;
+    case 'album_detail':
+      renderAlbumDetailView(root, state.viewArg);
+      break;
+    case 'artist_detail':
+      renderArtistDetailView(root, state.viewArg);
+      break;
+    case 'recents':
+      renderRecentsView(root);
+      break;
+    case 'songs':
+      renderSongsView(root, 'Songs', state.store.tracks);
+      break;
+    case 'favorites':
+      renderFavoritesView(root);
+      break;
+    case 'unreleased':
+      renderCloudUnreleasedView(root);
+      break;
+    case 'playlist': {
+      const pl = (state.store.playlists || []).find((p) => p.id === state.viewArg);
+      if (!pl) return renderHomeView(root);
+      const idSet = new Set(pl.trackIds);
+      const tracks = [...state.store.tracks, ...state.charts].filter((t) => idSet.has(t.id));
+      renderSongsView(root, pl.title, tracks, `Playlist • ${tracks.length} songs`);
+      break;
+    }
+    case 'apple_playlist':
+      renderApplePlaylistView(root, state.viewArg);
+      break;
+    case 'settings':
+      renderSettingsView(root);
+      break;
+    default:
+      renderHomeView(root);
+  }
+}
+
+function openAlbumDetail(albumInfo) {
+  navigate('album_detail', albumInfo);
+}
+
+function openArtistDetail(artistInfo) {
+  if (!artistInfo) return;
+  const payload = typeof artistInfo === 'string'
+    ? { id: null, name: artistInfo, cover: '' }
+    : artistInfo;
+  if (!payload.name && !payload.id) return;
+  navigate('artist_detail', payload);
+}
+
+function isAlbumInLibrary(album) {
+  if (!album) return false;
+  const gKey = album.groupKey || getAlbumGroupKey({ album: album.title || album.album, artist: album.artist });
+  const aKey = album.albumKey || normalizeKey(album.artist || '', album.title || album.album || '');
+  const titleLow = String(album.title || album.album || '').trim().toLowerCase();
+  const albums = groupAlbums(state.store.tracks || []);
+  return albums.some((a) =>
+    (gKey && a.groupKey === gKey) ||
+    (aKey && a.albumKey === aKey) ||
+    (titleLow && (a.title || '').trim().toLowerCase() === titleLow &&
+      (!album.artist || (a.artist || '').toLowerCase().includes(extractPrimaryArtist(album.artist).toLowerCase())))
+  );
+}
+
+async function addAlbumToLibraryAction(album, btnEl = null) {
+  if (!album) return false;
+  const title = album.title || album.album || 'Album';
+  const artist = album.artist || 'Unknown Artist';
+  const cover = album.artworkUrl || album.cover || null;
+  const prevText = btnEl ? btnEl.textContent : '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = 'Adding...';
+  }
+  try {
+    const res = await invoke('add_album_to_library', {
+      albumId: album.id || album.albumId || null,
+      title,
+      artist,
+      cover,
+      tracks: Array.isArray(album.tracks) && album.tracks.length ? album.tracks : null,
+    });
+    if (Array.isArray(res?.tracks)) {
+      state.store.tracks = res.tracks;
+    }
+    const nowSec = Math.floor(Date.now() / 1000);
+    const addedKey = album.albumKey || normalizeKey(artist, title);
+    const freshTracks = (state.store.tracks || [])
+      .filter((t) => (t.albumKey || normalizeKey(t.artist, t.album)) === addedKey)
+      .map((t) => ({ ...t, addedAt: t.addedAt || nowSec }));
+    if (freshTracks.length) {
+      const freshIds = new Set(freshTracks.map((t) => t.id));
+      state.cloudSongs = [...freshTracks, ...(state.cloudSongs || []).filter((t) => !freshIds.has(t.id))];
+    }
+    refreshSidebarBadges();
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.classList.add('added');
+      if (btnEl.classList.contains('cover-add-fab')) {
+        btnEl.textContent = '✓';
+      } else {
+        btnEl.classList.remove('primary');
+        btnEl.classList.add('subtle');
+        btnEl.textContent = '✓ In Library';
+      }
+    }
+    if (['albums', 'songs', 'recents', 'home'].includes(state.view)) {
+      renderCurrentView();
+    }
+    toast(
+      res?.cloudSynced
+        ? `Added "${title}" (${res.addedCount || ''} tracks) to Apple Music Library`
+        : `Added "${title}" (${res?.addedCount || ''} tracks) to Library`
+    );
+    return true;
+  } catch (e) {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = prevText || '+ Add to Library';
+    }
+    toast(`Could not add album: ${e}`);
+    return false;
+  }
+}
+
+function createAlbumCard(album, tall = false) {
+  const card = document.createElement('div');
+  card.className = 'media-card';
+
+  const coverWrap = document.createElement('div');
+  const repTrack = album.tracks?.[0] || album;
+  const inLib = !album.isSongCard && isAlbumInLibrary(album);
+  const showAddHover = !album.isSongCard && (album.id || !inLib);
+  window.motionCovers.renderCover(coverWrap, repTrack, state.store, {
+    tall,
+    showBadge: true,
+    interactive: true,
+    enableShader: false,
+    isInLibrary: inLib,
+    onAddAlbum: showAddHover ? (btn) => addAlbumToLibraryAction(album, btn) : null,
+    onPlay: async () => {
+      if (album.tracks?.length) {
+        playTrack(album.tracks[0], album.tracks);
+      } else if (album.id || (album.title && album.artist)) {
+        try {
+          const detail = await fetchAlbumDetailCached({
+            id: album.id || null,
+            title: album.title,
+            artist: album.artist,
+          });
+          if (detail?.tracks?.length) {
+            playTrack(detail.tracks[0], detail.tracks);
+            return;
+          }
+        } catch (_) {}
+        playTrack(repTrack, [repTrack]);
+      } else {
+        playTrack(repTrack, [repTrack]);
+      }
+    },
+    onCustomize: () => openCoverModal(repTrack, 'album'),
+  });
+
+  const title = document.createElement('div');
+  title.className = 'card-title';
+  title.textContent = album.title;
+
+  const sub = document.createElement('div');
+  sub.className = 'card-sub artist-link';
+  sub.textContent = album.artist;
+  sub.title = `View artist page: ${album.artist}`;
+  sub.onclick = (e) => {
+    e.stopPropagation();
+    openArtistDetail({ id: album.artistId || null, name: album.artist, cover: '' });
+  };
+
+  card.appendChild(coverWrap);
+  card.appendChild(title);
+  card.appendChild(sub);
+
+  card.onclick = () => {
+    if (album.isSongCard && album.tracks?.length) {
+      playTrack(album.tracks[0], album.tracks);
+    } else if (album.id || album.tracks?.length || album.albumKey) {
+      openAlbumDetail({
+        id: album.id || null,
+        albumKey: album.albumKey,
+        title: album.title,
+        artist: album.artist,
+        artistId: album.artistId || null,
+        cover: album.artworkUrl || album.cover || album.artworkPath || '',
+        tracks: album.tracks || [],
+      });
+    } else {
+      playTrack(repTrack, [repTrack]);
+    }
+  };
+  card.oncontextmenu = (e) => {
+    e.preventDefault();
+    const ctxTrack = album.tracks?.[0] || {
+      id: album.id || album.albumKey || `${album.artist}-${album.title}`,
+      title: album.title,
+      artist: album.artist,
+      album: album.title,
+      albumKey: album.albumKey || normalizeKey(album.artist, album.title),
+      artworkUrl: album.artworkUrl || album.cover || null,
+      artworkPath: album.artworkPath || null,
+      remoteId: album.id || null,
+      duration: 0,
+      sourceType: 'catalog',
+    };
+    state.selectedTrack = ctxTrack;
+    openSongContextMenu(e.clientX, e.clientY, ctxTrack, album.tracks || [], album);
+  };
+
+  return card;
+}
+
+function createArtistCard(artist) {
+  const card = document.createElement('div');
+  card.className = 'media-card';
+
+  const coverWrap = document.createElement('div');
+  const frame = document.createElement('div');
+  frame.className = 'cover-frame round';
+  const staticArt = artist.artworkPath ? window.toFileSrc(artist.artworkPath) : (artist.cover || artist.artworkUrl || '');
+  if (staticArt) {
+    const img = document.createElement('img');
+    img.className = 'cover-layer-img';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = artist.name;
+    img.src = staticArt;
+    frame.appendChild(img);
+  }
+  coverWrap.appendChild(frame);
+
+  const title = document.createElement('div');
+  title.className = 'card-title';
+  title.textContent = artist.name;
+
+  const sub = document.createElement('div');
+  sub.className = 'card-sub';
+  sub.textContent = artist.genre || (artist.tracks ? `${artist.tracks.length} tracks` : 'Artist');
+
+  card.appendChild(coverWrap);
+  card.appendChild(title);
+  card.appendChild(sub);
+  card.onclick = () => openArtistDetail({ id: artist.id || null, name: artist.name, cover: staticArt });
+  return card;
+}
+
+function renderCardGridBatched(container, items, cardBuilder) {
+  const grid = document.createElement('div');
+  grid.className = 'card-grid';
+  container.appendChild(grid);
+
+  if (!items || !items.length) return grid;
+
+  let rendered = 0;
+  const INITIAL_BATCH = 48;
+  const SCROLL_BATCH = 60;
+  let sentinel = null;
+  let observer = null;
+
+  const appendBatch = (limit) => {
+    const frag = document.createDocumentFragment();
+    const end = Math.min(items.length, rendered + limit);
+    for (let i = rendered; i < end; i++) {
+      frag.appendChild(cardBuilder(items[i]));
+    }
+    rendered = end;
+    if (sentinel && sentinel.parentNode === grid) grid.insertBefore(frag, sentinel);
+    else grid.appendChild(frag);
+    if (rendered >= items.length && sentinel) {
+      if (observer) observer.disconnect();
+      sentinel.remove();
+      sentinel = null;
+    }
+  };
+
+  appendBatch(INITIAL_BATCH);
+
+  if (rendered < items.length) {
+    sentinel = document.createElement('div');
+    sentinel.style.height = '1px';
+    grid.appendChild(sentinel);
+    const scrollRoot = document.getElementById('main-content');
+    observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) appendBatch(SCROLL_BATCH);
+      },
+      { root: scrollRoot, rootMargin: '400px' }
+    );
+    observer.observe(sentinel);
+  }
+  return grid;
+}
+
+function renderTrackList(container, tracks) {
+  const list = document.createElement('div');
+  list.className = 'track-list';
+
+  if (!tracks.length) {
+    list.innerHTML = '<p style="color:var(--text-secondary);padding:16px 0;">No tracks found here yet. Add a local music folder or sync your Apple Music Library from Settings or the status bar.</p>';
+    container.appendChild(list);
+    return;
+  }
+
+  // Event delegation for fast tracklist rendering with zero per-row closures
+  list.addEventListener('click', (e) => {
+    const row = e.target.closest('.track-row');
+    if (!row) return;
+    const idx = Number(row.dataset.idx);
+    const track = tracks[idx];
+    if (!track) return;
+
+    if (e.target.closest('.track-artist')) {
+      e.stopPropagation();
+      openArtistDetail({ id: null, name: track.artist, cover: '' });
+      return;
+    }
+    if (e.target.closest('.track-album')) {
+      e.stopPropagation();
+      openAlbumDetail({
+        id: null,
+        albumKey: track.albumKey || normalizeKey(track.artist, track.album),
+        title: track.album,
+        artist: track.artist,
+        cover: window.motionCovers.getStaticArt(track),
+        tracks: [],
+      });
+      return;
+    }
+    playTrack(track, tracks);
+  });
+
+  list.addEventListener('contextmenu', (e) => {
+    const row = e.target.closest('.track-row');
+    if (!row) return;
+    e.preventDefault();
+    const idx = Number(row.dataset.idx);
+    const track = tracks[idx];
+    if (!track) return;
+    state.selectedTrack = track;
+    openSongContextMenu(e.clientX, e.clientY, track, tracks);
+  });
+
+  let renderedCount = 0;
+  const INITIAL_BATCH = 60;
+  const SCROLL_BATCH = 100;
+  let sentinel = null;
+  let observer = null;
+
+  const appendBatch = (limit) => {
+    const frag = document.createDocumentFragment();
+    const end = Math.min(tracks.length, renderedCount + limit);
+    for (let idx = renderedCount; idx < end; idx++) {
+      const track = tracks[idx];
+      const row = document.createElement('div');
+      const isPlaying = state.currentTrack?.id === track.id;
+      row.className = `track-row${isPlaying ? ' playing' : ''}`;
+      row.dataset.idx = String(idx);
+
+      const artSrc = window.motionCovers.getStaticArt(track);
+
+      row.innerHTML = `
+        <div class="track-num">${isPlaying ? '<span class="mod-playing-glyph">♫</span><img class="it-playing-icon" src="icons/itunes4/badge-playing-blue.png" alt="▶" />' : idx + 1}</div>
+        <div class="track-thumb">${artSrc ? `<img class="track-thumb-img" loading="lazy" decoding="async" src="${escapeHtml(artSrc)}" alt="" />` : ''}</div>
+        <div class="track-main">
+          <div class="track-title">${escapeHtml(track.title)}${track.explicit ? '<img class="it-explicit-pill" src="icons/itunes4/explicit-pill.png" alt="Explicit" />' : ''}</div>
+          <div class="track-artist artist-link" title="View Artist">${escapeHtml(track.artist)}</div>
+        </div>
+        <div class="track-album album-link" title="View Album">${escapeHtml(track.album)}</div>
+        <div class="track-dur">${fmtTime(track.duration)}</div>
+      `;
+      frag.appendChild(row);
+    }
+    renderedCount = end;
+    if (sentinel && sentinel.parentNode === list) {
+      list.insertBefore(frag, sentinel);
+    } else {
+      list.appendChild(frag);
+    }
+    if (renderedCount >= tracks.length && sentinel) {
+      if (observer) observer.disconnect();
+      sentinel.remove();
+      sentinel = null;
+    }
+  };
+
+  appendBatch(INITIAL_BATCH);
+
+  if (renderedCount < tracks.length) {
+    sentinel = document.createElement('div');
+    sentinel.style.height = '1px';
+    list.appendChild(sentinel);
+    const scrollRoot = document.getElementById('main-content');
+    observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          appendBatch(SCROLL_BATCH);
+        }
+      },
+      { root: scrollRoot, rootMargin: '400px' }
+    );
+    observer.observe(sentinel);
+  }
+
+  container.appendChild(list);
+}
+
+function renderHomeView(root) {
+  root.innerHTML = '';
+
+  const albums = groupAlbums(state.store.tracks);
+  if (!albums.length && !state.appleFavorites.length && !state.appleRecent.length && !(state.store.pinnedAlbums || []).length) {
+    const empty = document.createElement('div');
+    empty.className = 'settings-panel';
+    empty.innerHTML = `
+      <h2 style="margin-bottom:6px;">Your Music Library is Empty</h2>
+      <p style="color:var(--text-secondary);font-size:0.86rem;line-height:1.5;">
+        Sign in to Apple Music, drop MP3/M4A/FLAC files directly onto this window, or scan a local music folder.
+      </p>
+      <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;">
+        <button id="home-empty-login" class="pill-btn primary">Sign In to Apple Music</button>
+        <button id="home-empty-folder" class="pill-btn subtle">Add Music Folder</button>
+      </div>
+    `;
+    root.appendChild(empty);
+    empty.querySelector('#home-empty-login').onclick = (e) => openLoginModal(e.currentTarget);
+    empty.querySelector('#home-empty-folder').onclick = pickAndAddMusicFolder;
+    return;
+  }
+
+  // Pinned Albums (from Right-Click -> Pin Album)
+  const pinnedKeys = state.store.pinnedAlbums || [];
+  if (pinnedKeys.length) {
+    const pinnedList = pinnedKeys
+      .map((pk) => albums.find((a) => a.albumKey === pk))
+      .filter(Boolean);
+    if (pinnedList.length) {
+      const secPin = document.createElement('div');
+      secPin.className = 'section-header';
+      secPin.innerHTML = `<h2 class="section-title">Pinned Albums</h2>`;
+      root.appendChild(secPin);
+      const gridPin = document.createElement('div');
+      gridPin.className = 'card-grid';
+      pinnedList.forEach((al) => gridPin.appendChild(createAlbumCard(al)));
+      root.appendChild(gridPin);
+    }
+  }
+
+  // Apple Music Favourite Songs (when signed in)
+  if (state.appleFavorites.length) {
+    const secFav = document.createElement('div');
+    secFav.className = 'section-header';
+    secFav.innerHTML = `<h2 class="section-title">Your Favourite Songs</h2><button class="pill-btn tiny subtle" id="btn-see-favs">Open Playlist (${state.appleFavorites.length})</button>`;
+    root.appendChild(secFav);
+    secFav.querySelector('#btn-see-favs').onclick = () => navigate('favorites');
+
+    const gridFav = document.createElement('div');
+    gridFav.className = 'card-grid';
+    state.appleFavorites.slice(0, 10).forEach((t) => {
+      gridFav.appendChild(createAlbumCard({
+        albumKey: t.albumKey,
+        title: t.title,
+        artist: t.artist,
+        artworkUrl: t.artworkUrl,
+        tracks: [t],
+        isSongCard: true,
+      }));
+    });
+    root.appendChild(gridFav);
+  }
+
+  // Apple Music Recently Played (when signed in)
+  if (state.appleRecent.length) {
+    const secRec = document.createElement('div');
+    secRec.className = 'section-header';
+    secRec.innerHTML = `<h2 class="section-title">Recently Played on Apple Music</h2>`;
+    root.appendChild(secRec);
+
+    const gridRec = document.createElement('div');
+    gridRec.className = 'card-grid';
+    state.appleRecent.slice(0, 10).forEach((al) => {
+      gridRec.appendChild(createAlbumCard({
+        id: al.id || null,
+        albumKey: normalizeKey(al.artist, al.title),
+        title: al.title,
+        artist: al.artist,
+        artworkUrl: al.cover,
+        tracks: [],
+      }));
+    });
+    root.appendChild(gridRec);
+  }
+
+  // Albums Grid
+  if (albums.length) {
+    const sec = document.createElement('div');
+    sec.className = 'section-header';
+    sec.innerHTML = `<h2 class="section-title">Your Library Albums</h2><button class="pill-btn tiny subtle" id="btn-see-albums">See All (${albums.length})</button>`;
+    root.appendChild(sec);
+    sec.querySelector('#btn-see-albums').onclick = () => navigate('albums');
+
+    const grid = document.createElement('div');
+    grid.className = 'card-grid';
+    albums.slice(0, 12).forEach((al) => grid.appendChild(createAlbumCard(al)));
+    root.appendChild(grid);
+  }
+
+  // Apple Music Charts / Top Songs
+  if (state.charts.length) {
+    const sec2 = document.createElement('div');
+    sec2.className = 'section-header';
+    sec2.innerHTML = `<h2 class="section-title">Apple Music Top Songs</h2>`;
+    root.appendChild(sec2);
+
+    const grid2 = document.createElement('div');
+    grid2.className = 'card-grid';
+    state.charts.slice(0, 12).forEach((t) => {
+      grid2.appendChild(createAlbumCard({
+        albumKey: t.albumKey,
+        title: t.title,
+        artist: t.artist,
+        artworkUrl: t.artworkUrl,
+        tracks: [t],
+        isSongCard: true,
+      }));
+    });
+    root.appendChild(grid2);
+  }
+}
+
+function renderAnimatedCoversStudio(root) {
+  root.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Animated Covers Studio</h1>
+        <p class="page-subtitle">Manage custom MP4/GIF/APNG covers, HLS motion artwork, and real-time audio-reactive shaders</p>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button id="studio-pick-track" class="pill-btn primary">✦ Add Cover to Any Song</button>
+      </div>
+    </div>
+  `;
+
+  root.querySelector('#studio-pick-track').onclick = (e) => {
+    const target = state.currentTrack || state.store.tracks[0] || state.charts[0];
+    if (!target) return toast('Add a song or search the catalog first');
+    openCoverModal(target, 'album', null, e.currentTarget);
+  };
+
+  const rules = Object.values(state.store.coverRules || {});
+  const sec = document.createElement('div');
+  sec.className = 'section-header';
+  sec.innerHTML = `<h2 class="section-title">Active Custom Animated Covers (${rules.length})</h2>`;
+  root.appendChild(sec);
+
+  if (!rules.length) {
+    const empty = document.createElement('div');
+    empty.className = 'settings-panel';
+    empty.innerHTML = `
+      <p style="color:var(--text-secondary);line-height:1.5;">
+        You haven't assigned custom animated covers yet. Hover any album or click <strong>✦ Cover</strong> on any song to attach an <strong>MP4/WebM/GIF/APNG</strong>, fetch <strong>Apple Music Motion (.m3u8)</strong>, or pick an <strong>Audio-Reactive Shader</strong>!
+      </p>
+    `;
+    root.appendChild(empty);
+  } else {
+    const grid = document.createElement('div');
+    grid.className = 'card-grid';
+    rules.forEach((rule) => {
+      const card = document.createElement('div');
+      card.className = 'media-card';
+      const coverWrap = document.createElement('div');
+      const matchedTrack = state.store.tracks.find((t) => `track:${t.trackKey}` === rule.key || `album:${t.albumKey}` === rule.key);
+      const fakeItem = matchedTrack || { title: rule.label, artist: rule.scope.toUpperCase(), album: rule.label };
+
+      window.motionCovers.renderCover(coverWrap, fakeItem, state.store, {
+        forcedRule: rule,
+        interactive: true,
+        onPlay: () => { if (matchedTrack) playTrack(matchedTrack, state.store.tracks); },
+        onCustomize: () => openCoverModal(fakeItem, rule.scope, rule),
+      });
+
+      const title = document.createElement('div');
+      title.className = 'card-title';
+      title.textContent = rule.label;
+
+      const sub = document.createElement('div');
+      sub.className = 'card-sub';
+      sub.textContent = `${rule.scope.toUpperCase()} • ${rule.mode.toUpperCase()}`;
+
+      card.appendChild(coverWrap);
+      card.appendChild(title);
+      card.appendChild(sub);
+      card.onclick = (e) => openCoverModal(fakeItem, rule.scope, rule, e.currentTarget);
+      grid.appendChild(card);
+    });
+    root.appendChild(grid);
+  }
+
+  // Live Shader Gallery
+  const sec2 = document.createElement('div');
+  sec2.className = 'section-header';
+  sec2.innerHTML = `<h2 class="section-title">Built-in Audio-Reactive Shader Presets</h2>`;
+  root.appendChild(sec2);
+
+  const presets = [
+    { id: 'liquid_pulse', name: 'Liquid Pulse', desc: 'Fluid specular wave + bass zoom' },
+    { id: 'vinyl_spin', name: 'Vinyl Spin', desc: 'Rotating vinyl disc + glowing rim' },
+    { id: 'aurora_mesh', name: 'Aurora Mesh', desc: 'Flowing dual-color aurora light' },
+    { id: 'chromatic_bloom', name: 'Chromatic Bloom', desc: 'RGB prism split on beat peaks' },
+    { id: 'ken_burns', name: 'Ken Burns 3D', desc: 'Parallax drift + dust particles' },
+  ];
+
+  const pGrid = document.createElement('div');
+  pGrid.className = 'card-grid';
+  const sampleItem = state.currentTrack || state.store.tracks[0] || state.charts[0] || {
+    title: 'Preview',
+    artworkUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2b/b8/0d/2bb80d0b-709d-d1f3-4d2b-0719a11e6145/20UMGIM11048.rgb.jpg/600x600bb.jpg',
+  };
+
+  presets.forEach((p) => {
+    const card = document.createElement('div');
+    card.className = 'media-card';
+    const cw = document.createElement('div');
+    window.motionCovers.renderCover(cw, sampleItem, state.store, {
+      forcedRule: {
+        mode: 'shader',
+        shaderPreset: p.id,
+        shaderIntensity: 1.2,
+        glowPrimary: '#fa243c',
+        glowSecondary: '#7c3aed',
+      },
+      showBadge: true,
+    });
+    const t = document.createElement('div');
+    t.className = 'card-title';
+    t.textContent = p.name;
+    const s = document.createElement('div');
+    s.className = 'card-sub';
+    s.textContent = p.desc;
+    card.appendChild(cw);
+    card.appendChild(t);
+    card.appendChild(s);
+    card.onclick = async () => {
+      state.store.settings.defaultShaderPreset = p.id;
+      await invoke('update_settings', { settings: state.store.settings });
+      toast(`Default shader set to ${p.name}`);
+      updateNowPlayingUI();
+    };
+    pGrid.appendChild(card);
+  });
+  root.appendChild(pGrid);
+}
+
+async function fetchAlbumDetailCached({ id = null, albumKey = null, title = '', artist = '' }) {
+  const key = id ? `id:${id}` : (albumKey || normalizeKey(artist, title));
+  if (albumDetailCache.has(key)) return albumDetailCache.get(key);
+  const res = await invoke('get_album_detail', {
+    albumId: id || null,
+    albumTitle: title || null,
+    artistName: artist || null,
+  });
+  if (res && res.tracks?.length) {
+    albumDetailCache.set(key, res);
+  }
+  return res;
+}
+
+async function fetchArtistDetailCached({ id = null, name = '' }) {
+  const key = id ? `id:${id}` : `name:${(name || '').trim().toLowerCase()}`;
+  if (artistDetailCache.has(key)) return artistDetailCache.get(key);
+  const res = await invoke('get_artist_detail', {
+    artistId: id || null,
+    artistName: name || null,
+  });
+  if (res) {
+    artistDetailCache.set(key, res);
+  }
+  return res;
+}
+
+function renderCollapsibleTrackSection(parent, title, tracks, initialLimit = 6) {
+  if (!tracks || !tracks.length) return;
+  let expanded = false;
+  const header = document.createElement('div');
+  header.className = 'section-header';
+  const titleEl = document.createElement('h2');
+  titleEl.className = 'section-title';
+  titleEl.textContent = title;
+  header.appendChild(titleEl);
+
+  let toggleBtn = null;
+  if (tracks.length > initialLimit) {
+    toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'pill-btn tiny subtle';
+    toggleBtn.textContent = `Show All (${tracks.length})`;
+    header.appendChild(toggleBtn);
+  }
+  parent.appendChild(header);
+
+  const listSlot = document.createElement('div');
+  parent.appendChild(listSlot);
+
+  const draw = () => {
+    listSlot.innerHTML = '';
+    const slice = expanded ? tracks : tracks.slice(0, initialLimit);
+    renderTrackList(listSlot, slice);
+    if (toggleBtn) {
+      toggleBtn.textContent = expanded ? 'Show Less' : `Show All (${tracks.length})`;
+    }
+  };
+
+  if (toggleBtn) {
+    toggleBtn.onclick = () => {
+      expanded = !expanded;
+      draw();
+    };
+  }
+  draw();
+}
+
+function renderSearchAndChartsView(root) {
+  root.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">${state.searchQuery ? `Results for "${escapeHtml(state.searchQuery)}"` : 'iTunes Store &amp; Top Charts'}</h1>
+        <p class="page-subtitle">Search songs, albums, artists, or browse Apple Music charts</p>
+      </div>
+    </div>
+  `;
+
+  if (state.searchResults) {
+    const q = state.searchQuery.toLowerCase();
+    const localMatches = state.store.tracks.filter(
+      (t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q) || t.album.toLowerCase().includes(q)
+    );
+
+    if (state.searchResults.artists?.length) {
+      const h = document.createElement('div');
+      h.className = 'section-header';
+      h.innerHTML = `<h2 class="section-title">Artists</h2>`;
+      root.appendChild(h);
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      state.searchResults.artists.forEach((art) => grid.appendChild(createArtistCard(art)));
+      root.appendChild(grid);
+    }
+
+    if (state.searchResults.albums?.length) {
+      const h = document.createElement('div');
+      h.className = 'section-header';
+      h.innerHTML = `<h2 class="section-title">Albums</h2>`;
+      root.appendChild(h);
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      state.searchResults.albums.forEach((a) => {
+        grid.appendChild(createAlbumCard({
+          id: a.id,
+          albumKey: normalizeKey(a.artist, a.title),
+          title: a.title,
+          artist: a.artist,
+          artworkUrl: a.cover,
+          tracks: [],
+        }));
+      });
+      root.appendChild(grid);
+    }
+
+    if (state.searchResults.songs?.length) {
+      renderCollapsibleTrackSection(root, 'Songs', state.searchResults.songs, 6);
+    }
+
+    if (localMatches.length) {
+      renderCollapsibleTrackSection(root, 'From Your Library', localMatches, 6);
+    }
+  } else {
+    const h = document.createElement('div');
+    h.className = 'section-header';
+    h.innerHTML = `<h2 class="section-title">Top Chart Songs</h2>`;
+    root.appendChild(h);
+    renderTrackList(root, state.charts);
+  }
+}
+
+function renderAlbumsView(root) {
+  const albums = groupAlbums(state.store.tracks);
+  root.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Albums</h1>
+        <p class="page-subtitle">${albums.length} albums in your library</p>
+      </div>
+    </div>
+  `;
+  renderCardGridBatched(root, albums, (al) => createAlbumCard(al));
+}
+
+function renderArtistsView(root) {
+  const artists = groupArtists(state.store.tracks);
+  root.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Artists</h1>
+        <p class="page-subtitle">${artists.length} artists in your library</p>
+      </div>
+    </div>
+  `;
+  renderCardGridBatched(root, artists, (art) => createArtistCard(art));
+}
+
+async function renderAlbumDetailView(root, albumArg) {
+  const isStringArg = typeof albumArg === 'string';
+  const reqObj = isStringArg ? { albumKey: albumArg } : (albumArg || {});
+  const albums = groupAlbums(state.store.tracks);
+  const localAlbum = albums.find((a) =>
+    (reqObj.groupKey && a.groupKey === reqObj.groupKey) ||
+    (reqObj.albumKey && a.albumKey === reqObj.albumKey) ||
+    (reqObj.title && reqObj.artist && normalizeKey(a.artist, a.title) === normalizeKey(reqObj.artist, reqObj.title)) ||
+    (reqObj.title && a.title.toLowerCase() === reqObj.title.toLowerCase() && Array.isArray(reqObj.tracks) && reqObj.tracks.length && a.tracks.some((x) => x.id === reqObj.tracks[0]?.id))
+  );
+
+  let album = localAlbum
+    ? { ...localAlbum }
+    : {
+        id: reqObj.id || null,
+        albumKey: reqObj.albumKey || normalizeKey(reqObj.artist, reqObj.title),
+        title: reqObj.title || 'Album',
+        artist: reqObj.artist || 'Unknown Artist',
+        artistId: reqObj.artistId || null,
+        artworkUrl: reqObj.cover || '',
+        releaseDate: '',
+        tracks: Array.isArray(reqObj.tracks) ? reqObj.tracks : [],
+      };
+
+  const renderAlbumContent = (data, isLoading = false) => {
+    const repTrack = data.tracks?.[0] || {
+      albumKey: data.albumKey,
+      trackKey: data.albumKey,
+      title: data.title,
+      artist: data.artist,
+      album: data.title,
+      artworkPath: data.artworkPath,
+      artworkUrl: data.artworkUrl || data.cover,
+    };
+    const metaSub = isLoading
+      ? 'Loading full tracklist...'
+      : `${data.tracks.length} tracks${data.releaseDate ? ` • ${data.releaseDate}` : ''}`;
+
+    const inLib = isAlbumInLibrary(data);
+    root.innerHTML = '';
+    const hero = document.createElement('div');
+    hero.className = 'detail-hero';
+    hero.innerHTML = `
+      <div id="detail-cover-box" class="detail-cover-box"></div>
+      <div class="detail-meta">
+        <h1>${escapeHtml(data.title)}</h1>
+        <p><span id="detail-artist-link" class="artist-link" style="font-weight:600;">${escapeHtml(data.artist)}</span> • ${escapeHtml(metaSub)}</p>
+        <div class="detail-actions">
+          <button id="detail-play-all" class="pill-btn primary" ${!data.tracks.length ? 'disabled' : ''}>▶ Play Album</button>
+          <button id="detail-add-library" class="pill-btn ${inLib ? 'subtle' : 'accent-outline'}">${inLib ? '✓ In Library' : '+ Add to Library'}</button>
+          <button id="detail-animate-album" class="pill-btn subtle">✦ Customize Cover</button>
+        </div>
+      </div>
+    `;
+    root.appendChild(hero);
+
+    window.motionCovers.renderCover(hero.querySelector('#detail-cover-box'), repTrack, state.store, {
+      showBadge: true,
+      enableShader: true,
+    });
+    hero.querySelector('#detail-artist-link').onclick = () => {
+      openArtistDetail({ id: data.artistId || null, name: data.artist, cover: '' });
+    };
+    hero.querySelector('#detail-play-all').onclick = () => {
+      if (data.tracks.length) playTrack(data.tracks[0], data.tracks);
+    };
+    hero.querySelector('#detail-add-library').onclick = (e) => {
+      addAlbumToLibraryAction(data, e.currentTarget);
+    };
+    hero.querySelector('#detail-animate-album').onclick = (e) => {
+      openCoverModal(repTrack, 'album', null, e.currentTarget);
+    };
+
+    if (isLoading) {
+      const p = document.createElement('p');
+      p.style.cssText = 'color:var(--text-secondary);padding:12px 0;';
+      p.textContent = 'Fetching album tracklist from Apple Music...';
+      root.appendChild(p);
+    } else {
+      renderTrackList(root, data.tracks);
+    }
+  };
+
+  // If this came from catalog search or lacks a full album tracklist, fetch live tracks
+  const needsCatalogFetch = !localAlbum && (!album.tracks || album.tracks.length <= 1);
+  if (!needsCatalogFetch) {
+    renderAlbumContent(album, false);
+    return;
+  }
+
+  renderAlbumContent(album, true);
+  const currentReq = state.viewArg;
+  try {
+    const fetched = await fetchAlbumDetailCached({
+      id: album.id,
+      albumKey: album.albumKey,
+      title: album.title,
+      artist: album.artist,
+    });
+    if (state.view !== 'album_detail' || state.viewArg !== currentReq) return;
+    if (fetched) {
+      album = {
+        ...album,
+        id: fetched.id || album.id,
+        title: fetched.title || album.title,
+        artist: fetched.artist || album.artist,
+        artistId: fetched.artistId || album.artistId,
+        artworkUrl: fetched.cover || album.artworkUrl,
+        releaseDate: fetched.releaseDate || '',
+        tracks: fetched.tracks?.length ? fetched.tracks : album.tracks,
+      };
+    }
+  } catch (e) {
+    console.warn('Album fetch failed:', e);
+  }
+  if (state.view === 'album_detail' && state.viewArg === currentReq) {
+    renderAlbumContent(album, false);
+  }
+}
+
+async function renderArtistDetailView(root, artistArg) {
+  const req = typeof artistArg === 'string' ? { id: null, name: artistArg, cover: '' } : (artistArg || {});
+  const artistName = req.name || 'Artist';
+  const nameLower = artistName.trim().toLowerCase();
+
+  // Gather any local/synced library songs & albums matching this artist
+  const localSongs = (state.store.tracks || []).filter((t) => (t.artist || '').trim().toLowerCase().includes(nameLower));
+  const localAlbums = groupAlbums(localSongs);
+
+  const renderArtistPage = (data, isLoading = false) => {
+    root.innerHTML = '';
+    const hero = document.createElement('div');
+    hero.className = 'detail-hero';
+    hero.innerHTML = `
+      <div id="artist-cover-box" class="detail-cover-box"></div>
+      <div class="detail-meta">
+        <h1>${escapeHtml(data.name)}</h1>
+        <p>${escapeHtml(data.genre || 'Artist')}${isLoading ? ' • Loading catalog...' : ` • ${data.topSongs.length} songs • ${data.albums.length} albums`}</p>
+        <div class="detail-actions">
+          <button id="artist-play-top" class="pill-btn primary" ${!data.topSongs.length ? 'disabled' : ''}>▶ Play Top Songs</button>
+          <button id="artist-shuffle-top" class="pill-btn subtle" ${!data.topSongs.length ? 'disabled' : ''}>Shuffle</button>
+        </div>
+      </div>
+    `;
+    root.appendChild(hero);
+
+    const coverBox = hero.querySelector('#artist-cover-box');
+    const coverUrl = data.cover || data.albums?.[0]?.cover || data.albums?.[0]?.artworkUrl || localSongs[0]?.artworkUrl || '';
+    coverBox.innerHTML = `<div class="cover-frame round">${coverUrl ? `<img class="cover-layer-img" src="${escapeHtml(coverUrl)}" alt="${escapeHtml(data.name)}" />` : ''}</div>`;
+
+    hero.querySelector('#artist-play-top').onclick = () => {
+      if (data.topSongs.length) playTrack(data.topSongs[0], data.topSongs);
+    };
+    hero.querySelector('#artist-shuffle-top').onclick = () => {
+      if (!data.topSongs.length) return;
+      const shuffled = [...data.topSongs].sort(() => Math.random() - 0.5);
+      playTrack(shuffled[0], shuffled);
+    };
+
+    if (data.topSongs.length) {
+      renderCollapsibleTrackSection(root, 'Top Songs', data.topSongs, 6);
+    }
+
+    if (data.albums.length) {
+      const hAlb = document.createElement('div');
+      hAlb.className = 'section-header';
+      hAlb.innerHTML = `<h2 class="section-title">Albums &amp; Releases</h2>`;
+      root.appendChild(hAlb);
+      renderCardGridBatched(root, data.albums, (al) => createAlbumCard({
+        id: al.id || null,
+        albumKey: al.albumKey || normalizeKey(al.artist || data.name, al.title),
+        title: al.title,
+        artist: al.artist || data.name,
+        artistId: data.id || null,
+        artworkUrl: al.cover || al.artworkUrl || '',
+        artworkPath: al.artworkPath || null,
+        tracks: al.tracks || [],
+      }));
+    }
+  };
+
+  renderArtistPage({
+    id: req.id || null,
+    name: artistName,
+    genre: 'Artist',
+    cover: req.cover || '',
+    topSongs: localSongs,
+    albums: localAlbums,
+  }, true);
+
+  const currentReq = state.viewArg;
+  try {
+    const fetched = await fetchArtistDetailCached({ id: req.id, name: artistName });
+    if (state.view !== 'artist_detail' || state.viewArg !== currentReq) return;
+    if (fetched) {
+      const catalogSongs = Array.isArray(fetched.topSongs) ? fetched.topSongs : [];
+      const songSeen = new Set(catalogSongs.map((s) => normalizeKey(s.artist, s.title)));
+      const mergedSongs = [...catalogSongs];
+      for (const s of localSongs) {
+        const k = normalizeKey(s.artist, s.title);
+        if (!songSeen.has(k)) {
+          songSeen.add(k);
+          mergedSongs.push(s);
+        }
+      }
+      const albSeen = new Set(localAlbums.map((a) => a.albumKey));
+      const mergedAlbums = [...localAlbums];
+      for (const al of fetched.albums || []) {
+        const k = normalizeKey(al.artist || fetched.name, al.title);
+        if (!albSeen.has(k)) {
+          albSeen.add(k);
+          mergedAlbums.push(al);
+        }
+      }
+      renderArtistPage({
+        id: fetched.id || req.id,
+        name: fetched.name || artistName,
+        genre: fetched.genre || 'Artist',
+        cover: fetched.cover || req.cover || '',
+        topSongs: mergedSongs,
+        albums: mergedAlbums,
+      }, false);
+      return;
+    }
+  } catch (e) {
+    console.warn('Artist fetch failed:', e);
+  }
+  if (state.view === 'artist_detail' && state.viewArg === currentReq) {
+    renderArtistPage({
+      id: req.id || null,
+      name: artistName,
+      genre: 'Artist',
+      cover: req.cover || '',
+      topSongs: localSongs,
+      albums: localAlbums,
+    }, false);
+  }
+}
+
+function renderSongsView(root, title, tracks, subtitle = null) {
+  root.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">${escapeHtml(title)}</h1>
+        <p class="page-subtitle">${escapeHtml(subtitle || `${tracks.length} tracks`)}</p>
+      </div>
+      ${tracks.length ? `<button id="songs-play-all" class="pill-btn primary">▶ Play All</button>` : ''}
+    </div>
+  `;
+  if (tracks.length) {
+    root.querySelector('#songs-play-all').onclick = () => playTrack(tracks[0], tracks);
+  }
+  renderTrackList(root, tracks);
+}
+
+async function toggleFavoriteTrack(track) {
+  if (!track || !track.id) return;
+  const favs = await invoke('toggle_favorite', { trackId: track.id, track });
+  state.store.favorites = favs;
+  state.store.favoriteTracks = state.store.favoriteTracks || {};
+  const isNowFav = favs.includes(track.id);
+  if (isNowFav) {
+    state.store.favoriteTracks[track.id] = track;
+  } else {
+    delete state.store.favoriteTracks[track.id];
+    state.appleFavorites = (state.appleFavorites || []).filter(
+      (t) => t.id !== track.id && (!track.trackKey || t.trackKey !== track.trackKey)
+    );
+  }
+  updateNowPlayingUI();
+  if (state.view === 'favorites') {
+    renderCurrentView();
+  }
+  return isNowFav;
+}
+
+function getRecentlyAddedBucket(unixSec) {
+  const ts = Number(unixSec) || 0;
+  if (ts <= 0) return 'Earlier';
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
+  const startOfYesterday = startOfToday - 86400;
+  const daysSinceMonday = (now.getDay() + 6) % 7;
+  const startOfThisWeek = startOfToday - daysSinceMonday * 86400;
+  const startOfLastWeek = startOfThisWeek - 7 * 86400;
+  const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime() / 1000;
+
+  if (ts >= startOfToday) return 'Today';
+  if (ts >= startOfYesterday) return 'Yesterday';
+  if (ts >= startOfThisWeek) return 'This Week';
+  if (ts >= startOfLastWeek) return 'Last Week';
+  if (ts >= startOfLastMonth) return 'Last Month';
+  return 'Earlier';
+}
+
+async function renderRecentsView(root) {
+  const needsAppleDates =
+    state.store.session?.hasMusickitAuth &&
+    (state.cloudSongs.length === 0 || !state.cloudSongs.some((t) => Number(t.addedAt) > 0));
+
+  if (needsAppleDates) {
+    root.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Recently Added</h1>
+          <p class="page-subtitle">Loading your newest library additions &amp; dates...</p>
+        </div>
+      </div>
+    `;
+    try {
+      const songs = await invoke('get_apple_library_songs');
+      state.cloudSongs = Array.isArray(songs) ? songs : [];
+      const boot = await invoke('get_bootstrap_state');
+      if (boot?.tracks) state.store.tracks = boot.tracks;
+      refreshSidebarBadges();
+    } catch (_) {}
+    if (state.view !== 'recents') return;
+  }
+
+  const localUploads = state.store.tracks.filter(
+    (t) => t.sourceType === 'local_upload' || t.sourceType === 'local'
+  );
+  const cloudRecent = state.cloudSongs.length
+    ? state.cloudSongs
+    : state.store.tracks.filter((t) => t.sourceType !== 'local' && t.sourceType !== 'local_upload');
+
+  const storeById = new Map((state.store.tracks || []).map((t) => [t.id, t]));
+  const seenIds = new Set();
+  const seenKeys = new Set();
+  const combined = [];
+  for (const rawT of [...localUploads, ...cloudRecent]) {
+    const storeMatch = storeById.get(rawT.id);
+    const t = (!rawT.addedAt && storeMatch?.addedAt) ? { ...rawT, addedAt: storeMatch.addedAt } : rawT;
+    const tk = t.trackKey || normalizeKey(t.artist || '', t.title || '');
+    if (seenIds.has(t.id) || (tk && seenKeys.has(tk))) continue;
+    seenIds.add(t.id);
+    if (tk) seenKeys.add(tk);
+    combined.push(t);
+  }
+
+  combined.sort((a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0));
+  const recentList = combined.slice(0, 300);
+
+  root.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Recently Added</h1>
+        <p class="page-subtitle">Newest songs &amp; albums added to your library • ${recentList.length} items</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        ${recentList.length ? `<button id="rec-play-all" class="pill-btn primary">▶ Play All</button>` : ''}
+        <button id="rec-refresh" class="pill-btn subtle">↻ Refresh</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;">
+      <div class="segmented" id="rec-filter-seg" style="width:240px;max-width:100%;">
+        <button type="button" data-filter="songs" class="${state.recentsFilter === 'songs' ? 'active' : ''}">Songs</button>
+        <button type="button" data-filter="albums" class="${state.recentsFilter === 'albums' ? 'active' : ''}">Albums</button>
+      </div>
+    </div>
+    <div id="rec-results"></div>
+  `;
+
+  const body = root.querySelector('#rec-results');
+  const BUCKET_ORDER = ['Today', 'Yesterday', 'This Week', 'Last Week', 'Last Month', 'Earlier'];
+
+  if (!recentList.length) {
+    body.innerHTML = '<p style="color:var(--text-secondary);padding:12px 0;">No library items yet. Add albums or drop audio files to see them organized by Today, Yesterday, This Week, Last Week, and Last Month.</p>';
+  } else if (state.recentsFilter === 'albums') {
+    const albums = groupAlbums(recentList).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+    const grouped = new Map(BUCKET_ORDER.map((k) => [k, []]));
+    for (const al of albums) {
+      grouped.get(getRecentlyAddedBucket(al.addedAt)).push(al);
+    }
+    for (const label of BUCKET_ORDER) {
+      const items = grouped.get(label);
+      if (!items || !items.length) continue;
+      const sec = document.createElement('div');
+      sec.className = 'section-header';
+      sec.innerHTML = `<h2 class="section-title">${label}</h2><span style="font-size:0.74rem;opacity:0.8;">${items.length} ${items.length === 1 ? 'album' : 'albums'}</span>`;
+      body.appendChild(sec);
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      items.forEach((al) => grid.appendChild(createAlbumCard(al)));
+      body.appendChild(grid);
+    }
+  } else {
+    const grouped = new Map(BUCKET_ORDER.map((k) => [k, []]));
+    for (const t of recentList) {
+      grouped.get(getRecentlyAddedBucket(t.addedAt)).push(t);
+    }
+    for (const label of BUCKET_ORDER) {
+      const items = grouped.get(label);
+      if (!items || !items.length) continue;
+      const sec = document.createElement('div');
+      sec.className = 'section-header';
+      sec.innerHTML = `<h2 class="section-title">${label}</h2><span style="font-size:0.74rem;opacity:0.8;">${items.length} ${items.length === 1 ? 'song' : 'songs'}</span>`;
+      body.appendChild(sec);
+      const listWrap = document.createElement('div');
+      renderTrackList(listWrap, items);
+      body.appendChild(listWrap);
+    }
+  }
+
+  if (root.querySelector('#rec-play-all')) {
+    root.querySelector('#rec-play-all').onclick = () => {
+      if (recentList.length) playTrack(recentList[0], recentList);
+    };
+  }
+  root.querySelector('#rec-refresh').onclick = async () => {
+    toast('Refreshing Recently Added...');
+    try {
+      if (state.store.session?.hasMusickitAuth) {
+        state.cloudSongs = await invoke('get_apple_library_songs');
+      }
+      const boot = await invoke('get_bootstrap_state');
+      if (boot?.tracks) state.store.tracks = boot.tracks;
+      refreshSidebarBadges();
+      renderCurrentView();
+    } catch (e) {
+      toast(`Refresh failed: ${e}`);
+    }
+  };
+  root.querySelectorAll('#rec-filter-seg button').forEach((b) => {
+    b.onclick = () => {
+      state.recentsFilter = b.dataset.filter;
+      renderCurrentView();
+    };
+  });
+}
+
+async function renderFavoritesView(root) {
+  // If signed in and Apple Music Favorites playlist isn't loaded yet, fetch it now
+  if (state.store.session?.hasMusickitAuth && !state.appleAuthExpired && state.appleFavorites.length === 0) {
+    root.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Favourite Songs</h1>
+          <p class="page-subtitle">Loading your Apple Music Favorites playlist...</p>
+        </div>
+      </div>
+    `;
+    try {
+      const favs = await invoke('get_apple_favorites_tracks');
+      state.appleFavorites = Array.isArray(favs) ? favs : [];
+    } catch (_) {}
+    if (state.view !== 'favorites') return;
+  }
+
+  const byId = new Map();
+  for (const pool of [
+    state.appleFavorites,
+    state.store.tracks,
+    state.charts,
+    state.cloudSongs,
+    state.appleRecent,
+  ]) {
+    for (const t of pool || []) {
+      if (t?.id && !byId.has(t.id)) byId.set(t.id, t);
+    }
+  }
+  for (const [id, t] of Object.entries(state.store.favoriteTracks || {})) {
+    if (t && !byId.has(id)) byId.set(id, t);
+  }
+
+  // Preserve state.store.favorites order ([0] = most recently liked) at the top
+  const orderedLocalFavs = [];
+  for (const id of state.store.favorites || []) {
+    const t = byId.get(id);
+    if (t) orderedLocalFavs.push(t);
+  }
+
+  const seenIds = new Set();
+  const seenKeys = new Set();
+  const combined = [];
+  for (const t of [...orderedLocalFavs, ...state.appleFavorites]) {
+    const tk = t.trackKey || normalizeKey(t.artist || '', t.title || '');
+    if (seenIds.has(t.id) || (tk && seenKeys.has(tk))) continue;
+    seenIds.add(t.id);
+    if (tk) seenKeys.add(tk);
+    combined.push(t);
+  }
+
+  const sub = state.appleFavorites.length
+    ? `Apple Music Favourite Songs & Starred Tracks • ${combined.length} songs`
+    : state.appleAuthExpired
+      ? `Apple Music session expired (${combined.length} local starred tracks)`
+      : `${combined.length} favorite tracks`;
+  renderSongsView(root, 'Favourite Songs', combined, sub);
+
+  if (state.appleAuthExpired || !state.store.session?.hasMusickitAuth) {
+    const banner = document.createElement('div');
+    banner.className = 'folder-chip';
+    banner.style.cssText = 'margin: 0 0 14px; display:flex; align-items:center; justify-content:space-between; gap:12px;';
+    banner.innerHTML = `
+      <span>${state.appleAuthExpired ? 'Apple Music session expired — sign in again to load your full Favourite Songs playlist &amp; Apple Music playlists.' : 'Sign in to Apple Music to sync your Favourite Songs playlist.'}</span>
+      <button id="fav-relogin-btn" class="pill-btn primary tiny">Sign In with Apple Music</button>
+    `;
+    const header = root.querySelector('.page-header');
+    if (header && header.nextSibling) root.insertBefore(banner, header.nextSibling);
+    else root.prepend(banner);
+    banner.querySelector('#fav-relogin-btn').onclick = (e) => openLoginModal(e.currentTarget);
+  }
+}
+
+async function renderCloudUnreleasedView(root) {
+  const localUploads = state.store.tracks.filter((t) => t.sourceType === 'local_upload');
+  const cloudPool = state.cloudSongs.length
+    ? state.cloudSongs
+    : state.store.tracks.filter((t) => t.sourceType === 'cloud_upload' || t.sourceType === 'musickit');
+
+  if (state.store.session?.hasMusickitAuth && cloudPool.length === 0) {
+    root.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Cloud &amp; Unreleased</h1>
+          <p class="page-subtitle">Syncing your iCloud Music Library uploads...</p>
+        </div>
+      </div>
+    `;
+    try {
+      const songs = await invoke('get_apple_library_songs');
+      state.cloudSongs = Array.isArray(songs) ? songs : [];
+      state.store.tracks = (await invoke('get_bootstrap_state')).tracks || state.store.tracks;
+      refreshSidebarBadges();
+    } catch (e) {
+      toast(`Cloud sync error: ${e}`);
+    }
+    if (state.view !== 'unreleased') return;
+  }
+
+  const latestLocalUploads = state.store.tracks.filter((t) => t.sourceType === 'local_upload');
+  const cloudRefreshed = state.cloudSongs.length
+    ? state.cloudSongs
+    : state.store.tracks.filter((t) => t.sourceType === 'cloud_upload' || t.sourceType === 'musickit');
+  const seenIds = new Set(latestLocalUploads.map((t) => t.id));
+  const seenKeys = new Set(latestLocalUploads.map((t) => t.trackKey).filter(Boolean));
+  const dedupeCloud = (t) => !seenIds.has(t.id) && (!t.trackKey || !seenKeys.has(t.trackKey));
+  const allCloud = [...latestLocalUploads, ...cloudRefreshed.filter(dedupeCloud)];
+  const uploadsOnly = [
+    ...latestLocalUploads,
+    ...cloudRefreshed.filter((t) => t.sourceType === 'cloud_upload' && dedupeCloud(t)),
+  ];
+  const q = (state.unreleasedQuery || '').trim().toLowerCase();
+  const baseList = state.unreleasedFilter === 'all' ? allCloud : uploadsOnly;
+  const filtered = q
+    ? baseList.filter(
+        (t) =>
+          t.title.toLowerCase().includes(q) ||
+          t.artist.toLowerCase().includes(q) ||
+          t.album.toLowerCase().includes(q)
+      )
+    : baseList;
+
+  root.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Cloud &amp; Unreleased</h1>
+        <p class="page-subtitle">${uploadsOnly.length} unreleased tracks (${latestLocalUploads.length} local drops) • ${allCloud.length} total songs — drag &amp; drop audio files to auto-sync to Apple Music Cloud</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        ${filtered.length ? `<button id="unr-play-all" class="pill-btn primary">▶ Play All</button>` : ''}
+        <button id="unr-upload-btn" class="pill-btn primary">+ Upload Unreleased</button>
+        ${latestLocalUploads.length ? `<button id="unr-sync-cloud" class="pill-btn accent-outline" title="Queue local unreleased uploads in Apple Music Auto-Add for iCloud sync">☁ Sync to iCloud</button>` : ''}
+        <button id="unr-refresh" class="pill-btn subtle">↻ Refresh Cloud</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px;">
+      <div class="segmented" id="unr-filter-seg" style="width:360px;max-width:100%;">
+        <button type="button" data-filter="uploads" class="${state.unreleasedFilter === 'uploads' ? 'active' : ''}">Unreleased (${uploadsOnly.length})</button>
+        <button type="button" data-filter="albums" class="${state.unreleasedFilter === 'albums' ? 'active' : ''}">Albums</button>
+        <button type="button" data-filter="all" class="${state.unreleasedFilter === 'all' ? 'active' : ''}">All Cloud (${allCloud.length})</button>
+      </div>
+      <input id="unr-search" class="settings-input" style="max-width:300px;" type="text" placeholder="Filter Carti, Ken Carson, Young Thug..." value="${escapeHtml(state.unreleasedQuery)}" />
+    </div>
+    <div id="unr-results"></div>
+  `;
+
+  const resultsContainer = root.querySelector('#unr-results');
+  const renderUnrBody = () => {
+    resultsContainer.innerHTML = '';
+    const qStr = (state.unreleasedQuery || '').trim().toLowerCase();
+    const list = qStr
+      ? baseList.filter(
+          (t) =>
+            t.title.toLowerCase().includes(qStr) ||
+            t.artist.toLowerCase().includes(qStr) ||
+            t.album.toLowerCase().includes(qStr)
+        )
+      : baseList;
+
+    if (root.querySelector('#unr-play-all')) {
+      root.querySelector('#unr-play-all').onclick = () => {
+        if (list.length) playTrack(list[0], list);
+      };
+    }
+
+    if (state.unreleasedFilter === 'albums') {
+      const albums = groupAlbums(list);
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      albums.forEach((al) => grid.appendChild(createAlbumCard(al)));
+      resultsContainer.appendChild(grid);
+    } else {
+      renderTrackList(resultsContainer, list);
+    }
+  };
+
+  root.querySelector('#unr-upload-btn').onclick = async () => {
+    try {
+      const picked = await window.__TAURI__.dialog.open({
+        multiple: true,
+        title: 'Upload Unreleased Audio Files',
+        filters: [{ name: 'Audio Files', extensions: ['mp3', 'm4a', 'flac', 'wav', 'ogg', 'aac', 'opus', 'aiff', 'aif', 'wma'] }],
+      });
+      if (!picked) return;
+      const paths = Array.isArray(picked) ? picked : [picked];
+      await handleDroppedPaths(paths);
+    } catch (e) {
+      toast(`Upload failed: ${e}`);
+    }
+  };
+  if (root.querySelector('#unr-sync-cloud')) {
+    root.querySelector('#unr-sync-cloud').onclick = async () => {
+      toast('Syncing local unreleased uploads to Apple Music Cloud...');
+      try {
+        const rep = await invoke('sync_local_uploads_to_apple_cloud');
+        toast(
+          rep?.syncedToAppleCloud
+            ? `Queued ${rep.syncedToAppleCloud} track(s) in Apple Music Auto-Add for iCloud sync`
+            : 'No local unreleased uploads found to sync'
+        );
+      } catch (e) {
+        toast(`Cloud sync error: ${e}`);
+      }
+    };
+  }
+  root.querySelector('#unr-refresh').onclick = async () => {
+    toast('Refreshing iCloud Music Library...');
+    try {
+      state.cloudSongs = await invoke('get_apple_library_songs');
+      state.store.tracks = (await invoke('get_bootstrap_state')).tracks || state.store.tracks;
+      refreshSidebarBadges();
+      renderCurrentView();
+      toast(`Synced ${state.cloudSongs.length} cloud songs`);
+    } catch (e) {
+      toast(`Refresh error: ${e}`);
+    }
+  };
+  root.querySelectorAll('#unr-filter-seg button').forEach((b) => {
+    b.onclick = () => {
+      state.unreleasedFilter = b.dataset.filter;
+      renderCurrentView();
+    };
+  });
+  const sBox = root.querySelector('#unr-search');
+  sBox.addEventListener('input', (e) => {
+    state.unreleasedQuery = e.target.value;
+    renderUnrBody();
+  });
+
+  renderUnrBody();
+}
+
+async function renderApplePlaylistView(root, playlistId) {
+  const pl = state.applePlaylists.find((p) => p.id === playlistId);
+  const title = pl ? pl.title : 'Apple Music Playlist';
+
+  const showOrEmpty = (tracks) => {
+    if (!tracks.length) {
+      root.innerHTML = `
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">${escapeHtml(title)}</h1>
+            <p class="page-subtitle">This playlist has no cloud-synced tracks exposed via the Apple Music playlist endpoint.</p>
+          </div>
+        </div>
+        <div class="settings-panel">
+          <p style="color:var(--text-secondary);line-height:1.5;">
+            Apple Music sometimes hides personal uploaded leaks from the playlist API, while keeping all of your uploaded songs in your <strong>Cloud &amp; Unreleased</strong> library.
+          </p>
+          <div>
+            <button id="btn-go-unreleased" class="pill-btn primary">Open Cloud &amp; Unreleased Library</button>
+          </div>
+        </div>
+      `;
+      root.querySelector('#btn-go-unreleased').onclick = () => navigate('unreleased');
+      return;
+    }
+    renderSongsView(root, title, tracks, `Apple Music Playlist • ${tracks.length} tracks`);
+  };
+
+  if (state.applePlaylistTracks.has(playlistId)) {
+    showOrEmpty(state.applePlaylistTracks.get(playlistId));
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">${escapeHtml(title)}</h1>
+        <p class="page-subtitle">Loading tracks from Apple Music...</p>
+      </div>
+    </div>
+  `;
+
+  try {
+    const tracks = await invoke('get_apple_playlist_tracks', { playlistId });
+    state.applePlaylistTracks.set(playlistId, tracks);
+    if (state.view === 'apple_playlist' && state.viewArg === playlistId) {
+      showOrEmpty(tracks);
+    }
+  } catch (e) {
+    toast(`Could not load playlist: ${e}`);
+  }
+}
+
+function renderSettingsView(root) {
+  const s = state.store.settings;
+  const sess = state.store.session;
+  const currentTheme = s.theme === 'modern' ? 'modern' : 'itunes';
+  root.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Settings &amp; Apple Music Auth</h1>
+        <p class="page-subtitle">Configure appearance, local audio folders, animated cover defaults, and MusicKit Web login</p>
+      </div>
+    </div>
+    <div class="settings-panel">
+      <h3>Appearance &amp; Theme</h3>
+      <div class="form-group">
+        <label>Window Style</label>
+        <div class="segmented" id="set-theme-seg" style="max-width:420px;">
+          <button type="button" data-theme="itunes" class="${currentTheme === 'itunes' ? 'active' : ''}">Classic iTunes (Brushed Metal)</button>
+          <button type="button" data-theme="modern" class="${currentTheme === 'modern' ? 'active' : ''}">Modern Liquid Glass</button>
+        </div>
+      </div>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;">
+        <input id="set-dark-mode" type="checkbox" ${s.darkMode ? 'checked' : ''} />
+        Enable Dark Mode
+      </label>
+    </div>
+    <br/>
+    <div class="settings-panel">
+      <h3>Local Music Folders</h3>
+      <div id="settings-folders" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button id="set-add-folder" class="pill-btn subtle">+ Add Folder</button>
+        <button id="set-rescan" class="pill-btn primary">Rescan Folders Now</button>
+        <button id="set-sync-apple" class="pill-btn accent-outline">Sync Apple Music Library (artwork.sqlite)</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;margin-top:8px;">
+        <input id="set-sync-apple-cloud" type="checkbox" ${s.syncUploadsToAppleCloud !== false ? 'checked' : ''} />
+        Auto-sync dropped/uploaded unreleased tracks to Apple Music Auto-Add folder (iCloud Music Library)
+      </label>
+    </div>
+    <br/>
+    <div class="settings-panel">
+      <h3>Apple Music Web &amp; MusicKit User Token</h3>
+      <p style="font-size:13px;color:var(--text-secondary);line-height:1.5;">
+        Click <strong>Open Apple Music Web</strong> to sign in and play full Apple Music tracks inside a native window. You can also click <em>Copy Music User Token</em> in that window and paste it below to unlock your personal Apple Music playlists &amp; catalog token.
+      </p>
+      <div class="inline-input-row">
+        <input id="set-token-input" class="settings-input" type="password" placeholder="Paste music-user-token..." value="${escapeHtml(sess.musicUserToken || '')}" />
+        <input id="set-storefront" class="settings-input" style="max-width:90px" placeholder="us" value="${escapeHtml(sess.storefront || 'us')}" />
+        <button id="set-save-auth" class="pill-btn primary">Save Auth</button>
+      </div>
+      <div>
+        <button id="set-open-web" class="pill-btn subtle">Open Apple Music Web Window</button>
+      </div>
+    </div>
+    <br/>
+    <div class="settings-panel">
+      <h3>Animated Cover Defaults</h3>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;">
+        <input id="set-auto-motion" type="checkbox" ${s.autoAppleMotion ? 'checked' : ''} />
+        Auto-fetch official Apple Music HLS motion artwork when available
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;">
+        <input id="set-audio-reactive" type="checkbox" ${s.audioReactiveCovers ? 'checked' : ''} />
+        Enable audio-reactive shaders on covers without custom video
+      </label>
+    </div>
+    <br/>
+    <div class="settings-panel">
+      <h3>Discord Rich Presence ("Listening to Apple Music")</h3>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;">
+        <input id="set-discord-rpc" type="checkbox" ${s.discordRpcEnabled !== false ? 'checked' : ''} />
+        Broadcast live track, album art, timestamp bar &amp; Apple Music buttons to Discord
+      </label>
+      <div class="inline-input-row">
+        <input id="set-discord-client-id" class="settings-input" type="text" placeholder="Discord Application Client ID" value="${escapeHtml(s.discordClientId || '1066220978406953012')}" />
+        <button id="set-save-discord" class="pill-btn subtle">Save Client ID</button>
+      </div>
+    </div>
+    <br/>
+    <div class="settings-panel">
+      <h3>AI Lyrics &amp; Sync (Local OpenVINO Whisper)</h3>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;">
+        <input id="set-ai-lyrics-auto" type="checkbox" ${s.aiLyricsAuto ? 'checked' : ''} />
+        Auto-generate or align synced lyrics when LRCLIB has no timestamps
+      </label>
+      <div class="form-group two-col" style="margin-top:8px;">
+        <div>
+          <label>Compute Device</label>
+          <select id="set-ai-lyrics-device" class="settings-input">
+            <option value="auto" ${(s.aiLyricsDevice || 'auto') === 'auto' ? 'selected' : ''}>Auto (Intel UHD 630 iGPU → CPU fallback)</option>
+            <option value="igpu" ${s.aiLyricsDevice === 'igpu' ? 'selected' : ''}>Intel(R) UHD Graphics 630 (GPU.0)</option>
+            <option value="dgpu" ${s.aiLyricsDevice === 'dgpu' ? 'selected' : ''}>Radeon RX 580 (GPU.1)</option>
+            <option value="cpu" ${s.aiLyricsDevice === 'cpu' ? 'selected' : ''}>CPU (i7-8700 OpenVINO FP16)</option>
+          </select>
+        </div>
+        <div>
+          <label>Whisper Model</label>
+          <select id="set-ai-lyrics-model" class="settings-input">
+            <option value="tiny" ${s.aiLyricsModel === 'tiny' ? 'selected' : ''}>Tiny (~100 MB, Ultra-Fast)</option>
+            <option value="base" ${(s.aiLyricsModel || 'base') === 'base' ? 'selected' : ''}>Base (~150 MB, Recommended)</option>
+            <option value="small" ${s.aiLyricsModel === 'small' ? 'selected' : ''}>Small (~480 MB, Higher Accuracy)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const fWrap = root.querySelector('#settings-folders');
+  (s.musicFolders || []).forEach((folder) => {
+    const chip = document.createElement('div');
+    chip.className = 'folder-chip';
+    chip.innerHTML = `<span>${escapeHtml(folder)}</span>`;
+    fWrap.appendChild(chip);
+  });
+
+  root.querySelector('#set-add-folder').onclick = pickAndAddMusicFolder;
+  root.querySelector('#set-rescan').onclick = async () => {
+    toast('Scanning local audio folders...');
+    state.store.tracks = await invoke('scan_local_library', { folders: null });
+    refreshSidebarBadges();
+    toast(`Library now has ${state.store.tracks.length} tracks`);
+  };
+  root.querySelector('#set-sync-apple').onclick = syncAppleLibraryAction;
+  root.querySelector('#set-open-web').onclick = () => invoke('open_apple_music_web');
+  root.querySelector('#set-save-auth').onclick = async () => {
+    const tok = root.querySelector('#set-token-input').value.trim();
+    if (!tok) {
+      state.store.session = await invoke('logout_apple');
+      updateAccountUI();
+      await loadAppleAccountData();
+      return toast('Signed out of Apple Music');
+    }
+    try {
+      state.store.session = await invoke('login_with_token', { token: tok, userName: null });
+      root.querySelector('#set-storefront').value = state.store.session.storefront;
+      updateAccountUI();
+      await loadAppleAccountData();
+      toast(`Signed in! Storefront: ${state.store.session.storefront.toUpperCase()}`);
+    } catch (e) {
+      toast(`Auth verification failed: ${e}`);
+    }
+  };
+
+  root.querySelector('#set-sync-apple-cloud').onchange = async (e) => {
+    state.store.settings.syncUploadsToAppleCloud = e.target.checked;
+    await invoke('update_settings', { settings: state.store.settings });
+  };
+  root.querySelector('#set-auto-motion').onchange = async (e) => {
+    state.store.settings.autoAppleMotion = e.target.checked;
+    await invoke('update_settings', { settings: state.store.settings });
+  };
+  root.querySelector('#set-audio-reactive').onchange = async (e) => {
+    state.store.settings.audioReactiveCovers = e.target.checked;
+    await invoke('update_settings', { settings: state.store.settings });
+  };
+  root.querySelector('#set-discord-rpc').onchange = async (e) => {
+    state.store.settings.discordRpcEnabled = e.target.checked;
+    await invoke('update_settings', { settings: state.store.settings });
+    if (e.target.checked) syncDiscordPresence(true);
+    else invoke('clear_discord_presence').catch(() => {});
+  };
+  root.querySelector('#set-save-discord').onclick = async () => {
+    const cid = root.querySelector('#set-discord-client-id').value.trim();
+    state.store.settings.discordClientId = cid || '1066220978406953012';
+    await invoke('update_settings', { settings: state.store.settings });
+    syncDiscordPresence(true);
+    toast('Saved Discord Client ID & refreshed Rich Presence');
+  };
+  root.querySelector('#set-ai-lyrics-auto').onchange = async (e) => {
+    state.store.settings.aiLyricsAuto = e.target.checked;
+    await invoke('update_settings', { settings: state.store.settings });
+  };
+  root.querySelector('#set-ai-lyrics-device').onchange = async (e) => {
+    state.store.settings.aiLyricsDevice = e.target.value;
+    await invoke('update_settings', { settings: state.store.settings });
+    toast(`AI Lyrics device set to ${e.target.options[e.target.selectedIndex].text}`);
+  };
+  root.querySelector('#set-ai-lyrics-model').onchange = async (e) => {
+    state.store.settings.aiLyricsModel = e.target.value;
+    await invoke('update_settings', { settings: state.store.settings });
+    toast(`AI Lyrics model set to Whisper ${e.target.value}`);
+  };
+  root.querySelector('#set-dark-mode').onchange = async (e) => {
+    await setDarkMode(e.target.checked);
+  };
+  root.querySelectorAll('#set-theme-seg button').forEach((btn) => {
+    btn.onclick = async () => {
+      root.querySelectorAll('#set-theme-seg button').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      await setThemePreset(btn.dataset.theme);
+    };
+  });
+}
+
+// ============================================================================
+// Animated Cover Modal
+// ============================================================================
+function openCoverModal(item, defaultScope = 'album', existingRule = null, triggerEl = null) {
+  if (!item) return;
+  const albumKey = item.albumKey || normalizeKey(item.artist, item.album || item.title);
+  const trackKey = item.trackKey || normalizeKey(item.artist, item.title);
+  const initialRule =
+    existingRule ||
+    state.store.coverRules[`${defaultScope}:${defaultScope === 'track' ? trackKey : albumKey}`] ||
+    window.motionCovers.resolveRule(item, state.store);
+
+  state.modalState = {
+    item,
+    albumKey,
+    trackKey,
+    scope: existingRule?.scope || defaultScope,
+    mode: initialRule?.mode || 'shader',
+    pickedFilePath: null,
+    existingFilePath: initialRule?.filePath || null,
+    existingMediaKind: initialRule?.mediaKind || null,
+    tenorUrl: '',
+    tenorMediaKind: 'video',
+    tenorResults: [],
+    tenorSearchedQuery: '',
+    hlsUrl: initialRule?.hlsUrl || '',
+    hlsTallUrl: initialRule?.hlsTallUrl || '',
+    shaderPreset: initialRule?.shaderPreset || 'liquid_pulse',
+    shaderIntensity: initialRule?.shaderIntensity ?? 1.0,
+    glowPrimary: initialRule?.glowPrimary || '#fa243c',
+    glowSecondary: initialRule?.glowSecondary || '#7c3aed',
+  };
+
+  document.getElementById('cm-heading').textContent = `Animated Cover — ${item.album || item.title}`;
+  document.getElementById('cm-sub').textContent = `${item.artist || ''} • Assign video, Tenor GIF, HLS, or shader`;
+  document.getElementById('cm-hls-url').value = state.modalState.hlsUrl;
+  const tenorDefaultQ = `${item.album || item.title || ''} ${item.artist || ''}`.trim();
+  const tenorInput = document.getElementById('cm-tenor-query');
+  if (tenorInput) tenorInput.value = tenorDefaultQ;
+  const tenorGrid = document.getElementById('cm-tenor-grid');
+  if (tenorGrid) tenorGrid.innerHTML = '';
+  const tenorStatus = document.getElementById('cm-tenor-status');
+  if (tenorStatus) tenorStatus.textContent = 'Pick a Tenor GIF below to preview it on this cover, then Save.';
+  document.getElementById('cm-intensity').value = state.modalState.shaderIntensity;
+  document.getElementById('cm-intensity-val').textContent = `${state.modalState.shaderIntensity.toFixed(1)}x`;
+  document.getElementById('cm-glow1').value = state.modalState.glowPrimary;
+  document.getElementById('cm-glow2').value = state.modalState.glowSecondary;
+  document.getElementById('cm-file-label').textContent = state.modalState.existingFilePath
+    ? `Current file: ${state.modalState.existingFilePath}`
+    : 'No local file selected yet';
+
+  const hasSavedRule = !!(
+    state.store.coverRules[`album:${albumKey}`] || state.store.coverRules[`track:${trackKey}`]
+  );
+  document.getElementById('cm-remove-rule').style.display = hasSavedRule ? 'inline-block' : 'none';
+
+  syncModalControlsUI();
+  renderModalPreview();
+  coverModalCtrl.open(triggerEl);
+}
+
+function syncModalControlsUI() {
+  const m = state.modalState;
+  if (!m) return;
+  document.querySelectorAll('#cm-scope-seg button').forEach((b) => b.classList.toggle('active', b.dataset.scope === m.scope));
+  document.querySelectorAll('#cm-mode-seg button').forEach((b) => b.classList.toggle('active', b.dataset.mode === m.mode));
+  document.querySelectorAll('#cm-shader-grid button').forEach((b) => b.classList.toggle('active', b.dataset.shader === m.shaderPreset));
+
+  document.getElementById('cm-panel-video').classList.toggle('hidden', m.mode !== 'video');
+  document.getElementById('cm-panel-tenor').classList.toggle('hidden', m.mode !== 'tenor');
+  document.getElementById('cm-panel-hls').classList.toggle('hidden', m.mode !== 'hls');
+  document.getElementById('cm-panel-shader').classList.toggle('hidden', m.mode !== 'shader');
+  document.getElementById('cm-active-mode-pill').textContent = m.mode.toUpperCase();
+}
+
+function renderModalPreview() {
+  const m = state.modalState;
+  if (!m) return;
+  const previewRule = {
+    mode: m.mode === 'tenor' ? 'video' : m.mode,
+    filePath: m.mode === 'tenor' ? (m.tenorUrl || null) : (m.pickedFilePath || m.existingFilePath),
+    mediaKind: m.mode === 'tenor'
+      ? (m.tenorMediaKind || 'video')
+      : (m.pickedFilePath
+          ? (/\.(gif|webp|apng|png|jpe?g)$/i.test(m.pickedFilePath) ? 'image' : 'video')
+          : m.existingMediaKind),
+    hlsUrl: m.hlsUrl,
+    hlsTallUrl: m.hlsTallUrl,
+    shaderPreset: m.shaderPreset,
+    shaderIntensity: m.shaderIntensity,
+    glowPrimary: m.glowPrimary,
+    glowSecondary: m.glowSecondary,
+  };
+  window.motionCovers.renderCover(document.getElementById('cm-preview-slot'), m.item, state.store, {
+    forcedRule: previewRule,
+    showBadge: true,
+    enableShader: true,
+  });
+}
+
+function closeCoverModal() {
+  coverModalCtrl.close();
+  state.modalState = null;
+}
+
+// ============================================================================
+// Native Actions (Folders, Apple Library, Dialogs)
+// ============================================================================
+async function pickAndAddMusicFolder() {
+  try {
+    const selected = await window.__TAURI__.dialog.open({
+      directory: true,
+      multiple: false,
+      title: 'Select Local Music Folder',
+    });
+    if (!selected) return;
+    toast(`Scanning ${selected}...`);
+    state.store = await invoke('add_music_folder', { folder: selected });
+    refreshSidebarBadges();
+    renderCurrentView();
+    toast(`Library updated (${state.store.tracks.length} tracks)`);
+  } catch (e) {
+    toast(`Folder scan error: ${e}`);
+  }
+}
+
+async function syncAppleLibraryAction() {
+  try {
+    toast('Syncing Apple Music Library (artwork.sqlite)...');
+    const tracks = await invoke('import_apple_library');
+    state.store.tracks = tracks;
+    refreshSidebarBadges();
+    renderCurrentView();
+    toast(`Synced ${tracks.length} tracks with local & Apple Music artwork`);
+  } catch (e) {
+    toast(`Apple Library sync note: ${e}`);
+  }
+}
+
+// ============================================================================
+// Event Listeners
+// ============================================================================
+document.querySelectorAll('.nav-item[data-view]').forEach((btn) => {
+  btn.onclick = () => navigate(btn.dataset.view);
+});
+
+document.getElementById('btn-nav-back').onclick = () => {
+  if (!state.history.length) return;
+  const prev = state.history.pop();
+  navigate(prev.view, prev.arg, false);
+};
+
+document.getElementById('win-min').onclick = () => invoke('window_minimize');
+document.getElementById('win-max').onclick = () => {
+  if (state.miniPlayer) return toggleMiniPlayer(false);
+  return invoke('window_toggle_maximize');
+};
+document.getElementById('win-close').onclick = () => invoke('window_close');
+document.getElementById('btn-open-apple-web').onclick = () => invoke('open_apple_music_web');
+
+async function toggleMiniPlayer(forceState = null) {
+  const next = typeof forceState === 'boolean' ? forceState : !state.miniPlayer;
+  if (next && isSheetOpen) closeFullscreenSheet();
+  if (next && isWindowVisualizerOpen) setWindowVisualizer(false);
+  try {
+    const applied = await invoke('set_mini_player_mode', { enabled: next });
+    state.miniPlayer = !!applied;
+  } catch (e) {
+    state.miniPlayer = next;
+  }
+  document.body.classList.toggle('mini-player-mode', state.miniPlayer);
+  const topLabel = document.getElementById('mini-btn-label');
+  const topIcon = document.getElementById('mini-btn-icon');
+  const topBtn = document.getElementById('btn-mini-player');
+  const stBtn = document.getElementById('it-btn-mini');
+  if (topLabel) topLabel.textContent = state.miniPlayer ? 'Full' : 'Mini';
+  if (topIcon) topIcon.textContent = state.miniPlayer ? '⤢' : '◱';
+  if (topBtn) topBtn.title = state.miniPlayer ? 'Return to Full iTunes Window (Ctrl+M)' : 'Switch to Mini Player (Ctrl+M)';
+  if (stBtn) stBtn.classList.toggle('active', state.miniPlayer);
+}
+
+async function handleDroppedPaths(paths) {
+  if (!Array.isArray(paths) || paths.length === 0) return;
+  toast(`Importing ${paths.length} item(s) to Unreleased Library...`);
+  try {
+    const report = await invoke('import_dropped_files', { paths });
+    const imported = Array.isArray(report) ? report : (report?.tracks || []);
+    if (!imported || imported.length === 0) {
+      toast('No supported audio files found (MP3, M4A, FLAC, WAV, OGG, AAC, OPUS, AIFF)');
+      return;
+    }
+    const boot = await invoke('get_bootstrap_state');
+    if (boot?.tracks) state.store.tracks = boot.tracks;
+    refreshSidebarBadges();
+    if (state.view !== 'unreleased' && state.view !== 'songs' && state.view !== 'recents') {
+      navigate('unreleased');
+    } else {
+      renderCurrentView();
+    }
+    const syncedCount = report?.syncedToAppleCloud || 0;
+    if (syncedCount > 0) {
+      toast(`Uploaded ${imported.length} unreleased track(s) & synced ${syncedCount} to Apple Music Cloud`);
+    } else {
+      toast(`Uploaded ${imported.length} unreleased track(s)`);
+    }
+    if (!state.currentTrack && imported.length > 0) {
+      playTrack(imported[0], imported);
+    }
+  } catch (e) {
+    toast(`Upload failed: ${e}`);
+  }
+}
+
+function setupDragDropUploads() {
+  const dropEl = document.getElementById('drop-upload-overlay');
+  const showDrop = (vis) => {
+    if (!dropEl) return;
+    dropEl.classList.toggle('hidden', !vis);
+    dropEl.setAttribute('aria-hidden', vis ? 'false' : 'true');
+  };
+
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => e.preventDefault());
+
+  if (window.__TAURI__?.event?.listen) {
+    window.__TAURI__.event.listen('am-drag-enter', () => showDrop(true));
+    window.__TAURI__.event.listen('am-drag-leave', () => showDrop(false));
+    window.__TAURI__.event.listen('am-file-drop', (ev) => {
+      showDrop(false);
+      handleDroppedPaths(ev?.payload || []);
+    });
+  }
+}
+
+document.getElementById('btn-add-folder').onclick = pickAndAddMusicFolder;
+document.getElementById('btn-sync-apple').onclick = syncAppleLibraryAction;
+
+document.getElementById('btn-new-playlist').onclick = async () => {
+  const title = prompt('New playlist name:');
+  if (!title || !title.trim()) return;
+  const pl = await invoke('create_playlist', { title: title.trim(), trackIds: [] });
+  state.store.playlists.push(pl);
+  refreshSidebarBadges();
+  toast(`Created playlist "${pl.title}"`);
+};
+
+// Search with debounce
+let searchTimer = null;
+const searchInput = document.getElementById('global-search-input');
+searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  const q = searchInput.value.trim();
+  searchTimer = setTimeout(async () => {
+    state.searchQuery = q;
+    if (!q) {
+      state.searchResults = null;
+      if (state.view === 'search') renderCurrentView();
+      return;
+    }
+    navigate('search');
+    try {
+      state.searchResults = await invoke('search_catalog', { query: q });
+      renderCurrentView();
+    } catch (e) {
+      console.warn('Search error:', e);
+    }
+  }, 320);
+});
+
+window.addEventListener('keydown', (e) => {
+  const inField = ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (isWindowVisualizerOpen) setWindowVisualizer(false);
+    searchInput.focus();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 't') {
+    e.preventDefault();
+    if (isSheetOpen) {
+      setFullscreenTab(currentFsTab === 'visualizer' ? 'split' : 'visualizer');
+    } else {
+      setWindowVisualizer(!isWindowVisualizerOpen);
+    }
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'm') {
+    e.preventDefault();
+    toggleMiniPlayer();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i' && !inField) {
+    e.preventDefault();
+    const t = state.selectedTrack || state.currentTrack;
+    if (t) openTrackInfoModal(t);
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !inField) {
+    const t = state.selectedTrack || state.currentTrack;
+    if (t && !window.getSelection()?.toString()) {
+      navigator.clipboard?.writeText(`${t.artist} - ${t.title}`).catch(() => {});
+      toast('Copied song info');
+    }
+  } else if (!inField && (isWindowVisualizerOpen || (isSheetOpen && currentFsTab === 'visualizer'))) {
+    const k = e.key.toLowerCase();
+    if (k === 'm') { window.itunesVisualizer?.nextMode(true); return; }
+    if (k === 'c') { window.itunesVisualizer?.nextPalette(true); return; }
+    if (k === 'i') { window.itunesVisualizer?.showTrackInfo(6000); return; }
+    if (k === 'f') {
+      e.preventDefault();
+      if (isSheetOpen) closeFullscreenSheet();
+      else openFullscreenSheet(null, 'visualizer');
+      return;
+    }
+  }
+  if (e.code === 'Space' && !inField) {
+    e.preventDefault();
+    togglePlayPause();
+  } else if (e.key === 'Escape') {
+    closeSongContextMenu();
+    closeCoverModal();
+    closeLoginModal();
+    infoModalCtrl.close();
+    if (isSheetOpen) closeFullscreenSheet();
+    else if (isWindowVisualizerOpen) setWindowVisualizer(false);
+  }
+});
+
+// Transport controls
+document.getElementById('btn-play-pause').onclick = togglePlayPause;
+document.getElementById('fs-play').onclick = togglePlayPause;
+document.getElementById('btn-next').onclick = playNext;
+document.getElementById('fs-next').onclick = playNext;
+document.getElementById('btn-prev').onclick = playPrev;
+document.getElementById('fs-prev').onclick = playPrev;
+
+document.getElementById('btn-shuffle').onclick = (e) => {
+  state.shuffle = !state.shuffle;
+  e.currentTarget.classList.toggle('active', state.shuffle);
+  document.getElementById('it-btn-shuffle')?.classList.toggle('active', state.shuffle);
+};
+document.getElementById('btn-repeat').onclick = (e) => {
+  state.repeat = !state.repeat;
+  e.currentTarget.classList.toggle('active', state.repeat);
+  document.getElementById('it-btn-repeat')?.classList.toggle('active', state.repeat);
+};
+
+// Classic iTunes Chrome Controls & Dark Mode Toggles
+const bindClick = (id, fn) => {
+  const el = document.getElementById(id);
+  if (el) el.onclick = fn;
+};
+bindClick('btn-dark-mode', () => setDarkMode(!state.store.settings.darkMode));
+bindClick('it-btn-dark-toggle', () => setDarkMode(!state.store.settings.darkMode));
+bindClick('it-btn-replay', () => invoke('apple_web_init', { show: true }));
+bindClick('btn-browse-iris', () => navigate('covers'));
+bindClick('it-btn-covers', () => navigate('covers'));
+bindClick('it-btn-folder', pickAndAddMusicFolder);
+bindClick('it-btn-sync', syncAppleLibraryAction);
+bindClick('it-btn-add-pl', () => document.getElementById('btn-new-playlist')?.click());
+bindClick('it-btn-shuffle', () => document.getElementById('btn-shuffle')?.click());
+bindClick('it-btn-repeat', () => document.getElementById('btn-repeat')?.click());
+bindClick('it-btn-lyrics', () => openFullscreenSheet(null, 'split'));
+bindClick('it-btn-expand', () => setWindowVisualizer(!isWindowVisualizerOpen));
+bindClick('it-viz-close', () => setWindowVisualizer(false));
+bindClick('it-viz-fs', () => openFullscreenSheet(null, 'visualizer'));
+bindClick('btn-mini-player', () => toggleMiniPlayer());
+bindClick('it-btn-mini', () => toggleMiniPlayer());
+
+document.querySelectorAll('#itunes-subbar .it-scope-tab').forEach((btn) => {
+  btn.onclick = () => navigate(btn.dataset.view);
+});
+
+function getActiveDuration() {
+  if (state.usingMusicKit) {
+    return state.appleWebDuration || state.currentTrack?.duration || 0;
+  }
+  return audioEl.duration || state.currentTrack?.duration || 0;
+}
+
+function handleSeekPreview(ratio) {
+  const dur = getActiveDuration();
+  if (dur > 0) updatePlaybackProgressUI(ratio * dur, dur);
+}
+
+function handleSeekCommit(ratio) {
+  const dur = getActiveDuration();
+  if (dur <= 0) return;
+  const targetSec = ratio * dur;
+  if (state.usingMusicKit) {
+    state.appleWebLastTime = targetSec;
+    invoke('apple_web_control', { action: 'seek', value: targetSec }).catch(() => {});
+    syncDiscordPresence(true);
+  } else {
+    audioEl.currentTime = targetSec;
+  }
+}
+
+seekScrubber = window.FluidUI.attachFluidScrubber(document.getElementById('seek-scrubber'), {
+  onSeek: handleSeekPreview,
+  onCommit: handleSeekCommit,
+});
+
+fsSeekScrubber = window.FluidUI.attachFluidScrubber(document.getElementById('fs-seek-scrubber'), {
+  onSeek: handleSeekPreview,
+  onCommit: handleSeekCommit,
+});
+
+function applyVolumeChange(ratio, source) {
+  currentVolume = ratio;
+  audioEl.volume = ratio;
+  if (state.usingMusicKit) {
+    invoke('apple_web_control', { action: 'volume', value: ratio }).catch(() => {});
+  }
+  if (source !== 'main' && volScrubber) volScrubber.setRatio(ratio);
+  if (source !== 'fs' && fsVolScrubber) fsVolScrubber.setRatio(ratio);
+}
+
+volScrubber = window.FluidUI.attachFluidScrubber(document.getElementById('volume-scrubber'), {
+  onSeek: (ratio) => applyVolumeChange(ratio, 'main'),
+  onCommit: (ratio) => applyVolumeChange(ratio, 'main'),
+});
+
+fsVolScrubber = window.FluidUI.attachFluidScrubber(document.getElementById('fs-volume-scrubber'), {
+  onSeek: (ratio) => applyVolumeChange(ratio, 'fs'),
+  onCommit: (ratio) => applyVolumeChange(ratio, 'fs'),
+});
+
+function setupAppleWebBridgeListener() {
+  if (!window.__TAURI__?.event?.listen) return;
+  window.__TAURI__.event.listen('am-login-success', async (ev) => {
+    const sess = ev?.payload;
+    if (!sess) return;
+    state.store.session = sess;
+    state.appleAuthExpired = false;
+    updateAccountUI();
+    closeLoginModal();
+    toast(`Signed in as ${sess.userName || 'Apple Music'} (${(sess.storefront || 'us').toUpperCase()})`);
+    await loadAppleAccountData();
+  });
+  window.__TAURI__.event.listen('apple-web-state', (ev) => {
+    const p = ev?.payload;
+    if (!p) return;
+    state.appleWebDiag = p;
+    state.appleWebReady = !!p.ready;
+    state.appleWebAuthorized = !!p.authorized;
+
+    const repBtn = document.getElementById('it-btn-replay');
+    if (repBtn) {
+      repBtn.classList.toggle('replay-online', state.appleWebAuthorized);
+      repBtn.textContent = state.appleWebAuthorized ? '● Replay Active' : '♫ Replay Web';
+      repBtn.title = state.appleWebAuthorized
+        ? `Connected to Apple Music Web (DRM: ${p.drm || 'checking'}, Sub: ${p.hasSub})`
+        : 'Click to sign into Apple Music Web so catalog streams count toward Replay';
+    }
+
+    if (p.err === 'NOT_AUTHORIZED' && state.usingMusicKit) {
+      state.usingMusicKit = false;
+      state.isPlaying = false;
+      updatePlayButtons();
+      toast('Sign in once inside Apple Music Web to stream directly from Apple Music');
+      invoke('apple_web_init', { show: true }).catch(() => {});
+      return;
+    }
+
+    if (p.err && p.err.startsWith('PREVIEW_ONLY:') && state.usingMusicKit) {
+      if (state.currentTrack) {
+        document.getElementById('np-artist').textContent = `${state.currentTrack.artist} — ${state.currentTrack.album} (30s Preview)`;
+      }
+      toast(`MusicKit preview fallback (${p.err.replace('PREVIEW_ONLY:', '')})`);
+    } else if (state.usingMusicKit && p.playbackType === 1 && p.isPlaying) {
+      if (state.currentTrack) {
+        document.getElementById('np-artist').textContent = `${state.currentTrack.artist} — ${state.currentTrack.album} (30s Preview)`;
+      }
+    }
+
+    if (p.err && p.err.startsWith('PLAYBACK_ERROR:') && state.usingMusicKit) {
+      state.usingMusicKit = false;
+      state.isPlaying = false;
+      updatePlayButtons();
+      toast(`Apple Music Web playback notice (${p.err.replace('PLAYBACK_ERROR:', '')})`);
+      return;
+    }
+
+    if (state.usingMusicKit) {
+      const dur = Number(p.dur || state.currentTrack?.duration || 0);
+      const time = Number(p.time || 0);
+      state.appleWebLastTime = time;
+      state.appleWebDuration = dur;
+      if (dur > 5 && state.currentTrack) state.currentTrack.duration = Math.round(dur);
+      if (time > state.appleWebStartedSec) state.appleWebStartedSec = time;
+
+      state.isPlaying = !!p.isPlaying;
+      window.coverShaderEngine.isPlaying = state.isPlaying;
+      updatePlayButtons();
+      updatePlaybackProgressUI(time, dur);
+      syncLyricsHighlight(time);
+
+      // Auto-advance when MusicKit track finishes (5 = ended, 10 = completed)
+      const reachedEnd = state.appleWebStartedSec > 3 && !p.isPlaying && (p.state === 0 || p.state === 5 || p.state === 10 || (dur > 5 && time >= dur - 0.8));
+      if (reachedEnd && !state.appleWebEnding) {
+        state.appleWebEnding = true;
+        if (state.repeat) {
+          invoke('apple_web_control', { action: 'seek', value: 0 }).then(() =>
+            invoke('apple_web_control', { action: 'play' })
+          ).catch(() => {});
+          state.appleWebEnding = false;
+        } else {
+          playNext();
+        }
+      }
+    }
+  });
+}
+
+// ============================================================================
+// Classic iTunes 4 Context Menu & Get Info Metadata Dialog
+// ============================================================================
+const ctxMenu = document.getElementById('song-context-menu');
+let ctxState = null;
+
+function closeSongContextMenu() {
+  if (!ctxMenu) return;
+  ctxMenu.classList.add('hidden');
+  ctxState = null;
+}
+
+document.addEventListener('pointerdown', (e) => {
+  if (ctxMenu && !ctxMenu.classList.contains('hidden') && !e.target.closest('#song-context-menu')) {
+    closeSongContextMenu();
+  }
+});
+window.addEventListener('blur', closeSongContextMenu);
+document.getElementById('main-content')?.addEventListener('scroll', closeSongContextMenu, { passive: true });
+
+function openSongContextMenu(clientX, clientY, track, listTracks = [], albumCtx = null) {
+  if (!ctxMenu || !track) return;
+  ctxState = { track, listTracks, albumCtx };
+
+  const albumTarget = albumCtx || {
+    id: null,
+    title: track.album || track.title,
+    artist: track.artist,
+    cover: track.artworkUrl || track.artworkPath || null,
+    albumKey: track.albumKey || normalizeKey(track.artist, track.album),
+    tracks: listTracks.filter((t) => normalizeKey(t.artist, t.album) === normalizeKey(track.artist, track.album)),
+  };
+  const inLib = isAlbumInLibrary(albumTarget);
+  const addAlbBtn = document.getElementById('ctx-add-album');
+  if (addAlbBtn) {
+    addAlbBtn.querySelector('.ctx-label').textContent = inLib ? '✓ Album in Library' : '+ Add Album to Library';
+  }
+
+  const albumKey = track.albumKey || normalizeKey(track.artist, track.album);
+  const isPinned = (state.store.pinnedAlbums || []).includes(albumKey);
+  const isFav = (state.store.favorites || []).includes(track.id);
+  const albumLabel = (track.album || 'Album').slice(0, 26);
+
+  document.getElementById('ctx-pin-album').querySelector('.ctx-label').textContent = isPinned ? 'Unpin Album' : 'Pin Album';
+  document.getElementById('ctx-play-track').querySelector('.ctx-label').textContent = `Play "${(track.title || 'Song').slice(0, 26)}"`;
+  document.getElementById('ctx-play-album').querySelector('.ctx-label').textContent = `Play "${albumLabel}"`;
+  document.getElementById('ctx-shuffle-album').querySelector('.ctx-label').textContent = `Shuffle "${albumLabel}"`;
+  document.getElementById('ctx-favorite').querySelector('.ctx-label').textContent = isFav ? 'Unfavorite' : 'Favorite';
+
+  // Populate Add to Playlist submenu
+  const sub = document.getElementById('ctx-playlist-submenu');
+  sub.innerHTML = '';
+  for (const pl of state.store.playlists || []) {
+    const btn = document.createElement('button');
+    btn.className = 'it-ctx-item';
+    btn.textContent = pl.title;
+    btn.onclick = async () => {
+      closeSongContextMenu();
+      await invoke('add_track_to_playlist', { playlistId: pl.id, trackId: track.id });
+      const target = state.store.playlists.find((p) => p.id === pl.id);
+      if (target && !target.trackIds.includes(track.id)) target.trackIds.push(track.id);
+      toast(`Added to "${pl.title}"`);
+    };
+    sub.appendChild(btn);
+  }
+  if ((state.store.playlists || []).length) {
+    const sep = document.createElement('div');
+    sep.className = 'it-ctx-sep';
+    sub.appendChild(sep);
+  }
+  const newBtn = document.createElement('button');
+  newBtn.className = 'it-ctx-item';
+  newBtn.textContent = '+ New Playlist...';
+  newBtn.onclick = async () => {
+    closeSongContextMenu();
+    const title = prompt('New playlist name:');
+    if (!title || !title.trim()) return;
+    const pl = await invoke('create_playlist', { title: title.trim(), trackIds: [track.id] });
+    state.store.playlists.push(pl);
+    refreshSidebarBadges();
+    toast(`Added to "${pl.title}"`);
+  };
+  sub.appendChild(newBtn);
+
+  ctxMenu.classList.remove('hidden');
+  const rect = ctxMenu.getBoundingClientRect();
+  const x = Math.min(clientX, window.innerWidth - rect.width - 10);
+  const y = Math.min(clientY, window.innerHeight - rect.height - 10);
+  ctxMenu.style.left = `${Math.max(8, x)}px`;
+  ctxMenu.style.top = `${Math.max(8, y)}px`;
+  document.getElementById('ctx-add-playlist').classList.toggle('open-left', x + rect.width + 195 > window.innerWidth);
+}
+
+document.getElementById('ctx-add-album').onclick = async () => {
+  if (!ctxState) return;
+  const { track, listTracks, albumCtx } = ctxState;
+  closeSongContextMenu();
+  const albumTarget = albumCtx || {
+    id: null,
+    title: track.album || track.title,
+    artist: track.artist,
+    cover: track.artworkUrl || track.artworkPath || null,
+    albumKey: track.albumKey || normalizeKey(track.artist, track.album),
+    tracks: listTracks.filter((t) => normalizeKey(t.artist, t.album) === normalizeKey(track.artist, track.album)),
+  };
+  await addAlbumToLibraryAction(albumTarget);
+};
+
+document.getElementById('ctx-pin-album').onclick = async () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  const albumKey = track.albumKey || normalizeKey(track.artist, track.album);
+  state.store.pinnedAlbums = await invoke('toggle_pin_album', { albumKey });
+  toast(state.store.pinnedAlbums.includes(albumKey) ? `Pinned "${track.album}"` : `Unpinned "${track.album}"`);
+  if (state.view === 'home') renderCurrentView();
+};
+
+document.getElementById('ctx-play-track').onclick = () => {
+  if (!ctxState) return;
+  const { track, listTracks } = ctxState;
+  closeSongContextMenu();
+  playTrack(track, listTracks.length ? listTracks : [track]);
+};
+
+document.getElementById('ctx-play-album').onclick = async () => {
+  if (!ctxState) return;
+  const { track, listTracks } = ctxState;
+  closeSongContextMenu();
+  const sameAlb = listTracks.filter((t) => normalizeKey(t.artist, t.album) === normalizeKey(track.artist, track.album));
+  if (sameAlb.length > 1) return playTrack(sameAlb[0], sameAlb);
+  try {
+    const det = await fetchAlbumDetailCached({ title: track.album, artist: track.artist });
+    if (det?.tracks?.length) return playTrack(det.tracks[0], det.tracks);
+  } catch (_) {}
+  playTrack(track, [track]);
+};
+
+document.getElementById('ctx-shuffle-album').onclick = async () => {
+  if (!ctxState) return;
+  const { track, listTracks } = ctxState;
+  closeSongContextMenu();
+  let pool = listTracks.filter((t) => normalizeKey(t.artist, t.album) === normalizeKey(track.artist, track.album));
+  if (pool.length <= 1) {
+    try {
+      const det = await fetchAlbumDetailCached({ title: track.album, artist: track.artist });
+      if (det?.tracks?.length) pool = det.tracks;
+    } catch (_) {}
+  }
+  const shuffled = [...(pool.length ? pool : [track])].sort(() => Math.random() - 0.5);
+  playTrack(shuffled[0], shuffled);
+};
+
+document.getElementById('ctx-play-next').onclick = () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  if (!state.queue.length) {
+    playTrack(track, [track]);
+    return;
+  }
+  const insertAt = Math.max(0, state.queueIndex + 1);
+  state.queue.splice(insertAt, 0, track);
+  toast(`Playing "${track.title}" next`);
+};
+
+document.getElementById('ctx-add-queue').onclick = () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  if (!state.queue.length) {
+    playTrack(track, [track]);
+    return;
+  }
+  state.queue.push(track);
+  toast(`Added "${track.title}" to queue`);
+};
+
+document.getElementById('ctx-go-artist').onclick = () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  openArtistDetail({ id: null, name: track.artist, cover: '' });
+};
+
+document.getElementById('ctx-favorite').onclick = async () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  const isNowFav = await toggleFavoriteTrack(track);
+  toast(isNowFav ? `Favorited "${track.title}" (moved to top)` : `Removed "${track.title}" from Favorites`);
+};
+
+document.getElementById('ctx-animate-cover').onclick = () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  openCoverModal(track, 'track');
+};
+
+document.getElementById('ctx-get-info').onclick = () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  openTrackInfoModal(track);
+};
+
+document.getElementById('ctx-open-pc-app').onclick = async () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  try {
+    await invoke('open_in_apple_music_app', {
+      catalogId: track.remoteId || null,
+      title: track.title || null,
+      artist: track.artist || null,
+    });
+    toast(`Opening "${track.title}" in Apple Music app`);
+  } catch (e) {
+    toast(`Could not launch Apple Music app: ${e}`);
+  }
+};
+
+document.getElementById('ctx-find-store').onclick = async () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  const q = `${track.artist} ${track.title}`.trim();
+  searchInput.value = q;
+  state.searchQuery = q;
+  navigate('search');
+  try {
+    state.searchResults = await invoke('search_catalog', { query: q });
+    renderCurrentView();
+  } catch (_) {}
+};
+
+document.getElementById('ctx-copy').onclick = () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  navigator.clipboard?.writeText(`${track.artist} - ${track.title}`).catch(() => {});
+  toast('Copied song info');
+};
+
+document.getElementById('ctx-delete').onclick = async () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  state.store.tracks = await invoke('remove_library_track', { trackId: track.id });
+  refreshSidebarBadges();
+  renderCurrentView();
+  toast(`Removed "${track.title}" from library`);
+};
+
+// ============================================================================
+// Classic iTunes 4 Get Info / Song Metadata Modal
+// ============================================================================
+let activeInfoTrack = null;
+let activeInfoMeta = null;
+
+function setInfoTab(tabName) {
+  document.querySelectorAll('#im-tabs button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === tabName);
+  });
+  document.getElementById('im-panel-summary').classList.toggle('hidden', tabName !== 'summary');
+  document.getElementById('im-panel-info').classList.toggle('hidden', tabName !== 'info');
+  document.getElementById('im-panel-lyrics').classList.toggle('hidden', tabName !== 'lyrics');
+}
+
+document.querySelectorAll('#im-tabs button').forEach((btn) => {
+  btn.onclick = () => setInfoTab(btn.dataset.tab);
+});
+document.getElementById('im-close').onclick = () => infoModalCtrl.close();
+document.getElementById('im-ok').onclick = () => infoModalCtrl.close();
+document.getElementById('info-modal').addEventListener('pointerdown', (e) => {
+  if (e.target.id === 'info-modal') infoModalCtrl.close();
+});
+
+function renderMetaKv(gridEl, pairs) {
+  gridEl.innerHTML = pairs
+    .filter(([, val]) => val !== null && val !== undefined && String(val).trim() !== '')
+    .map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`)
+    .join('');
+}
+
+async function openTrackInfoModal(track, triggerEl = null) {
+  if (!track) return;
+  activeInfoTrack = track;
+  activeInfoMeta = null;
+  setInfoTab('summary');
+
+  document.getElementById('im-title').textContent = track.title || 'Unknown Song';
+  document.getElementById('im-subtitle').textContent = `${track.artist || 'Unknown Artist'} — ${track.album || 'Unknown Album'}`;
+  document.getElementById('im-kind-pill').textContent = track.sourceType === 'cloud_upload' ? 'iCloud Upload' : track.audioPath ? 'Local File' : 'Apple Music';
+
+  window.motionCovers.renderCover(document.getElementById('im-cover-slot'), track, state.store, {
+    showBadge: false,
+    enableShader: true,
+  });
+
+  renderMetaKv(document.getElementById('im-summary-grid'), [
+    ['Kind', 'Loading details...'],
+    ['Duration', fmtTime(track.duration)],
+    ['Source', track.sourceType || 'catalog'],
+  ]);
+  renderMetaKv(document.getElementById('im-info-grid'), [
+    ['Title', track.title],
+    ['Artist', track.artist],
+    ['Album', track.album],
+    ['Track #', track.trackNumber || '—'],
+  ]);
+  document.getElementById('im-lyrics-box').textContent = 'Loading lyrics...';
+
+  infoModalCtrl.open(triggerEl);
+
+  // Fetch rich metadata + lyrics in parallel
+  try {
+    const [meta, lyr] = await Promise.all([
+      invoke('get_track_metadata', { track }),
+      invoke('get_lyrics', {
+        artist: track.artist || '',
+        title: track.title || '',
+        duration: track.duration || null,
+        trackId: track.id || null,
+        audioPath: track.audioPath || null,
+        sourceType: track.sourceType || null,
+        trackKey: track.trackKey || null,
+      }).catch(() => null),
+    ]);
+    if (activeInfoTrack?.id !== track.id) return;
+    activeInfoMeta = meta;
+    if (meta) {
+      document.getElementById('im-kind-pill').textContent = meta.kind || 'Audio';
+      const sizeStr = meta.fileSizeBytes ? `${(meta.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB` : null;
+      const rateStr = meta.sampleRateHz ? `${(meta.sampleRateHz / 1000).toFixed(1)} kHz` : null;
+      const brStr = meta.bitrateKbps ? `${meta.bitrateKbps} kbps` : null;
+      renderMetaKv(document.getElementById('im-summary-grid'), [
+        ['Kind', meta.kind],
+        ['Codec / Quality', meta.codec || 'AAC'],
+        ['Duration', fmtTime(meta.duration || track.duration)],
+        ['Bitrate', brStr],
+        ['Sample Rate', rateStr],
+        ['Channels', meta.channels ? (meta.channels === 2 ? 'Stereo' : `${meta.channels} ch`) : null],
+        ['File Size', sizeStr],
+        ['Explicit', meta.explicit ? 'Yes (Explicit)' : 'Clean / Standard'],
+        ['Apple ID', meta.remoteId],
+        ['Location', meta.filePath || (track.sourceType === 'cloud_upload' ? 'iCloud Music Library' : 'Apple Music Cloud')],
+      ]);
+      renderMetaKv(document.getElementById('im-info-grid'), [
+        ['Title', meta.title],
+        ['Artist', meta.artist],
+        ['Album', meta.album],
+        ['Genre', meta.genre || '—'],
+        ['Release Date', meta.releaseDate || '—'],
+        ['Track #', meta.trackNumber || '—'],
+        ['Disc #', meta.discNumber || '—'],
+        ['Composer', meta.composer || '—'],
+        ['ISRC', meta.isrc || '—'],
+      ]);
+    }
+    const lyricsBox = document.getElementById('im-lyrics-box');
+    if (lyr?.syncedLyrics) {
+      lyricsBox.textContent = parseLrc(lyr.syncedLyrics).map((l) => l.text).join('\n');
+    } else if (lyr?.plainLyrics) {
+      lyricsBox.textContent = lyr.plainLyrics;
+    } else {
+      lyricsBox.textContent = 'No lyrics available for this song.';
+    }
+  } catch (e) {
+    console.warn('Metadata lookup error:', e);
+  }
+}
+
+document.getElementById('im-play').onclick = () => {
+  if (!activeInfoTrack) return;
+  infoModalCtrl.close();
+  playTrack(activeInfoTrack, [activeInfoTrack]);
+};
+document.getElementById('im-open-artist').onclick = () => {
+  if (!activeInfoTrack) return;
+  infoModalCtrl.close();
+  openArtistDetail({ id: null, name: activeInfoTrack.artist, cover: '' });
+};
+document.getElementById('im-open-album').onclick = () => {
+  if (!activeInfoTrack) return;
+  infoModalCtrl.close();
+  openAlbumDetail({
+    id: null,
+    albumKey: activeInfoTrack.albumKey || normalizeKey(activeInfoTrack.artist, activeInfoTrack.album),
+    title: activeInfoTrack.album,
+    artist: activeInfoTrack.artist,
+    cover: window.motionCovers.getStaticArt(activeInfoTrack),
+    tracks: [],
+  });
+};
+document.getElementById('im-customize-cover').onclick = () => {
+  if (!activeInfoTrack) return;
+  const t = activeInfoTrack;
+  infoModalCtrl.close();
+  openCoverModal(t, 'track');
+};
+document.getElementById('im-copy-meta').onclick = () => {
+  if (!activeInfoTrack) return;
+  const m = activeInfoMeta || activeInfoTrack;
+  const summary = `${m.title} — ${m.artist} (${m.album})${m.genre ? ` [${m.genre}]` : ''}${m.releaseDate ? ` • ${m.releaseDate}` : ''}`;
+  navigator.clipboard?.writeText(summary).catch(() => {});
+  toast('Copied song metadata');
+};
+if (volScrubber) volScrubber.setRatio(currentVolume);
+if (fsVolScrubber) fsVolScrubber.setRatio(currentVolume);
+
+document.getElementById('btn-np-fav').onclick = async () => {
+  if (!state.currentTrack) return;
+  const isNowFav = await toggleFavoriteTrack(state.currentTrack);
+  toast(isNowFav ? `Favorited "${state.currentTrack.title}"` : `Removed "${state.currentTrack.title}" from Favorites`);
+};
+
+const npAnimateBtn = document.getElementById('btn-np-animate');
+if (npAnimateBtn) {
+  npAnimateBtn.onclick = (e) => {
+    const t = state.currentTrack || state.store.tracks[0] || state.charts[0];
+    if (!t) return toast('Play or select a track first');
+    openCoverModal(t, 'album', null, e.currentTarget);
+  };
+}
+
+// Physical Sheet controls
+document.getElementById('mini-cover-slot').onclick = () => openFullscreenSheet();
+document.getElementById('btn-fullscreen').onclick = () => openFullscreenSheet();
+document.getElementById('btn-open-lyrics').onclick = () => openFullscreenSheet();
+document.getElementById('fs-btn-close').onclick = () => closeFullscreenSheet();
+document.getElementById('fs-btn-customize').onclick = (e) => {
+  if (state.currentTrack) openCoverModal(state.currentTrack, 'album', null, e.currentTarget);
+};
+document.getElementById('fs-tab-split').onclick = () => setFullscreenTab('split');
+document.getElementById('fs-tab-showcase').onclick = () => setFullscreenTab('showcase');
+document.getElementById('fs-tab-visualizer').onclick = () => setFullscreenTab('visualizer');
+
+document.querySelectorAll('[data-viz-size]').forEach((btn) => {
+  btn.onclick = () => {
+    window.itunesVisualizer?.setSizePreset(btn.dataset.vizSize);
+    syncVisualizerSizeButtons();
+    window.itunesVisualizer?.flashStatus(`Size: ${btn.dataset.vizSize.toUpperCase()}`);
+  };
+});
+document.querySelectorAll('[data-viz-action]').forEach((btn) => {
+  btn.onclick = () => {
+    const act = btn.dataset.vizAction;
+    if (act === 'mode') window.itunesVisualizer?.nextMode(true);
+    else if (act === 'palette') window.itunesVisualizer?.nextPalette(true);
+    else if (act === 'info') window.itunesVisualizer?.showTrackInfo(6000);
+    else if (act === 'auto') {
+      const on = window.itunesVisualizer?.toggleAutoCycle();
+      btn.classList.toggle('active', !!on);
+    }
+  };
+});
+
+// Modal controls
+document.getElementById('cm-close').onclick = closeCoverModal;
+document.getElementById('cm-cancel').onclick = closeCoverModal;
+
+document.querySelectorAll('#cm-scope-seg button').forEach((btn) => {
+  btn.onclick = () => {
+    state.modalState.scope = btn.dataset.scope;
+    syncModalControlsUI();
+  };
+});
+
+document.querySelectorAll('#cm-mode-seg button').forEach((btn) => {
+  btn.onclick = () => {
+    state.modalState.mode = btn.dataset.mode;
+    syncModalControlsUI();
+    renderModalPreview();
+    if (btn.dataset.mode === 'tenor' && !state.modalState.tenorResults.length) {
+      runModalTenorSearch();
+    }
+  };
+});
+
+document.querySelectorAll('#cm-shader-grid button').forEach((btn) => {
+  btn.onclick = () => {
+    state.modalState.shaderPreset = btn.dataset.shader;
+    syncModalControlsUI();
+    renderModalPreview();
+  };
+});
+
+document.getElementById('cm-intensity').oninput = (e) => {
+  state.modalState.shaderIntensity = parseFloat(e.target.value);
+  document.getElementById('cm-intensity-val').textContent = `${state.modalState.shaderIntensity.toFixed(1)}x`;
+  renderModalPreview();
+};
+document.getElementById('cm-glow1').oninput = (e) => {
+  state.modalState.glowPrimary = e.target.value;
+  renderModalPreview();
+};
+document.getElementById('cm-glow2').oninput = (e) => {
+  state.modalState.glowSecondary = e.target.value;
+  renderModalPreview();
+};
+document.getElementById('cm-hls-url').oninput = (e) => {
+  state.modalState.hlsUrl = e.target.value.trim();
+  renderModalPreview();
+};
+
+document.getElementById('cm-pick-file').onclick = async () => {
+  try {
+    const file = await window.__TAURI__.dialog.open({
+      multiple: false,
+      title: 'Select Animated Cover (MP4, WebM, MOV, GIF, WebP, APNG)',
+      filters: [
+        { name: 'Animated Cover Media', extensions: ['mp4', 'webm', 'mov', 'm4v', 'gif', 'webp', 'apng', 'png', 'jpg'] },
+      ],
+    });
+    if (!file) return;
+    state.modalState.pickedFilePath = file;
+    state.modalState.mode = 'video';
+    document.getElementById('cm-file-label').textContent = `Selected: ${file}`;
+    syncModalControlsUI();
+    renderModalPreview();
+  } catch (e) {
+    toast(`File picker error: ${e}`);
+  }
+};
+
+async function runModalTenorSearch() {
+  const m = state.modalState;
+  if (!m) return;
+  const inputEl = document.getElementById('cm-tenor-query');
+  const statusEl = document.getElementById('cm-tenor-status');
+  const gridEl = document.getElementById('cm-tenor-grid');
+  const q = (inputEl?.value || '').trim();
+  if (!q) {
+    if (statusEl) statusEl.textContent = 'Enter an album, artist, or vibe to search Tenor.';
+    return;
+  }
+
+  if (statusEl) statusEl.textContent = `Searching Tenor for "${q}"...`;
+  if (gridEl) gridEl.innerHTML = '';
+  try {
+    const items = await invoke('search_tenor_gifs', { query: q, limit: 20 });
+    if (!state.modalState || state.modalState !== m) return;
+    m.tenorResults = Array.isArray(items) ? items : [];
+    m.tenorSearchedQuery = q;
+
+    if (!m.tenorResults.length) {
+      if (statusEl) statusEl.textContent = `No Tenor GIFs found for "${q}". Try a shorter search (e.g. artist name).`;
+      return;
+    }
+
+    if (statusEl) statusEl.textContent = `Found ${m.tenorResults.length} Tenor GIFs. Click one to preview & select:`;
+    m.tenorResults.forEach((gif) => {
+      const mediaUrl = gif.mp4Url || gif.gifUrl;
+      const mediaKind = gif.mp4Url ? 'video' : 'image';
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = `tenor-thumb-btn${m.tenorUrl === mediaUrl ? ' active' : ''}`;
+      tile.title = gif.title || 'Tenor GIF';
+      const im = document.createElement('img');
+      im.src = gif.previewUrl || gif.gifUrl;
+      im.alt = gif.title || 'Tenor GIF';
+      im.loading = 'lazy';
+      tile.appendChild(im);
+      tile.onclick = () => {
+        m.tenorUrl = mediaUrl;
+        m.tenorMediaKind = mediaKind;
+        gridEl.querySelectorAll('.tenor-thumb-btn').forEach((b) => b.classList.remove('active'));
+        tile.classList.add('active');
+        renderModalPreview();
+      };
+      gridEl.appendChild(tile);
+    });
+
+    if (!m.tenorUrl && m.tenorResults.length) {
+      const first = m.tenorResults[0];
+      m.tenorUrl = first.mp4Url || first.gifUrl;
+      m.tenorMediaKind = first.mp4Url ? 'video' : 'image';
+      gridEl.firstElementChild?.classList.add('active');
+      renderModalPreview();
+    }
+  } catch (e) {
+    if (statusEl) statusEl.textContent = `Tenor search failed: ${e}`;
+  }
+}
+
+document.getElementById('cm-tenor-search').onclick = runModalTenorSearch;
+document.getElementById('cm-tenor-query').onkeydown = (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    runModalTenorSearch();
+  }
+};
+
+document.getElementById('cm-fetch-apple-motion').onclick = async () => {
+  const m = state.modalState;
+  const term = `${m.item.album || m.item.title || ''} ${m.item.artist || ''}`.trim();
+  toast('Querying Apple Music Motion Artwork...');
+  try {
+    const builtin = window.motionCovers.lookupBuiltinMotion(m.item, false);
+    const res = await invoke('get_motion_artwork', { albumId: null, term });
+    const sq = res?.square || builtin;
+    const tl = res?.tall || null;
+    if (sq || tl) {
+      m.hlsUrl = sq || tl;
+      m.hlsTallUrl = tl;
+      m.mode = 'hls';
+      document.getElementById('cm-hls-url').value = m.hlsUrl;
+      syncModalControlsUI();
+      renderModalPreview();
+      toast('Found official Apple Music motion artwork!');
+    } else {
+      toast('No official Apple Motion stream found for this release — try Video/GIF or Shader!');
+    }
+  } catch (e) {
+    toast(`Motion lookup error: ${e}`);
+  }
+};
+
+document.getElementById('cm-save').onclick = async () => {
+  const m = state.modalState;
+  if (!m) return;
+  const isTrack = m.scope === 'track';
+  const key = isTrack ? `track:${m.trackKey}` : `album:${m.albumKey}`;
+  const label = isTrack ? `${m.item.title} (${m.item.artist})` : `${m.item.album || m.item.title} (${m.item.artist})`;
+
+  try {
+    let savedRule;
+    if (m.mode === 'tenor') {
+      if (!m.tenorUrl) {
+        return toast('Pick a Tenor GIF from the grid first');
+      }
+      toast('Downloading & saving Tenor animated cover...');
+      savedRule = await invoke('save_remote_cover_rule', {
+        key,
+        scope: m.scope,
+        label,
+        url: m.tenorUrl,
+        shaderPreset: m.shaderPreset,
+        shaderIntensity: m.shaderIntensity,
+        glowPrimary: m.glowPrimary,
+        glowSecondary: m.glowSecondary,
+      });
+    } else if (m.mode === 'video' && m.pickedFilePath) {
+      savedRule = await invoke('assign_custom_cover_file', {
+        key,
+        scope: m.scope,
+        label,
+        filePath: m.pickedFilePath,
+        shaderPreset: m.shaderPreset,
+        shaderIntensity: m.shaderIntensity,
+        glowPrimary: m.glowPrimary,
+        glowSecondary: m.glowSecondary,
+      });
+    } else {
+      if (m.mode === 'video' && !m.existingFilePath) {
+        return toast('Please choose an MP4/WebM/GIF/APNG file first');
+      }
+      if (m.mode === 'hls' && !m.hlsUrl) {
+        return toast('Please enter or auto-fetch an .m3u8 URL first');
+      }
+      savedRule = await invoke('save_cover_rule', {
+        rule: {
+          key,
+          scope: m.scope,
+          label,
+          mode: m.mode,
+          filePath: m.existingFilePath,
+          mediaKind: m.existingMediaKind,
+          hlsUrl: m.hlsUrl || null,
+          hlsTallUrl: m.hlsTallUrl || null,
+          shaderPreset: m.shaderPreset,
+          shaderIntensity: m.shaderIntensity,
+          glowPrimary: m.glowPrimary,
+          glowSecondary: m.glowSecondary,
+          updatedAt: 0,
+        },
+      });
+    }
+    state.store.coverRules[key] = savedRule;
+    refreshSidebarBadges();
+    updateNowPlayingUI();
+    renderCurrentView();
+    if (state.currentTrack) updateAmbientColors(state.currentTrack);
+    closeCoverModal();
+    toast('Animated cover saved!');
+  } catch (e) {
+    toast(`Save error: ${e}`);
+  }
+};
+
+document.getElementById('cm-remove-rule').onclick = async () => {
+  const m = state.modalState;
+  if (!m) return;
+  const key = m.scope === 'track' ? `track:${m.trackKey}` : `album:${m.albumKey}`;
+  try {
+    await invoke('delete_cover_rule', { key });
+    delete state.store.coverRules[key];
+    refreshSidebarBadges();
+    updateNowPlayingUI();
+    renderCurrentView();
+    closeCoverModal();
+    toast('Reset cover to default');
+  } catch (e) {
+    toast(`Reset error: ${e}`);
+  }
+};
+
+// Login Modal Controls
+function openLoginModal(triggerEl = null) {
+  const sess = state.store.session || {};
+  const isAuth = !!(sess.hasMusickitAuth && sess.musicUserToken);
+  document.getElementById('lm-username').value = sess.userName || 'lucaciu';
+  document.getElementById('lm-token').value = sess.musicUserToken || '';
+  document.getElementById('lm-status-text').textContent = state.appleAuthExpired
+    ? 'Session expired (HTTP 403) — click 1-Click Sign In below or paste a fresh token'
+    : isAuth
+      ? `Signed in as ${sess.userName || 'Apple Music'} • Storefront: ${(sess.storefront || 'us').toUpperCase()}`
+      : 'Not signed in — use 1-Click Sign In or paste your music-user-token';
+  document.getElementById('lm-logout').style.display = isAuth ? 'inline-block' : 'none';
+  document.getElementById('lm-sync-cloud').classList.toggle('hidden', !isAuth);
+  loginModalCtrl.open(triggerEl);
+}
+
+function closeLoginModal() {
+  loginModalCtrl.close();
+}
+
+document.getElementById('cover-modal').addEventListener('pointerdown', (e) => {
+  if (e.target.id === 'cover-modal') closeCoverModal();
+});
+document.getElementById('login-modal').addEventListener('pointerdown', (e) => {
+  if (e.target.id === 'login-modal') closeLoginModal();
+});
+
+document.getElementById('btn-account-pill').onclick = (e) => openLoginModal(e.currentTarget);
+document.getElementById('lm-close').onclick = closeLoginModal;
+document.getElementById('lm-cancel').onclick = closeLoginModal;
+document.getElementById('lm-open-web').onclick = () => {
+  toast('Opening Apple Music sign-in window...');
+  invoke('open_apple_login_window').catch((e) => toast(`Login window error: ${e}`));
+};
+
+document.getElementById('lm-login-btn').onclick = async () => {
+  const token = document.getElementById('lm-token').value.trim();
+  const userName = document.getElementById('lm-username').value.trim();
+  if (!token) return toast('Please paste your Apple Music user token');
+  const btn = document.getElementById('lm-login-btn');
+  btn.disabled = true;
+  btn.textContent = 'Verifying...';
+  try {
+    const sess = await invoke('login_with_token', { token, userName: userName || null });
+    state.store.session = sess;
+    state.appleAuthExpired = false;
+    updateAccountUI();
+    closeLoginModal();
+    toast(`Signed in! Storefront: ${sess.storefront.toUpperCase()}`);
+    await loadAppleAccountData();
+  } catch (e) {
+    toast(`Login failed: ${e}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Verify & Sign In';
+  }
+};
+
+document.getElementById('lm-logout').onclick = async () => {
+  try {
+    state.store.session = await invoke('logout_apple');
+    state.applePlaylists = [];
+    state.appleAlbums = [];
+    state.appleRecent = [];
+    state.musicKit = null;
+    updateAccountUI();
+    refreshSidebarBadges();
+    renderCurrentView();
+    closeLoginModal();
+    toast('Signed out of Apple Music');
+  } catch (e) {
+    toast(`Logout error: ${e}`);
+  }
+};
+
+document.getElementById('lm-sync-cloud').onclick = async () => {
+  toast('Syncing Apple Music Cloud Library songs...');
+  try {
+    const songs = await invoke('get_apple_library_songs');
+    state.store.tracks = (await invoke('get_bootstrap_state')).tracks;
+    refreshSidebarBadges();
+    renderCurrentView();
+    toast(`Synced ${songs.length} cloud songs into your library!`);
+  } catch (e) {
+    toast(`Cloud sync error: ${e}`);
+  }
+};
+
+bootstrap();

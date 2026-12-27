@@ -1,0 +1,2207 @@
+/* ============================================================================
+   Classic iTunes 4 Brushed-Metal Theme + Light / Dark Mode
+   ============================================================================ */
+
+body.theme-itunes {
+  --metal-grain: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.045) 0px,
+    rgba(255, 255, 255, 0.045) 1px,
+    rgba(0, 0, 0, 0.032) 1px,
+    rgba(0, 0, 0, 0.032) 2px
+  );
+  --metal-sheen: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.18) 28%,
+    rgba(0, 0, 0, 0.05) 56%,
+    rgba(255, 255, 255, 0.16) 82%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  --metal-base: linear-gradient(180deg, #e4e5e7 0%, #cacbce 38%, #b3b5b9 72%, #c3c5c8 100%);
+  --metal-border: #6d7074;
+  --metal-highlight: rgba(255, 255, 255, 0.72);
+  --metal-btn-bg: linear-gradient(180deg, #f8f9fa 0%, #d8dade 52%, #c2c5ca 100%);
+  --metal-btn-hover: linear-gradient(180deg, #ffffff 0%, #e4e6e9 55%, #cfd2d7 100%);
+  --metal-btn-active: linear-gradient(180deg, #b8bbc0 0%, #cfd2d6 100%);
+  --metal-btn-border: #686b70;
+  --metal-text: #1f2226;
+  --metal-muted: #4b4f56;
+
+  --lcd-bg: linear-gradient(180deg, #eff2df 0%, #e5e9d0 52%, #dbe0c3 100%);
+  --lcd-border: #787b6f;
+  --lcd-text: #1a2015;
+  --lcd-muted: #505843;
+  --lcd-track: #b1b89c;
+  --lcd-fill: #515843;
+  --lcd-diamond: #262c1f;
+
+  --source-bg: #eef3fa;
+  --source-header-bg: linear-gradient(180deg, #f4f5f6 0%, #d8dadc 50%, #c8cacd 100%);
+  --source-border: #8d9095;
+  --aqua-select: linear-gradient(180deg, #5d9fec 0%, #266cd3 100%);
+  --aqua-select-border: #1e57b5;
+
+  --canvas-bg: #ffffff;
+  --store-panel-bg: #ffffff;
+  --store-panel-border: #9ab9df;
+  --store-header-bg: linear-gradient(180deg, #83b0e6 0%, #4d81c9 100%);
+  --store-subbar-bg: linear-gradient(180deg, #edf4fc 0%, #d9e7f8 100%);
+  --zebra-odd: #ffffff;
+  --zebra-even: #edf4fc;
+  --zebra-hover: #dbeafc;
+
+  --bg-base: #c5c7ca;
+  --material-card: #ffffff;
+  --material-card-hover: #f2f7fd;
+  --border-glass: #c3cedc;
+  --text-primary: #1a1d22;
+  --text-secondary: #515966;
+  --text-muted: #767f8c;
+  --accent: #2d73d6;
+  --accent-hover: #1f60bd;
+
+  --modal-surface: rgba(242, 244, 247, 0.96);
+  --input-surface: #ffffff;
+  --input-border: #9ba3af;
+  --toast-bg: rgba(244, 246, 249, 0.96);
+  --font-sans: "Lucida Grande", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Lucida Grande", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--bg-base);
+  color: var(--text-primary);
+}
+
+/* Dark Anodized Brushed Metal Mode */
+body.theme-itunes.dark-mode {
+  --metal-grain: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.022) 0px,
+    rgba(255, 255, 255, 0.022) 1px,
+    rgba(0, 0, 0, 0.09) 1px,
+    rgba(0, 0, 0, 0.09) 2px
+  );
+  --metal-sheen: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.055) 28%,
+    rgba(0, 0, 0, 0.14) 56%,
+    rgba(255, 255, 255, 0.045) 82%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  --metal-base: linear-gradient(180deg, #3c3f46 0%, #2c2e34 40%, #202227 76%, #272930 100%);
+  --metal-border: #0d0e11;
+  --metal-highlight: rgba(255, 255, 255, 0.14);
+  --metal-btn-bg: linear-gradient(180deg, #4b4f58 0%, #34373e 54%, #282a30 100%);
+  --metal-btn-hover: linear-gradient(180deg, #565a64 0%, #3d4048 55%, #30333a 100%);
+  --metal-btn-active: linear-gradient(180deg, #212328 0%, #2d3036 100%);
+  --metal-btn-border: #121418;
+  --metal-text: #eceff4;
+  --metal-muted: #adb5c2;
+
+  --lcd-bg: linear-gradient(180deg, #1b2219 0%, #141a13 55%, #10150f 100%);
+  --lcd-border: #090b08;
+  --lcd-text: #d7e8c0;
+  --lcd-muted: #8ca17a;
+  --lcd-track: #2e3a29;
+  --lcd-fill: #8bb56d;
+  --lcd-diamond: #d7ecc0;
+
+  --source-bg: #181a1f;
+  --source-header-bg: linear-gradient(180deg, #34373e 0%, #27292f 52%, #202227 100%);
+  --source-border: #0e1014;
+  --aqua-select: linear-gradient(180deg, #4989de 0%, #2058b3 100%);
+  --aqua-select-border: #17438d;
+
+  --canvas-bg: #13151a;
+  --store-panel-bg: #181b21;
+  --store-panel-border: #2a374b;
+  --store-header-bg: linear-gradient(180deg, #345a8f 0%, #213e6a 100%);
+  --store-subbar-bg: linear-gradient(180deg, #1f2633 0%, #191f2a 100%);
+  --zebra-odd: #14161b;
+  --zebra-even: #1a1e26;
+  --zebra-hover: #242b38;
+
+  --bg-base: #1b1d22;
+  --material-card: #1a1d24;
+  --material-card-hover: #222630;
+  --border-glass: #2c313b;
+  --text-primary: rgba(244, 246, 250, 0.94);
+  --text-secondary: rgba(212, 218, 228, 0.72);
+  --text-muted: rgba(180, 188, 200, 0.5);
+  --accent: #4c8ef0;
+  --accent-hover: #64a0fa;
+
+  --modal-surface: rgba(28, 30, 36, 0.96);
+  --input-surface: #111318;
+  --input-border: #383d47;
+  --toast-bg: rgba(30, 33, 40, 0.96);
+}
+
+/* Modern Theme Light Mode option when darkMode is off in Modern theme */
+body.theme-modern.light-mode {
+  --bg-base: #f2f4f8;
+  --material-sidebar: rgba(242, 245, 250, 0.85);
+  --material-chrome: rgba(248, 250, 253, 0.82);
+  --material-dock: rgba(250, 251, 255, 0.88);
+  --material-card: rgba(255, 255, 255, 0.78);
+  --material-card-hover: #ffffff;
+  --border-glass: rgba(15, 23, 42, 0.11);
+  --specular-edge: rgba(255, 255, 255, 0.9);
+  --text-primary: #14171f;
+  --text-secondary: #4c5565;
+  --text-muted: #7a8394;
+}
+body.theme-modern.light-mode .ambient-backdrop {
+  background: radial-gradient(circle at 22% 12%, rgba(250, 36, 60, 0.12), transparent 55%),
+              radial-gradient(circle at 82% 82%, rgba(109, 40, 217, 0.1), transparent 55%),
+              #eef1f7;
+}
+body.theme-modern.light-mode .nav-item.active { color: var(--accent); }
+body.theme-modern.light-mode .play-circle-btn { background: #14171f; color: #fff; }
+body.theme-modern.light-mode .modal-card { background: rgba(252, 253, 255, 0.95); }
+body.theme-modern.light-mode .inline-input-row input,
+body.theme-modern.light-mode .settings-input { background: #fff; color: #14171f; border-color: rgba(0,0,0,0.16); }
+
+/* Helper visibility toggles between Modern & Classic iTunes 4 */
+body:not(.theme-itunes) .it-src-icon,
+body:not(.theme-itunes) .itunes-search-lens,
+body:not(.theme-itunes) .it-vol-icon,
+body:not(.theme-itunes) .lcd-apple-img,
+body:not(.theme-itunes) .it-playing-icon {
+  display: none;
+}
+.it-explicit-pill {
+  height: 11px;
+  width: 37px;
+  vertical-align: -1px;
+  margin-left: 5px;
+  image-rendering: -webkit-optimize-contrast;
+}
+
+/* Scrollbars */
+body.theme-itunes ::-webkit-scrollbar { width: 15px; height: 15px; }
+body.theme-itunes ::-webkit-scrollbar-track {
+  background: linear-gradient(90deg, #e3e3e3 0%, #f7f7f7 45%, #ececec 100%);
+  border-left: 1px solid #b5b5b5;
+}
+body.theme-itunes ::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #a7cdf8 0%, #5c9deb 48%, #4789de 52%, #8ec1f8 100%);
+  border: 1px solid #4577c2;
+  border-radius: 99px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+body.theme-itunes.dark-mode ::-webkit-scrollbar-track {
+  background: var(--zebra-even);
+  border-left: 1px solid var(--border-glass);
+}
+body.theme-itunes.dark-mode ::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #3c4657, #2b323f, #384152);
+  border: 1px solid #161920;
+  box-shadow: none;
+}
+
+body.theme-itunes .ambient-backdrop { display: none; }
+
+/* ============================================================================
+   Top Brushed Metal Chrome Band (1:1 OG iTunes 4.1)
+   ============================================================================ */
+body.theme-itunes .chrome-band {
+  display: grid;
+  grid-template-columns: 282px minmax(260px, 1fr) 295px;
+  grid-template-rows: 26px 58px;
+  align-items: center;
+  background-image: var(--metal-grain), var(--metal-sheen), var(--metal-base);
+  border-top: 1px solid var(--metal-highlight);
+  border-bottom: 1px solid var(--metal-border);
+  box-shadow: inset 0 1px 0 var(--metal-highlight);
+  position: relative;
+  z-index: 25;
+  flex-shrink: 0;
+  color: var(--metal-text);
+}
+body.theme-itunes:not(.dark-mode) .chrome-band {
+  background-image:
+    url("../icons/itunes4/titlebar-metal.png"),
+    url("../icons/itunes4/brushed-metal.png"),
+    var(--metal-base);
+  background-size: auto 26px, 128px 128px, auto;
+  background-position: left top, 0 26px, 0 26px;
+  background-repeat: repeat-x, repeat, no-repeat;
+  background-blend-mode: normal, multiply, normal;
+  border-top: none;
+}
+
+body.theme-itunes .titlebar,
+body.theme-itunes .titlebar-left,
+body.theme-itunes .titlebar-center,
+body.theme-itunes .titlebar-right,
+body.theme-itunes .player-bar,
+body.theme-itunes .player-center,
+body.theme-itunes .player-right {
+  display: contents;
+}
+
+body.theme-itunes .brand-modern,
+body.theme-itunes .brand-dot,
+body.theme-itunes .rust-badge,
+body.theme-itunes .itunes-caption,
+body.theme-itunes #btn-open-apple-web,
+body.theme-itunes .sidebar-footer .sidebar-action-btn,
+body.theme-itunes .hero-banner,
+body.theme-itunes #btn-shuffle,
+body.theme-itunes #btn-repeat,
+body.theme-itunes #btn-open-lyrics,
+body.theme-itunes #btn-fullscreen {
+  display: none;
+}
+
+body.theme-itunes .mod-nav-svg,
+body.theme-itunes .mod-search-svg,
+body.theme-itunes .vol-min-svg,
+body.theme-itunes .vol-max-svg,
+body.theme-itunes .lcd-apple-svg,
+body.theme-itunes .mod-playing-glyph,
+body.theme-itunes .transport-btn svg,
+body.theme-itunes #btn-play-pause svg {
+  display: none !important;
+}
+body.theme-itunes .it-src-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex-shrink: 0;
+  image-rendering: -webkit-optimize-contrast;
+}
+body.theme-itunes .it-src-icon.it-src-badge {
+  width: 12px;
+  height: 12px;
+  margin: 0 2px;
+}
+body.theme-itunes .itunes-search-lens {
+  display: block;
+  width: 19px;
+  height: 14px;
+  object-fit: contain;
+  flex-shrink: 0;
+  image-rendering: -webkit-optimize-contrast;
+}
+body.theme-itunes .it-vol-icon {
+  display: block;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  background-image: url("../icons/itunes4/volume-icons.png");
+  background-size: 39px 13px;
+  background-repeat: no-repeat;
+}
+body.theme-itunes .it-vol-min { background-position: 0 0; }
+body.theme-itunes .it-vol-max { background-position: -26px 0; }
+body.theme-itunes.dark-mode .it-vol-icon { filter: invert(0.85) brightness(0.9); }
+body.theme-itunes .lcd-apple-img {
+  display: block;
+  width: 30px;
+  height: 35px;
+  object-fit: contain;
+}
+body.theme-itunes.dark-mode .lcd-apple-img {
+  filter: invert(0.86) sepia(0.28) hue-rotate(48deg) brightness(0.95);
+}
+body.theme-itunes .it-playing-icon {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+body.theme-itunes .track-row.playing .it-playing-icon {
+  filter: brightness(3.2) contrast(1.4);
+}
+
+body.theme-itunes .brand-itunes,
+body.theme-itunes .brand-itunes-icon,
+body.theme-itunes .itunes-lcd-backdrop,
+body.theme-itunes .sidebar-source-bar {
+  display: flex;
+}
+body.theme-itunes .brand-itunes-icon {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
+body.theme-itunes .itunes-browse-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--metal-text);
+  padding: 0;
+}
+
+body.theme-itunes .itunes-statusbar {
+  display: flex;
+}
+
+/* Row 1: Actions (Left) | iTunes Title (Center) | OG Win32 Metal Controls (Right) */
+body.theme-itunes .itunes-drag-bar {
+  display: block;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  align-self: stretch;
+  justify-self: stretch;
+  z-index: 1;
+}
+body.theme-itunes .win-controls {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  align-self: center;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 6px;
+  flex-direction: row;
+}
+body.theme-itunes .win-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  background-size: 72px 18px;
+  background-repeat: no-repeat;
+  background-position: -36px 0;
+  position: relative;
+  padding: 0;
+  cursor: pointer;
+}
+body.theme-itunes .win-btn .win-glyph { display: none; }
+body.theme-itunes .win-btn.win-min { background-image: url("../icons/itunes4/win-min.png"); }
+body.theme-itunes .win-btn.win-max { background-image: url("../icons/itunes4/win-zoom.png"); }
+body.theme-itunes .win-btn.win-close { background-image: url("../icons/itunes4/win-close.png"); }
+body.theme-itunes .win-btn:hover { background-position: -18px 0; filter: none; }
+body.theme-itunes .win-btn:active { background-position: -54px 0; filter: none; }
+body.theme-itunes.dark-mode .win-btn { filter: invert(0.84) hue-rotate(180deg) contrast(1.06); }
+
+body.theme-itunes .brand-pill {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  align-self: center;
+  z-index: 2;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--metal-text);
+  text-shadow: 0 1px 0 var(--metal-highlight);
+  letter-spacing: 0.01em;
+}
+
+body.theme-itunes .titlebar-actions {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  align-self: center;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+}
+
+body.theme-itunes .titlebar-actions .pill-btn {
+  padding: 2px 9px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border-radius: 99px;
+  background: var(--metal-btn-bg);
+  color: var(--metal-text);
+  border: 1px solid var(--metal-btn-border);
+  box-shadow: inset 0 1px 0 var(--metal-highlight), 0 1px 1px rgba(0, 0, 0, 0.14);
+}
+body.theme-itunes .titlebar-actions .pill-btn:hover {
+  background: var(--metal-btn-hover);
+}
+body.theme-itunes .titlebar-actions .pill-btn:active {
+  background: var(--metal-btn-active);
+}
+
+/* Row 2 Col 1: Transport Embossed Circles + Volume Slider */
+body.theme-itunes .nav-arrows {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+  align-self: center;
+  margin-left: 10px;
+}
+body.theme-itunes .nav-arrows .icon-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: var(--metal-btn-bg);
+  border: 1px solid var(--metal-btn-border);
+  color: var(--metal-text);
+  box-shadow: inset 0 1px 0 var(--metal-highlight);
+}
+body.theme-itunes .nav-arrows .icon-btn::after { inset: 0; }
+
+body.theme-itunes .transport-row {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+  align-self: center;
+  margin-left: 38px;
+  width: 105px;
+  height: 43px;
+  padding: 0;
+  gap: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: url("../icons/itunes4/player-well.png") center / 105px 43px no-repeat;
+}
+body.theme-itunes.dark-mode .transport-row {
+  filter: brightness(0.46) contrast(1.22);
+}
+
+body.theme-itunes .transport-btn {
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  background-color: transparent;
+  background-size: 93px 31px;
+  background-repeat: no-repeat;
+  background-position: -31px 0;
+  border: none;
+  box-shadow: none;
+}
+body.theme-itunes #btn-prev { background-image: url("../icons/itunes4/prev-sprite.png"); }
+body.theme-itunes #btn-next { background-image: url("../icons/itunes4/next-sprite.png"); }
+body.theme-itunes .transport-btn:disabled {
+  background-position: 0 0;
+  opacity: 1;
+}
+body.theme-itunes .transport-btn:hover:not(:disabled) {
+  background-color: transparent;
+  filter: brightness(1.04);
+}
+body.theme-itunes .transport-btn:active:not(:disabled) {
+  background-position: -62px 0;
+  filter: none;
+  transform: none;
+}
+body.theme-itunes .transport-btn::after { inset: 0; }
+
+body.theme-itunes .play-circle-btn {
+  width: 39px;
+  height: 39px;
+  margin: 0 2px;
+  border-radius: 50%;
+  background: url("../icons/itunes4/play-norm.png") center / 39px 39px no-repeat;
+  border: none;
+  box-shadow: none;
+  transition: filter 90ms ease;
+}
+body.theme-itunes .play-circle-btn:hover { background-color: transparent; filter: brightness(1.04); transform: none; }
+body.theme-itunes .play-circle-btn:active {
+  background: url("../icons/itunes4/play-press.png") center / 39px 39px no-repeat;
+  transform: none;
+}
+body.theme-itunes .play-circle-btn.is-playing {
+  background-image: url("../icons/itunes4/pause-norm.png");
+}
+body.theme-itunes .play-circle-btn.is-playing:active {
+  background-image: url("../icons/itunes4/pause-press.png");
+}
+
+body.theme-itunes .volume-wrap {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: end;
+  align-self: center;
+  margin-right: 4px;
+  gap: 4px;
+  color: var(--metal-muted);
+}
+body.theme-itunes .fluid-scrubber.vol {
+  flex: 0 0 78px;
+  height: 14px;
+}
+body.theme-itunes .fluid-scrubber.vol .scrubber-track {
+  height: 12px;
+  background: url("../icons/itunes4/volume-track.png") center / 100% 12px no-repeat;
+  border: none;
+  border-radius: 0;
+}
+body.theme-itunes .fluid-scrubber.vol .scrubber-fill {
+  display: none;
+}
+body.theme-itunes.dark-mode .fluid-scrubber.vol .scrubber-track {
+  height: 5px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.22));
+  border: 1px solid var(--metal-btn-border);
+  border-radius: 99px;
+}
+body.theme-itunes.dark-mode .fluid-scrubber.vol .scrubber-fill {
+  display: block;
+  background: linear-gradient(180deg, #74aef5, #2b6fd2);
+}
+body.theme-itunes .fluid-scrubber.vol .scrubber-thumb {
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%) scale(1);
+  background: url("../icons/itunes4/volume-knob.png") center / 12px 12px no-repeat;
+  border: none;
+  box-shadow: none;
+}
+body.theme-itunes .fluid-scrubber.vol:active .scrubber-thumb,
+body.theme-itunes .fluid-scrubber.vol.is-scrubbing .scrubber-thumb {
+  background-image: url("../icons/itunes4/volume-knob-pressed.png");
+}
+body.theme-itunes.dark-mode .fluid-scrubber.vol .scrubber-thumb {
+  filter: brightness(0.68) contrast(1.2);
+}
+
+/* Row 2 Col 2: Iconic iTunes Olive / Phosphor LCD Screen */
+body.theme-itunes .itunes-lcd-backdrop {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: stretch;
+  justify-self: stretch;
+  margin: 2px 10px 8px;
+  border-radius: 9px;
+  background: var(--lcd-bg);
+  border: 1px solid var(--lcd-border);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.28), 0 1px 0 var(--metal-highlight);
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+}
+body.theme-itunes:not(.dark-mode) .itunes-lcd-backdrop {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  border-image-source: url("../icons/itunes4/lcd-bezel.png");
+  border-image-slice: 23 26 fill;
+  border-image-width: 23px 26px;
+  border-image-repeat: stretch;
+}
+
+body.theme-itunes .lcd-idle-apple {
+  display: none;
+  color: var(--lcd-text);
+  opacity: 0.85;
+}
+body.theme-itunes.is-idle .lcd-idle-apple {
+  display: grid;
+  place-items: center;
+}
+body.theme-itunes.is-idle .player-track,
+body.theme-itunes.is-idle .scrubber-row {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.theme-itunes .player-track {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  z-index: 2;
+  margin: 5px 18px 0;
+  gap: 7px;
+  color: var(--lcd-text);
+}
+body.theme-itunes .mini-cover-slot {
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(0, 0, 0, 0.2);
+}
+body.theme-itunes .np-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--lcd-text);
+  line-height: 1.12;
+}
+body.theme-itunes .np-artist {
+  font-size: 0.65rem;
+  color: var(--lcd-muted);
+  line-height: 1.12;
+}
+body.theme-itunes #btn-np-animate {
+  padding: 2px 7px;
+  font-size: 0.65rem;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--lcd-text);
+  border: 1px solid rgba(0, 0, 0, 0.2);
+}
+body.theme-itunes.dark-mode #btn-np-animate {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+body.theme-itunes #btn-np-fav {
+  width: 22px;
+  height: 22px;
+  font-size: 13px;
+  color: var(--lcd-muted);
+}
+body.theme-itunes #btn-np-fav.active { color: #d9384a; }
+body.theme-itunes #btn-np-fav::after { inset: -2px; }
+
+body.theme-itunes .scrubber-row {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: end;
+  z-index: 2;
+  max-width: none;
+  width: auto;
+  margin: 0 18px 8px;
+  gap: 8px;
+}
+body.theme-itunes .scrubber-row .time-label {
+  font-size: 0.64rem;
+  color: var(--lcd-muted);
+  min-width: 30px;
+}
+body.theme-itunes .scrubber-row .fluid-scrubber { height: 11px; }
+body.theme-itunes .scrubber-row .scrubber-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--lcd-track);
+  border: 1px solid rgba(0, 0, 0, 0.18);
+}
+body.theme-itunes .scrubber-row .scrubber-fill {
+  background: var(--lcd-fill);
+  border-radius: 1px;
+}
+/* Classic iTunes LCD Diamond Playhead! */
+body.theme-itunes:not(.dark-mode) .scrubber-row .scrubber-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 0;
+  background: url("../icons/itunes4/lcd-diamond.png") center / 10px 10px no-repeat;
+  box-shadow: none;
+  transform: translate(-50%, -50%) scale(1);
+}
+body.theme-itunes:not(.dark-mode) .scrubber-row .fluid-scrubber:hover .scrubber-thumb,
+body.theme-itunes:not(.dark-mode) .scrubber-row .fluid-scrubber.is-scrubbing .scrubber-thumb {
+  transform: translate(-50%, -50%) scale(1.16);
+}
+body.theme-itunes.dark-mode .scrubber-row .scrubber-thumb {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--lcd-diamond);
+  box-shadow: none;
+  transform: translate(-50%, -50%) rotate(45deg) scale(1);
+}
+body.theme-itunes.dark-mode .scrubber-row .fluid-scrubber:hover .scrubber-thumb,
+body.theme-itunes.dark-mode .scrubber-row .fluid-scrubber.is-scrubbing .scrubber-thumb {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.22);
+}
+
+/* Row 2 Col 3: Pill Search Box + Glossy Iris Browse/Studio Button */
+body.theme-itunes .titlebar-center {
+  grid-column: 3;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 0 12px 0 0;
+  max-width: none;
+}
+
+body.theme-itunes .search-wrap-itunes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex: 1;
+}
+body.theme-itunes:not(.dark-mode) .search-box {
+  width: 100%;
+  height: 21px;
+  padding: 0 9px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  border-image-source: url("../icons/itunes4/search-well.png");
+  border-image-slice: 15 fill;
+  border-image-width: 15px;
+  border-image-outset: 5px;
+  border-image-repeat: stretch;
+  color: var(--text-primary);
+}
+body.theme-itunes:not(.dark-mode) .search-box:focus-within {
+  border-image-source: url("../icons/itunes4/search-well-focus.png");
+}
+body.theme-itunes.dark-mode .search-box {
+  width: 100%;
+  background: var(--input-surface);
+  border: 1px solid var(--metal-btn-border);
+  border-radius: 99px;
+  padding: 4px 10px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22), 0 1px 0 var(--metal-highlight);
+  color: var(--text-primary);
+}
+body.theme-itunes .search-box input {
+  color: var(--text-primary);
+  font-size: 0.76rem;
+}
+body.theme-itunes .search-box kbd {
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--text-muted);
+  font-size: 0.6rem;
+}
+
+body.theme-itunes .itunes-caption {
+  font-size: 0.62rem;
+  line-height: 1.05;
+  font-weight: 500;
+  color: var(--metal-text);
+  text-shadow: 0 1px 0 var(--metal-highlight);
+}
+
+body.theme-itunes .iris-sphere {
+  width: 39px;
+  height: 39px;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: url("../icons/itunes4/browse-iris-sprite.png") -39px 0 / 117px 39px no-repeat;
+  transition: filter 100ms ease-out;
+}
+body.theme-itunes.dark-mode .iris-sphere {
+  filter: brightness(0.75) contrast(1.15);
+}
+body.theme-itunes .itunes-browse-btn:hover .iris-sphere { transform: none; filter: brightness(1.05); }
+body.theme-itunes .itunes-browse-btn:active .iris-sphere {
+  background-position: -78px 0;
+  transform: none;
+}
+
+/* ============================================================================
+   Sleek iTunes Scope Sub-Bar (Songs | Albums | Artists | Favorites | Store)
+   ============================================================================ */
+body.theme-itunes .itunes-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 10px;
+  background: var(--source-header-bg);
+  border-bottom: 1px solid var(--source-border);
+  box-shadow: inset 0 1px 0 var(--metal-highlight);
+  flex-shrink: 0;
+  z-index: 20;
+  gap: 8px;
+}
+body.theme-itunes .it-subbar-left,
+body.theme-itunes .it-subbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+body.theme-itunes .it-subbar-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+body.theme-itunes .it-scope-tab {
+  height: 21px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--metal-text);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 110ms ease, border-color 110ms ease;
+}
+body.theme-itunes .it-scope-tab:hover {
+  background: rgba(128, 138, 155, 0.16);
+}
+body.theme-itunes .it-scope-tab.active {
+  background: var(--metal-btn-active);
+  border-color: var(--metal-btn-border);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+body.theme-itunes .it-sub-pill {
+  height: 21px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid var(--metal-btn-border);
+  background: var(--metal-btn-bg);
+  color: var(--metal-text);
+  font-size: 0.72rem;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--metal-highlight);
+}
+body.theme-itunes .it-sub-pill.active {
+  background: var(--aqua-select);
+  border-color: var(--aqua-select-border);
+  color: #ffffff;
+}
+
+/* ============================================================================
+   Source Sidebar (Classic White/Ice Blue List + Aqua Selection)
+   ============================================================================ */
+body.theme-itunes .workspace {
+  min-height: 0;
+}
+
+body.theme-itunes .sidebar {
+  width: 196px;
+  background: var(--source-bg);
+  backdrop-filter: none;
+  border-right: 1px solid var(--source-border);
+  padding: 0 0 8px;
+  gap: 0.25rem;
+}
+
+body.theme-itunes .sidebar-source-bar {
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--metal-text);
+  background: var(--source-header-bg);
+  border-bottom: 1px solid var(--source-border);
+  flex-shrink: 0;
+}
+body.theme-itunes:not(.dark-mode) .sidebar-source-bar {
+  background: url("../icons/itunes4/col-header-bg.png") center / auto 100% repeat-x;
+  border-bottom: 1px solid #91959a;
+}
+
+body.theme-itunes .sidebar-section {
+  padding: 0.2rem 0 0;
+  gap: 0;
+}
+body.theme-itunes .sidebar-heading {
+  font-size: 0.64rem;
+  padding: 0.25rem 0.65rem 0.15rem;
+  color: var(--text-muted);
+}
+
+body.theme-itunes .nav-item {
+  border-radius: 0;
+  padding: 0.28rem 0.65rem;
+  gap: 7px;
+  font-size: 0.79rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+body.theme-itunes .nav-item:hover {
+  background: rgba(59, 130, 246, 0.12);
+}
+body.theme-itunes:not(.dark-mode) .nav-item.active {
+  background: url("../icons/itunes4/source-select-active.png") center / auto 100% repeat-x;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: none;
+}
+body.theme-itunes.dark-mode .nav-item.active {
+  background: var(--aqua-select);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1px var(--aqua-select-border);
+}
+body.theme-itunes .nav-item.active svg { color: #ffffff; }
+body.theme-itunes .nav-badge {
+  background: rgba(120, 135, 160, 0.18);
+  color: var(--text-secondary);
+  font-size: 0.66rem;
+}
+body.theme-itunes .nav-item.active .nav-badge {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+body.theme-itunes .mini-plus {
+  background: var(--metal-btn-bg);
+  border: 1px solid var(--metal-btn-border);
+  color: var(--metal-text);
+  border-radius: 4px;
+}
+
+body.theme-itunes .sidebar-footer {
+  padding: 0.55rem 0.45rem 0.2rem;
+  border-top: 1px solid var(--border-glass);
+}
+body.theme-itunes .sidebar-action-btn {
+  border-radius: 5px;
+  padding: 0.42rem 0.55rem;
+  font-size: 0.74rem;
+  background: var(--metal-btn-bg);
+  border: 1px solid var(--metal-btn-border);
+  color: var(--metal-text);
+}
+body.theme-itunes .sidebar-action-btn.accent {
+  background: var(--aqua-select);
+  border-color: var(--aqua-select-border);
+  color: #ffffff;
+}
+
+/* ============================================================================
+   Main Store & Library Canvas + Zebra Track Rows
+   ============================================================================ */
+body.theme-itunes .main-content {
+  background: var(--canvas-bg);
+  mask-image: none;
+  padding: 1.1rem 1.4rem 1.75rem;
+}
+
+body.theme-itunes .page-title {
+  font-size: clamp(1.35rem, 2vw, 1.7rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+body.theme-itunes .page-subtitle {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+body.theme-itunes .hero-banner {
+  border-radius: 10px;
+  padding: 1.15rem 1.35rem;
+  background: var(--store-subbar-bg);
+  border: 1px solid var(--store-panel-border);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+  backdrop-filter: none;
+}
+body.theme-itunes .hero-eyebrow {
+  color: var(--accent);
+  font-size: 0.66rem;
+}
+body.theme-itunes .hero-title {
+  font-size: clamp(1.25rem, 1.8vw, 1.55rem);
+  color: var(--text-primary);
+}
+body.theme-itunes .hero-desc {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+/* Blue Aqua Store Section Headers (from the screenshot's New Releases / Exclusives bars!) */
+body.theme-itunes .section-header {
+  margin: 1.25rem 0 0.7rem;
+  padding: 0.36rem 0.75rem;
+  border-radius: 8px 8px 2px 2px;
+  background: var(--store-header-bg);
+  border: 1px solid var(--aqua-select-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+body.theme-itunes .section-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.005em;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.28);
+}
+body.theme-itunes .section-header .pill-btn {
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  color: #ffffff;
+  font-size: 0.7rem;
+  padding: 2px 9px;
+}
+body.theme-itunes .section-header .pill-btn:hover {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+/* Buttons inside Canvas */
+body.theme-itunes .pill-btn.primary {
+  background: linear-gradient(180deg, #62a3ef 0%, #246ad1 100%);
+  border: 1px solid #1c55ad;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+body.theme-itunes .pill-btn.primary:hover { filter: brightness(1.06); }
+body.theme-itunes .pill-btn.subtle {
+  background: var(--metal-btn-bg);
+  color: var(--metal-text);
+  border: 1px solid var(--metal-btn-border);
+  box-shadow: inset 0 1px 0 var(--metal-highlight);
+}
+body.theme-itunes .pill-btn.accent-outline {
+  background: rgba(45, 115, 214, 0.14);
+  color: var(--accent);
+  border: 1px solid rgba(45, 115, 214, 0.42);
+}
+
+/* Clean iTunes Card Grid + Crisp Artwork Fallback Note */
+body.theme-itunes .card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 1.05rem 0.9rem;
+}
+body.theme-itunes .media-card {
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  padding: 0;
+  box-shadow: none;
+}
+body.theme-itunes .media-card:hover {
+  background: transparent;
+  transform: translateY(-2px);
+  box-shadow: none;
+}
+body.theme-itunes .cover-frame {
+  border-radius: 2px;
+  background: linear-gradient(135deg, #e7eaef, #d9dde5);
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+body.theme-itunes.dark-mode .cover-frame {
+  background: linear-gradient(135deg, #252932, #1c1f26);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+body.theme-itunes .cover-frame.round {
+  border-radius: 50%;
+}
+body.theme-itunes .card-title { font-size: 0.78rem; font-weight: 600; margin-top: 6px; color: var(--text-primary); }
+body.theme-itunes .card-sub { font-size: 0.72rem; color: var(--text-secondary); }
+.card-link, .artist-link, .album-link {
+  cursor: pointer;
+}
+.card-link:hover, .artist-link:hover, .album-link:hover {
+  text-decoration: underline;
+  color: var(--accent) !important;
+}
+
+/* Zebra Tracklist (authentic iTunes table rhythm) */
+body.theme-itunes .track-list {
+  gap: 0;
+  border: 1px solid var(--border-glass);
+  border-radius: 5px;
+  overflow: hidden;
+}
+body.theme-itunes .track-row {
+  border-radius: 0;
+  padding: 0.38rem 0.65rem;
+  border-bottom: 1px solid rgba(128, 145, 170, 0.12);
+  background: var(--zebra-odd);
+}
+body.theme-itunes .track-row:nth-child(even) {
+  background: var(--zebra-even);
+}
+body.theme-itunes .track-row:hover {
+  background: var(--zebra-hover);
+}
+body.theme-itunes .track-row.playing {
+  background: var(--aqua-select);
+  color: #ffffff;
+}
+body.theme-itunes:not(.dark-mode) .track-row.playing {
+  background: url("../icons/itunes4/source-select-active.png") center / auto 100% repeat-x;
+}
+body.theme-itunes .track-row.playing .track-artist,
+body.theme-itunes .track-row.playing .track-album,
+body.theme-itunes .track-row.playing .track-num,
+body.theme-itunes .track-row.playing .track-dur {
+  color: rgba(255, 255, 255, 0.9);
+}
+body.theme-itunes .track-row.playing .track-source-pill {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+body.theme-itunes .track-source-pill {
+  background: rgba(45, 115, 214, 0.12);
+  color: var(--text-secondary);
+}
+body.theme-itunes .track-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+}
+
+/* ============================================================================
+   Bottom Brushed Metal Status Bar
+   ============================================================================ */
+body.theme-itunes .itunes-statusbar {
+  height: 36px;
+  padding: 0 12px;
+  align-items: center;
+  justify-content: space-between;
+  background-image: var(--metal-grain), var(--metal-sheen), var(--metal-base);
+  border-top: 1px solid var(--metal-border);
+  box-shadow: inset 0 1px 0 var(--metal-highlight);
+  flex-shrink: 0;
+  z-index: 22;
+}
+
+body.theme-itunes .it-status-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+body.theme-itunes .it-bevel-btn {
+  height: 22px;
+  min-width: 28px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: 1px solid var(--metal-btn-border);
+  background: var(--metal-btn-bg);
+  color: var(--metal-text);
+  box-shadow: inset 0 1px 0 var(--metal-highlight), 0 1px 0 rgba(255, 255, 255, 0.25);
+  font-size: 0.72rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+body.theme-itunes .it-bevel-btn:hover { background: var(--metal-btn-hover); }
+body.theme-itunes .it-bevel-btn:active { background: var(--metal-btn-active); }
+body.theme-itunes .it-bevel-btn.active {
+  background: var(--aqua-select);
+  border-color: var(--aqua-select-border);
+  color: #ffffff;
+}
+body.theme-itunes .it-bevel-btn.it-sprite-btn {
+  width: 33px;
+  height: 25px;
+  min-width: 33px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: transparent;
+  background-size: 33px 25px;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+body.theme-itunes .it-bevel-btn.it-sprite-btn:hover { filter: brightness(1.04); }
+body.theme-itunes.dark-mode .it-bevel-btn.it-sprite-btn { filter: brightness(0.55) contrast(1.2); }
+body.theme-itunes.dark-mode .it-bevel-btn.it-sprite-btn:hover { filter: brightness(0.65) contrast(1.2); }
+
+body.theme-itunes #it-btn-add-pl { background-image: url("../icons/itunes4/btn-add-norm.png"); }
+body.theme-itunes #it-btn-add-pl:active { background-image: url("../icons/itunes4/btn-add-press.png"); }
+body.theme-itunes #it-btn-shuffle { background-image: url("../icons/itunes4/btn-shuffle-norm.png"); }
+body.theme-itunes #it-btn-shuffle:active { background-image: url("../icons/itunes4/btn-shuffle-press.png"); }
+body.theme-itunes #it-btn-shuffle.active { background-image: url("../icons/itunes4/btn-shuffle-on.png"); }
+body.theme-itunes #it-btn-repeat { background-image: url("../icons/itunes4/btn-repeat-norm.png"); }
+body.theme-itunes #it-btn-repeat:active { background-image: url("../icons/itunes4/btn-repeat-press.png"); }
+body.theme-itunes #it-btn-repeat.active { background-image: url("../icons/itunes4/btn-repeat-on.png"); }
+body.theme-itunes #it-btn-lyrics { background-image: url("../icons/itunes4/btn-art-norm.png"); }
+body.theme-itunes #it-btn-lyrics:active { background-image: url("../icons/itunes4/btn-art-press.png"); }
+body.theme-itunes #it-btn-expand { background-image: url("../icons/itunes4/btn-visual-norm.png"); }
+body.theme-itunes #it-btn-expand:active { background-image: url("../icons/itunes4/btn-visual-press.png"); }
+body.theme-itunes #it-btn-expand.active { background-image: url("../icons/itunes4/btn-visual-on.png"); }
+body.theme-itunes.dark-mode #it-btn-shuffle.active,
+body.theme-itunes.dark-mode #it-btn-repeat.active,
+body.theme-itunes.dark-mode #it-btn-expand.active {
+  filter: brightness(0.85) contrast(1.15);
+}
+
+body.theme-itunes .it-status-readout {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--metal-muted);
+  text-shadow: 0 1px 0 var(--metal-highlight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 12px;
+}
+
+/* ============================================================================
+   Modals, Inputs, Settings, Fullscreen Stage & Toasts
+   ============================================================================ */
+body.theme-itunes .modal-card {
+  background: var(--modal-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-glass);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.38);
+}
+body.theme-itunes .modal-header h2 { color: var(--text-primary); }
+body.theme-itunes .modal-footer { border-top-color: var(--border-glass); }
+body.theme-itunes .modal-card .icon-btn { color: var(--text-secondary); }
+body.theme-itunes .modal-card .icon-btn:hover:not(:disabled) {
+  background: rgba(128, 128, 128, 0.16);
+  color: var(--text-primary);
+}
+body.theme-itunes .inline-input-row input,
+body.theme-itunes .settings-input {
+  background: var(--input-surface);
+  border: 1px solid var(--input-border);
+  color: var(--text-primary);
+}
+body.theme-itunes .segmented {
+  background: rgba(128, 138, 155, 0.16);
+}
+body.theme-itunes .shader-chip {
+  background: var(--input-surface);
+  border-color: var(--border-glass);
+  color: var(--text-primary);
+}
+body.theme-itunes .shader-chip.active {
+  background: rgba(45, 115, 214, 0.2);
+  border-color: var(--accent);
+}
+body.theme-itunes .tenor-thumb-btn {
+  background: var(--input-surface);
+  border-color: var(--border-glass);
+}
+body.theme-itunes .tenor-thumb-btn:hover {
+  border-color: var(--border-strong, rgba(45, 115, 214, 0.55));
+}
+body.theme-itunes .tenor-thumb-btn.active {
+  border-color: var(--accent);
+}
+body.theme-itunes .folder-chip {
+  background: var(--zebra-even);
+  border: 1px solid var(--border-glass);
+  color: var(--text-primary);
+}
+body.theme-itunes .settings-panel {
+  background: var(--store-panel-bg);
+  border: 1px solid var(--border-glass);
+  color: var(--text-primary);
+}
+body.theme-itunes .toast {
+  background: var(--toast-bg);
+  border: 1px solid var(--border-glass);
+  color: var(--text-primary);
+}
+
+/* ============================================================================
+   Fullscreen Stage & Classic Desktop iTunes Lyrics (Helvetica Neue)
+   ============================================================================ */
+body.theme-itunes .fullscreen-overlay {
+  padding: clamp(14px, 2.2vh, 24px) clamp(20px, 4vw, 56px) clamp(18px, 3vh, 32px);
+  border-radius: 0;
+  border-top: none;
+  box-shadow: none;
+  background: #08080a;
+  color: #ffffff;
+  font-family: var(--font-classic-lyrics);
+}
+body.theme-itunes .fs-ambient {
+  display: block;
+}
+body.theme-itunes .fs-drag-zone {
+  padding: 2px 0 6px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+body.theme-itunes .fs-grabber {
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 10px;
+  background: rgba(255, 255, 255, 0.2);
+}
+body.theme-itunes .fs-topbar {
+  margin-bottom: 10px;
+}
+body.theme-itunes .fs-itunes-title {
+  display: flex;
+  font-family: var(--font-classic-lyrics);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: none;
+}
+body.theme-itunes .fs-mode-tabs {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 3px;
+  border-radius: 8px;
+}
+body.theme-itunes .fs-tab {
+  padding: 5px 13px;
+  border-radius: 6px;
+  font-family: var(--font-classic-lyrics);
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.65);
+}
+body.theme-itunes .fs-tab.active {
+  background: rgba(255, 255, 255, 0.18);
+  border: none;
+  color: #ffffff;
+  box-shadow: none;
+}
+body.theme-itunes #fs-btn-customize,
+body.theme-itunes #fs-btn-close {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border-radius: 99px;
+  box-shadow: none;
+}
+body.theme-itunes #fs-btn-customize:hover,
+body.theme-itunes #fs-btn-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+body.theme-itunes #fs-btn-close {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+}
+
+body.theme-itunes .fs-body {
+  padding: 0;
+  gap: clamp(24px, 4vw, 64px);
+}
+body.theme-itunes .fs-cover-slot {
+  width: min(420px, 44vh, 36vw);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.75);
+  background: #0d0f14;
+}
+body.theme-itunes.showcase-mode .fs-cover-slot {
+  width: min(540px, 56vh, 80vw);
+}
+
+body.theme-itunes .fs-itunes-console {
+  width: min(420px, 90vw);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  gap: 12px;
+}
+body.theme-itunes .fs-lcd-panel {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  gap: 8px;
+}
+body.theme-itunes .fs-title {
+  font-family: var(--font-classic-lyrics);
+  font-size: clamp(1.15rem, 1.8vw, 1.48rem);
+  font-weight: 500;
+  color: #ffffff;
+  letter-spacing: 0;
+}
+body.theme-itunes .fs-subtitle {
+  font-family: var(--font-classic-lyrics);
+  font-size: 0.9rem;
+  font-weight: 300;
+  color: rgba(255, 255, 255, 0.65);
+  margin-top: 3px;
+}
+body.theme-itunes .fs-scrubber-wrap,
+body.theme-itunes .fs-volume-wrap {
+  width: min(380px, 92%);
+}
+body.theme-itunes .fs-volume-wrap .fluid-scrubber.vol {
+  flex: 1 1 auto;
+  width: 100%;
+}
+body.theme-itunes .fs-scrubber-wrap .time-label {
+  color: rgba(255, 255, 255, 0.6);
+  font-family: var(--font-classic-lyrics);
+  font-size: 0.72rem;
+}
+body.theme-itunes .fs-scrubber-wrap .scrubber-track,
+body.theme-itunes .fs-volume-wrap .scrubber-track {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.18);
+  border: none;
+}
+body.theme-itunes .fs-scrubber-wrap .scrubber-fill,
+body.theme-itunes .fs-volume-wrap .scrubber-fill {
+  background: rgba(255, 255, 255, 0.9);
+}
+body.theme-itunes .fs-scrubber-wrap .scrubber-thumb,
+body.theme-itunes .fs-volume-wrap .scrubber-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%) scale(1);
+}
+body.theme-itunes .fs-transport {
+  gap: 16px;
+}
+body.theme-itunes .fullscreen-overlay .icon-btn.large {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 14px;
+  box-shadow: none;
+}
+body.theme-itunes .fullscreen-overlay .icon-btn.large:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+body.theme-itunes .fullscreen-overlay .play-circle-btn.large {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: none;
+  color: #08080a;
+  font-size: 17px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+body.theme-itunes .fullscreen-overlay .play-circle-btn.large:hover {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+body.theme-itunes .fs-lyrics-col {
+  height: min(74vh, 740px);
+  padding: 12px 18px;
+  border-radius: 8px;
+  background: rgba(14, 14, 17, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+body.theme-itunes .fs-lyrics-provider {
+  color: rgba(255, 255, 255, 0.56);
+}
+body.theme-itunes .ai-lyrics-empty-cta .pill-btn.subtle,
+body.theme-itunes .fs-lyrics-tools .pill-btn.subtle {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.92);
+}
+body.theme-itunes .fs-lyrics-toolbar {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+body.theme-itunes .lyric-line {
+  font-family: var(--font-classic-lyrics);
+  font-weight: 300;
+  color: rgba(255, 255, 255, 0.56);
+}
+body.theme-itunes .lyric-line:hover {
+  color: rgba(255, 255, 255, 0.86);
+}
+body.theme-itunes .lyric-line.active {
+  font-family: var(--font-classic-lyrics);
+  font-weight: 400;
+  color: #ffffff;
+  text-shadow: none;
+}
+body.theme-itunes .lyric-line.is-plain {
+  font-family: var(--font-classic-lyrics);
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* ============================================================================
+   iTunes 4 Compact Mini Player Mode (590x118 Floating Deck)
+   ============================================================================ */
+body.mini-player-mode .itunes-subbar,
+body.mini-player-mode .workspace,
+body.mini-player-mode .itunes-statusbar,
+body.mini-player-mode .fullscreen-overlay,
+body.mini-player-mode .sheet-scrim,
+body.mini-player-mode .nav-arrows,
+body.mini-player-mode .titlebar-center,
+body.mini-player-mode #btn-account-pill,
+body.mini-player-mode #btn-open-apple-web,
+body.mini-player-mode #btn-np-animate {
+  display: none !important;
+}
+
+body.mini-player-mode .app-shell {
+  height: 100vh;
+}
+
+body.theme-itunes.mini-player-mode .chrome-band,
+body.theme-modern.mini-player-mode .chrome-band {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 224px minmax(200px, 1fr);
+  grid-template-rows: 22px 1fr;
+  align-items: center;
+  background-image: var(--metal-grain, none), var(--metal-sheen, none), var(--metal-base, linear-gradient(180deg, #272a32, #181a20));
+  border-top: 1px solid var(--metal-highlight, rgba(255,255,255,0.14));
+  border-bottom: 1px solid var(--metal-border, rgba(0,0,0,0.45));
+  color: var(--metal-text, #f0f2f7);
+}
+
+body.theme-modern.mini-player-mode .titlebar,
+body.theme-modern.mini-player-mode .titlebar-left,
+body.theme-modern.mini-player-mode .titlebar-right,
+body.theme-modern.mini-player-mode .player-bar,
+body.theme-modern.mini-player-mode .player-center,
+body.theme-modern.mini-player-mode .player-right {
+  display: contents;
+}
+
+body.mini-player-mode .itunes-drag-bar {
+  display: block;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  align-self: stretch;
+  justify-self: stretch;
+  z-index: 1;
+}
+body.theme-itunes.mini-player-mode .win-controls {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  align-self: center;
+  margin-right: 6px;
+  margin-left: 0;
+  z-index: 2;
+}
+body.theme-modern.mini-player-mode .win-controls {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  align-self: center;
+  margin-left: 10px;
+  z-index: 2;
+}
+body.mini-player-mode .brand-pill {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: center;
+  align-self: center;
+  z-index: 2;
+  font-size: 0.78rem;
+}
+body.theme-itunes.mini-player-mode .titlebar-actions {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  align-self: center;
+  margin-left: 8px;
+  margin-right: 0;
+  z-index: 2;
+  display: flex;
+  gap: 5px;
+}
+body.theme-modern.mini-player-mode .titlebar-actions {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  align-self: center;
+  margin-right: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 5px;
+}
+body.mini-player-mode .transport-row {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+  align-self: center;
+  margin-left: 8px;
+  gap: 5px;
+}
+body.theme-itunes.mini-player-mode .transport-row {
+  gap: 0;
+}
+body.mini-player-mode .volume-wrap {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: end;
+  align-self: center;
+  margin-right: 8px;
+}
+body.mini-player-mode .fluid-scrubber.vol {
+  flex: 0 0 64px;
+}
+body.mini-player-mode .itunes-lcd-backdrop {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: stretch;
+  justify-self: stretch;
+  margin: 6px 10px 10px 4px;
+  border-radius: 8px;
+}
+body.mini-player-mode .player-track {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  margin: 12px 18px 0 12px;
+  z-index: 2;
+}
+body.mini-player-mode .scrubber-row {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: end;
+  margin: 0 18px 16px 12px;
+  z-index: 2;
+}
+
+/* ============================================================================
+   AI Lyrics Toolbar, Status Badges, Spinner & Empty States
+   ============================================================================ */
+.fs-lyrics-col {
+  display: flex;
+  flex-direction: column;
+}
+body.theme-itunes .fs-lyrics-col {
+  padding: 12px 18px;
+}
+@media (max-width: 880px) {
+  body.theme-itunes .fs-cover-slot {
+    width: min(200px, 26vh, 46vw);
+  }
+  body.theme-itunes .fs-lyrics-col {
+    height: auto;
+    max-height: 100%;
+    flex: 1;
+    width: 100%;
+  }
+}
+.fs-lyrics-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border-glass);
+  flex-shrink: 0;
+}
+.fs-lyrics-badge-wrap,
+.fs-lyrics-tools {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ai-lyrics-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  background: rgba(45, 115, 214, 0.16);
+  color: #3b82f6;
+  border: 1px solid rgba(59, 130, 246, 0.36);
+}
+.ai-lyrics-badge.badge-synced {
+  background: linear-gradient(180deg, rgba(93, 159, 236, 0.22), rgba(38, 108, 211, 0.18));
+  color: #2563eb;
+  border-color: rgba(38, 108, 211, 0.42);
+}
+body.dark-mode .ai-lyrics-badge.badge-synced,
+body.theme-modern:not(.light-mode) .ai-lyrics-badge.badge-synced {
+  color: #93c5fd;
+}
+.ai-lyrics-badge.badge-generated {
+  background: rgba(139, 92, 246, 0.16);
+  color: #7c3aed;
+  border-color: rgba(139, 92, 246, 0.38);
+}
+body.dark-mode .ai-lyrics-badge.badge-generated,
+body.theme-modern:not(.light-mode) .ai-lyrics-badge.badge-generated {
+  color: #c4b5fd;
+}
+.ai-lyrics-badge.badge-inst {
+  background: rgba(120, 128, 142, 0.16);
+  color: var(--text-secondary);
+  border-color: var(--border-glass);
+}
+.fs-lyrics-provider {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+.fs-lyrics-container {
+  flex: 1;
+  overflow-y: auto;
+}
+.ai-lyrics-loader,
+.ai-lyrics-empty-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px 4px;
+}
+.ai-spinner-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.ai-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(128, 140, 160, 0.3);
+  border-top-color: var(--accent, #2d73d6);
+  animation: aiSpin 0.8s linear infinite;
+}
+@keyframes aiSpin { to { transform: rotate(360deg); } }
+.ai-progress-track {
+  width: min(280px, 90%);
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(128, 140, 160, 0.2);
+  overflow: hidden;
+}
+.ai-progress-fill {
+  height: 100%;
+  background: var(--accent, #2d73d6);
+  transition: width 180ms ease;
+}
+
+.fs-paste-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: rgba(128, 140, 160, 0.08);
+  border: 1px solid var(--border-glass);
+  flex-shrink: 0;
+}
+.fs-paste-hint {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+.fs-paste-textarea {
+  width: 100%;
+  min-height: 130px;
+  resize: vertical;
+  border-radius: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-glass);
+  background: var(--canvas-bg, rgba(16, 18, 24, 0.75));
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  outline: none;
+}
+.fs-paste-textarea:focus {
+  border-color: var(--accent, #2d73d6);
+}
+.fs-paste-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ============================================================================
+   Drag & Drop Unreleased Music Upload Overlay
+   ============================================================================ */
+.drop-upload-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(18, 28, 44, 0.56);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+.drop-upload-card {
+  width: min(500px, 92vw);
+  padding: 28px 30px;
+  border-radius: 14px;
+  text-align: center;
+  background-image: var(--metal-grain, none), var(--metal-sheen, none), var(--metal-base, linear-gradient(180deg, #272b35, #1b1e26));
+  border: 2px dashed var(--accent, #2d73d6);
+  box-shadow: inset 0 1px 0 var(--metal-highlight, rgba(255,255,255,0.2)), 0 24px 64px rgba(0, 0, 0, 0.48);
+  color: var(--metal-text, #f4f6fa);
+}
+.drop-upload-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  object-fit: contain;
+}
+.drop-upload-card h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.drop-upload-card p {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+/* ============================================================================
+   Classic iTunes 4 Right-Click Context Menu + Get Info Metadata Dialog
+   ============================================================================ */
+.it-ctx-menu {
+  position: fixed;
+  z-index: 200;
+  min-width: 228px;
+  padding: 5px 0;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.52) 0px, rgba(255, 255, 255, 0.52) 1px, rgba(235, 240, 248, 0.48) 1px, rgba(235, 240, 248, 0.48) 2px),
+    rgba(248, 249, 251, 0.96);
+  backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 12px 30px rgba(0, 0, 0, 0.26);
+  color: #16191e;
+  font-family: var(--font-sans);
+  user-select: none;
+}
+
+body.dark-mode .it-ctx-menu,
+body.theme-modern:not(.light-mode) .it-ctx-menu {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0px, rgba(255, 255, 255, 0.025) 1px, rgba(0, 0, 0, 0.14) 1px, rgba(0, 0, 0, 0.14) 2px),
+    rgba(34, 37, 44, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 36px rgba(0, 0, 0, 0.62);
+  color: #f1f4f9;
+}
+
+.it-ctx-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 4px 14px;
+  min-height: 23px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+}
+
+.it-ctx-item:hover {
+  background: linear-gradient(180deg, #5d9fec 0%, #266cd3 100%);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.it-ctx-item.danger:hover {
+  background: linear-gradient(180deg, #ef5c66 0%, #c92632 100%);
+  color: #ffffff;
+}
+
+.it-ctx-item:hover .ctx-kbd,
+.it-ctx-item:hover .ctx-arrow {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.ctx-kbd, .ctx-arrow {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.it-ctx-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: rgba(0, 0, 0, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.65);
+}
+body.dark-mode .it-ctx-sep,
+body.theme-modern:not(.light-mode) .it-ctx-sep {
+  background: rgba(0, 0, 0, 0.45);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.it-ctx-item.has-sub .it-ctx-submenu {
+  display: none;
+  position: absolute;
+  top: -5px;
+  left: calc(100% - 2px);
+  min-width: 186px;
+}
+.it-ctx-item.has-sub.open-left .it-ctx-submenu {
+  left: auto;
+  right: calc(100% - 2px);
+}
+.it-ctx-item.has-sub:hover > .it-ctx-submenu {
+  display: block;
+}
+
+/* Get Info Metadata Dialog */
+.itunes-info-dialog {
+  width: min(640px, 94vw);
+}
+.info-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.im-cover-slot {
+  width: 72px;
+  height: 72px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+.im-panel {
+  min-height: 220px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(128, 138, 155, 0.08);
+  border: 1px solid var(--border-glass);
+}
+.meta-kv-grid {
+  display: grid;
+  grid-template-columns: 145px 1fr;
+  gap: 8px 14px;
+  font-size: 0.8rem;
+}
+.meta-kv-grid dt {
+  text-align: right;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.meta-kv-grid dd {
+  color: var(--text-primary);
+  word-break: break-word;
+  user-select: text;
+}
+.im-lyrics-box {
+  font-size: 0.84rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: var(--text-primary);
+  user-select: text;
+}
+
+.it-bevel-btn.replay-online {
+  background: linear-gradient(180deg, #43b56a 0%, #248a46 100%);
+  border-color: #196934;
+  color: #ffffff;
+}
+
+/* ============================================================================
+   Classic OG iTunes 4 Visualizer Stage (In-Window + Fullscreen)
+   ============================================================================ */
+.workspace {
+  position: relative;
+}
+
+.it-visualizer-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  background: #000000;
+  overflow: hidden;
+  user-select: none;
+}
+
+.it-viz-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000000;
+}
+
+/* Classic OG iTunes 4 Top-Left Album Art & Title Fade-In */
+.it-viz-info {
+  position: absolute;
+  top: 22px;
+  left: 24px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px 10px 10px;
+  border-radius: 8px;
+  background: rgba(8, 10, 14, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 420ms ease, transform 420ms ease;
+}
+.it-viz-info.is-visible,
+.it-visualizer-stage:hover .it-viz-info {
+  opacity: 1;
+  transform: translateY(0);
+}
+.it-viz-art {
+  width: 68px;
+  height: 68px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+  flex-shrink: 0;
+}
+.it-viz-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 340px;
+}
+.it-viz-title {
+  font-family: "Lucida Grande", "Helvetica Neue", Arial, sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.it-viz-artist {
+  font-family: "Lucida Grande", "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.84rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.it-viz-album {
+  font-family: "Lucida Grande", "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.56);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.it-viz-status {
+  position: absolute;
+  top: 22px;
+  right: 24px;
+  z-index: 3;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.74rem;
+  font-weight: 600;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.it-viz-status.visible {
+  opacity: 1;
+}
+
+.it-viz-hud {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgba(12, 14, 20, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  opacity: 0.35;
+  transition: opacity 180ms ease;
+}
+.it-visualizer-stage:hover .it-viz-hud,
+.fs-visualizer-pane:hover .it-viz-hud,
+.it-viz-hud:focus-within {
+  opacity: 1;
+}
+.it-viz-hud button {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.it-viz-hud button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.it-viz-hud button.active {
+  background: #2b73dc;
+  border-color: #5b9cf5;
+  color: #ffffff;
+}
+.it-viz-size-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding-right: 4px;
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+}
+.it-viz-size-seg button {
+  min-width: 22px;
+  padding: 3px 6px;
+}
+
+/* Fullscreen Overlay Visualizer Tab Mode */
+.fullscreen-overlay.visualizer-mode .fs-art-col,
+.fullscreen-overlay.visualizer-mode .fs-lyrics-col {
+  display: none !important;
+}
+.fullscreen-overlay.visualizer-mode .fs-backdrop-img {
+  opacity: 0 !important;
+}
+.fullscreen-overlay.visualizer-mode .fs-ambient {
+  background: #000000;
+}
+.fullscreen-overlay.visualizer-mode .fs-body {
+  max-width: none;
+  grid-template-columns: 1fr;
+  padding: 0;
+  margin: 0;
+  align-items: stretch;
+}
+.fs-visualizer-pane {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: #000000;
+}
+.fullscreen-overlay.visualizer-mode .fs-drag-zone {
+  position: relative;
+  z-index: 5;
+  opacity: 0.15;
+  transition: opacity 200ms ease;
+}
+.fullscreen-overlay.visualizer-mode:hover .fs-drag-zone,
+.fullscreen-overlay.visualizer-mode .fs-drag-zone:hover {
+  opacity: 1;
+}
+.fs-visualizer-pane .it-viz-info {
+  top: 72px;
+  left: 28px;
+}
+.fs-visualizer-pane .it-viz-status {
+  top: 74px;
+  right: 28px;
+}
+.it-viz-hud.fs {
+  bottom: 24px;
+  right: 24px;
+}
+
+
