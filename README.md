@@ -1,8 +1,20 @@
 # Apple Music — Rust Edition (iTunes 4 + Modern Glass)
 
-A fast Windows desktop music player built in **Rust + Tauri v2**, featuring an authentic **Classic iTunes 4** brushed-metal homage UI and a modern translucent glass theme, first-class **Animated Covers**, the **OG Visualizer (`Ctrl+T`)**, **Genius + LRCLIB Lyrics**, and local **OpenVINO AI Synced Lyrics**.
+A fast cross-platform desktop music player built in **Rust + Tauri v2**, featuring an authentic **Classic iTunes 4** brushed-metal homage UI and a modern translucent glass theme, first-class **Animated Covers**, the **OG Visualizer (`Ctrl+T`)**, **Genius + LRCLIB Lyrics**, and local **OpenVINO AI Synced Lyrics**.
 
 > **Disclaimer**: Unofficial, non-commercial open-source desktop client created for personal use, UI preservation, and educational exploration. Not affiliated with or endorsed by Apple Inc. No copyrighted music, DRM bypasses, or credentials are distributed; streaming requires your own active Apple Music account. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+---
+
+## Screenshots
+
+| Classic iTunes 4 (Light Mode) | Anodized Dark Mode |
+| :---: | :---: |
+| ![Classic iTunes 4 Light Mode](screenshots/itunes4-light.png) | ![Classic iTunes 4 Dark Mode](screenshots/itunes4-dark.png) |
+
+| OG iTunes 4 Visualizer (`Ctrl+T`) | Fullscreen Genius + AI Lyrics |
+| :---: | :---: |
+| ![OG iTunes 4 Visualizer](screenshots/itunes4-visualizer.png) | ![Fullscreen Genius and AI Lyrics](screenshots/itunes4-lyrics.png) |
 
 ---
 

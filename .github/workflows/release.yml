@@ -116,7 +116,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: apple-music-rust-windows
-          path: release-windows/apple-music-rust-windows-x64.zip,release-windows/apple-music-rust.exe
+          path: release-windows/*
 
       - name: Attach Windows binaries to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''

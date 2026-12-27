@@ -756,10 +756,13 @@ body.theme-itunes.dark-mode .search-box {
   color: var(--text-primary);
 }
 body.theme-itunes .search-box input {
+  min-width: 0;
   color: var(--text-primary);
   font-size: 0.76rem;
 }
 body.theme-itunes .search-box kbd {
+  white-space: nowrap;
+  flex-shrink: 0;
   background: rgba(128, 128, 128, 0.14);
   color: var(--text-muted);
   font-size: 0.6rem;
