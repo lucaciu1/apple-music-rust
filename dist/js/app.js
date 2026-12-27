@@ -1316,7 +1316,12 @@ function updateLyricsToolbar({ source = '', provider = '', canGenerate = false, 
   genBtn.onclick = () => triggerAiLyricsGeneration(track, state.plainLyrics || '', false);
 
   regenBtn.classList.toggle('hidden', !isAi && source !== 'instrumental');
-  regenBtn.onclick = () => triggerAiLyricsGeneration(track, state.plainLyrics || '', true);
+  regenBtn.onclick = () => {
+    const seededPlain = (state.lyricsSource === 'ai_generated' || state.lyricsSource === 'instrumental')
+      ? ''
+      : (state.plainLyrics || '');
+    triggerAiLyricsGeneration(track, seededPlain, true);
+  };
 
   clearBtn.classList.toggle('hidden', !isAi && source !== 'instrumental' && !isManual);
   clearBtn.onclick = async () => {
@@ -1333,6 +1338,27 @@ function updateLyricsToolbar({ source = '', provider = '', canGenerate = false, 
 function renderAiLyricsLoading(message, progress = 0.25) {
   const container = document.getElementById('fs-lyrics-container');
   const pct = Math.max(8, Math.min(100, Math.round((progress || 0.2) * 100)));
+  const existingLines = container.querySelector('.lyric-line');
+  if (existingLines) {
+    let banner = document.getElementById('ai-inline-status-banner');
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'ai-inline-status-banner';
+      banner.className = 'ai-lyrics-loader';
+      banner.style.cssText = 'padding:8px 12px;margin-bottom:12px;';
+      container.prepend(banner);
+    }
+    banner.innerHTML = `
+      <div class="ai-spinner-row">
+        <span class="ai-spinner"></span>
+        <span>${escapeHtml(message || 'Syncing lyrics with AI...')}</span>
+      </div>
+      <div class="ai-progress-track">
+        <div class="ai-progress-fill" style="width:${pct}%"></div>
+      </div>
+    `;
+    return;
+  }
   container.innerHTML = `
     <div class="ai-lyrics-loader">
       <div class="ai-spinner-row">
@@ -4610,5 +4636,11 @@ document.getElementById('lm-sync-cloud').onclick = async () => {
     toast(`Cloud sync error: ${e}`);
   }
 };
+
+if (/Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '')) {
+  document.body.classList.add('platform-mac');
+  const kbdEl = document.querySelector('.search-box kbd');
+  if (kbdEl) kbdEl.textContent = '⌘K';
+}
 
 bootstrap();

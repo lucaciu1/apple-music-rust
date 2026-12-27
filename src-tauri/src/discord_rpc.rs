@@ -3,11 +3,13 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::Mutex;
 
 #[cfg(windows)]
 use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
+#[cfg(unix)]
+use tokio::net::UnixStream;
 
 pub const DEFAULT_DISCORD_CLIENT_ID: &str = "1066220978406953012";
 const ASSET_APPLE_MUSIC: &str = "applemusic1024x";
@@ -39,6 +41,8 @@ struct IpcConn {
     client_id: String,
     #[cfg(windows)]
     pipe: NamedPipeClient,
+    #[cfg(unix)]
+    pipe: UnixStream,
 }
 
 pub struct DiscordRpcManager {
@@ -240,7 +244,6 @@ impl DiscordRpcManager {
         entry
     }
 
-    #[cfg(windows)]
     async fn send_or_reconnect(
         guard: &mut Option<IpcConn>,
         client_id: &str,
@@ -260,21 +263,12 @@ impl DiscordRpcManager {
             }
         }
 
-        // Retry once with a fresh pipe connection if Discord restarted
+        // Retry once with a fresh pipe/socket connection if Discord restarted
         *guard = Some(connect_discord_ipc(client_id).await?);
         if let Some(conn) = guard.as_mut() {
             write_and_drain(&mut conn.pipe, 1, &payload).await?;
         }
         Ok(())
-    }
-
-    #[cfg(not(windows))]
-    async fn send_or_reconnect(
-        _guard: &mut Option<IpcConn>,
-        _client_id: &str,
-        _payload: Value,
-    ) -> Result<(), String> {
-        Err("Discord IPC named pipe is implemented for Windows".to_string())
     }
 }
 
@@ -297,17 +291,50 @@ async fn connect_discord_ipc(client_id: &str) -> Result<IpcConn, String> {
     Err("Discord IPC not running".to_string())
 }
 
-#[cfg(windows)]
-async fn write_and_drain(
-    pipe: &mut NamedPipeClient,
+#[cfg(unix)]
+async fn connect_discord_ipc(client_id: &str) -> Result<IpcConn, String> {
+    let mut base_dirs: Vec<String> = Vec::new();
+    for var in ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"] {
+        if let Ok(val) = std::env::var(var) {
+            if !val.trim().is_empty() {
+                base_dirs.push(val.trim_end_matches('/').to_string());
+            }
+        }
+    }
+    base_dirs.push("/tmp".to_string());
+
+    for base in base_dirs {
+        for idx in 0..10 {
+            let path = format!("{}/discord-ipc-{}", base, idx);
+            if let Ok(mut pipe) = UnixStream::connect(&path).await {
+                let handshake = json!({
+                    "v": 1,
+                    "client_id": client_id
+                });
+                write_and_drain(&mut pipe, 0, &handshake).await?;
+                return Ok(IpcConn {
+                    client_id: client_id.to_string(),
+                    pipe,
+                });
+            }
+        }
+    }
+    Err("Discord IPC not running".to_string())
+}
+
+async fn write_and_drain<S>(
+    pipe: &mut S,
     opcode: u32,
     payload: &Value,
-) -> Result<(), String> {
+) -> Result<(), String>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
     let frame = encode_ipc_frame(opcode, payload);
     pipe.write_all(&frame).await.map_err(|e| e.to_string())?;
     pipe.flush().await.map_err(|e| e.to_string())?;
 
-    // Drain reply frame with timeout so pipe buffer stays clear without ever blocking
+    // Drain reply frame with timeout so IPC buffer stays clear without ever blocking
     let _ = tokio::time::timeout(Duration::from_millis(600), async {
         let mut hdr = [0u8; 8];
         if pipe.read_exact(&mut hdr).await.is_ok() {

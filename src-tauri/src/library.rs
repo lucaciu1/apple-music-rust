@@ -120,20 +120,61 @@ pub fn import_audio_paths(paths: &[PathBuf], uploads_dir: &Path, cache_art_dir: 
     imported
 }
 
-/// Finds the Windows Apple Music / iTunes "Automatically Add" watch folder if present.
+/// Returns the user's home directory across Windows (`USERPROFILE`) and macOS/Unix (`HOME`).
+pub fn user_home_dir() -> Option<PathBuf> {
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+}
+
+/// Resolves an external CLI binary path, checking Homebrew/system folders on macOS.
+pub fn locate_binary(name: &str, unix_candidates: &[&str]) -> String {
+    #[cfg(not(windows))]
+    {
+        for p in unix_candidates {
+            if Path::new(p).exists() {
+                return (*p).to_string();
+            }
+        }
+    }
+    #[cfg(windows)]
+    let _ = unix_candidates;
+    name.to_string()
+}
+
+pub fn locate_ffmpeg() -> String {
+    locate_binary(
+        "ffmpeg",
+        &[
+            "/opt/homebrew/bin/ffmpeg",
+            "/usr/local/bin/ffmpeg",
+            "/usr/bin/ffmpeg",
+        ],
+    )
+}
+
+/// Finds the Apple Music / iTunes "Automatically Add" watch folder on Windows or macOS.
 pub fn find_apple_auto_add_dir() -> Option<PathBuf> {
-    let home = std::env::var_os("USERPROFILE")?;
+    let home = user_home_dir()?;
     let candidates = [
-        PathBuf::from(&home)
-            .join("Music")
+        // Windows Apple Music / iTunes
+        home.join("Music")
             .join("Apple Music")
             .join("Media")
             .join("Automatically Add to Apple Music"),
-        PathBuf::from(&home)
-            .join("Music")
+        home.join("Music")
             .join("iTunes")
             .join("iTunes Media")
             .join("Automatically Add to iTunes"),
+        // macOS Music.app
+        home.join("Music")
+            .join("Music")
+            .join("Media.localized")
+            .join("Automatically Add to Music.localized"),
+        home.join("Music")
+            .join("Music")
+            .join("Media")
+            .join("Automatically Add to Music"),
     ];
     candidates.into_iter().find(|p| p.exists() && p.is_dir())
 }
@@ -176,7 +217,7 @@ pub fn sync_file_to_apple_cloud_auto_add(
         dest = auto_add_dir.join(format!("{} [{}].m4a", clean_stem, short));
     }
     let audio_codec = if ext == "flac" { "alac" } else { "aac" };
-    let mut cmd = std::process::Command::new("ffmpeg");
+    let mut cmd = std::process::Command::new(locate_ffmpeg());
     cmd.args(["-y", "-loglevel", "error", "-i"])
         .arg(src_audio)
         .args(["-map", "0:a", "-map", "0:v?", "-c:a", audio_codec]);
@@ -211,6 +252,15 @@ pub fn is_apple_music_app_running() -> bool {
             return txt.to_ascii_lowercase().contains("applemusic.exe");
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(status) = std::process::Command::new("pgrep")
+            .args(["-x", "Music"])
+            .status()
+        {
+            return status.success();
+        }
+    }
     false
 }
 
@@ -224,6 +274,16 @@ pub fn ensure_apple_music_app_running() -> bool {
         if std::process::Command::new("explorer.exe")
             .arg("shell:AppsFolder\\AppleInc.AppleMusicWin_nzyj5cx40ttqa!App")
             .creation_flags(0x08000000)
+            .spawn()
+            .is_ok()
+        {
+            return true;
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if std::process::Command::new("open")
+            .args(["-a", "Music"])
             .spawn()
             .is_ok()
         {
@@ -380,17 +440,29 @@ pub async fn import_apple_music_library(
     http: &reqwest::Client,
     cache_art_dir: &Path,
 ) -> Result<Vec<Track>, String> {
-    let home = std::env::var("USERPROFILE").map_err(|_| "USERPROFILE not found".to_string())?;
-    let music_lib_dir = PathBuf::from(home)
-        .join("Music")
-        .join("Apple Music")
-        .join("Apple Music Library.musiclibrary");
+    let home = user_home_dir().ok_or_else(|| "Home directory not found".to_string())?;
+    let candidates = [
+        home.join("Music")
+            .join("Apple Music")
+            .join("Apple Music Library.musiclibrary"),
+        home.join("Music")
+            .join("Music")
+            .join("Music Library.musiclibrary"),
+        home.join("Music")
+            .join("iTunes")
+            .join("iTunes Library.musiclibrary"),
+    ];
+    let music_lib_dir = candidates
+        .into_iter()
+        .find(|p| p.join("artwork.sqlite").exists())
+        .ok_or_else(|| {
+            format!(
+                "Apple Music artwork.sqlite not found under {}",
+                home.join("Music").display()
+            )
+        })?;
     let db_path = music_lib_dir.join("artwork.sqlite");
     let art_dir = music_lib_dir.join("artwork");
-
-    if !db_path.exists() {
-        return Err(format!("Apple Music database not found at {}", db_path.display()));
-    }
 
     // Copy sqlite files to temp cache to avoid lock conflicts if Apple Music is open
     let temp_db = cache_art_dir.join("artwork_snapshot.sqlite");

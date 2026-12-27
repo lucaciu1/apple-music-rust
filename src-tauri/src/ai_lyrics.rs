@@ -77,6 +77,8 @@ def probe_openvino_device(model_dir, ov_cache_dir, dev):
         return False
 
 def resolve_device(model_dir, ov_cache_dir, pref, probe_cache_path):
+    if sys.platform == "darwin":
+        return "CPU", "CPU (macOS OpenVINO)"
     pref = (pref or "auto").lower()
     if pref == "cpu":
         return "CPU", "CPU"
@@ -109,7 +111,12 @@ def get_pipeline(model_dir, ov_cache_dir, dev):
     pipe = PIPELINE_CACHE.get(key)
     if pipe is not None:
         return pipe, False
-    import openvino_genai as ovg
+    try:
+        import openvino_genai as ovg
+    except ImportError as exc:
+        raise RuntimeError(
+            "OpenVINO GenAI Python package missing — install via: pip3 install openvino-genai huggingface_hub numpy"
+        ) from exc
     os.makedirs(ov_cache_dir, exist_ok=True)
     pipe = ovg.WhisperPipeline(model_dir, dev, CACHE_DIR=ov_cache_dir, PERFORMANCE_HINT="LATENCY")
     PIPELINE_CACHE[key] = pipe
@@ -524,7 +531,14 @@ impl AiLyricsManager {
     }
 
     fn spawn_worker(&self) -> Result<PersistentWorker, String> {
-        let mut py_cmd = Command::new("python");
+        let py_bin = crate::stream::locate_python().unwrap_or_else(|| {
+            if cfg!(windows) {
+                "python".to_string()
+            } else {
+                "python3".to_string()
+            }
+        });
+        let mut py_cmd = Command::new(&py_bin);
         py_cmd
             .arg("-u")
             .arg(&self.worker_path)
@@ -653,7 +667,11 @@ impl AiLyricsManager {
             track_id: track.id.clone(),
             stage: "preparing".to_string(),
             progress: 0.05,
-            message: "Acquiring track audio for AI analysis...".to_string(),
+            message: if plain_lyrics.trim().is_empty() {
+                "Acquiring audio & checking Genius for lyrics...".to_string()
+            } else {
+                "Acquiring track audio for AI analysis...".to_string()
+            },
             partial_lrc: None,
         });
 
@@ -670,7 +688,8 @@ impl AiLyricsManager {
         let wav_path = self.temp_dir.join(format!("ai_{}.wav", job_id));
         let mut temp_download: Option<PathBuf> = None;
 
-        let audio_input: String = Self::resolve_audio_input(
+        let need_genius = plain_lyrics.trim().is_empty();
+        let audio_fut = Self::resolve_audio_input(
             state,
             stream_engine,
             track,
@@ -678,18 +697,40 @@ impl AiLyricsManager {
             &self.temp_dir,
             &job_id,
             &mut temp_download,
-        )
-        .await?;
+        );
+        let genius_fut = async {
+            if need_genius {
+                apple_api::get_genius_lyrics(&state.http, &track.artist, &track.title)
+                    .await
+                    .ok()
+                    .flatten()
+            } else {
+                None
+            }
+        };
+
+        let (audio_res, genius_opt) = tokio::join!(audio_fut, genius_fut);
+        let audio_input: String = audio_res?;
+
+        let (resolved_plain, from_genius) = match genius_opt {
+            Some(g) if !g.plain_lyrics.trim().is_empty() => (g.plain_lyrics, true),
+            _ => (plain_lyrics.to_string(), false),
+        };
 
         on_progress(AiLyricsStatusEvent {
             track_id: track.id.clone(),
             stage: "preparing".to_string(),
             progress: 0.1,
-            message: "Decoding 16 kHz mono WAV via FFmpeg...".to_string(),
+            message: if from_genius {
+                "Found Genius lyrics — decoding audio to sync timestamps...".to_string()
+            } else {
+                "Decoding 16 kHz mono WAV via FFmpeg...".to_string()
+            },
             partial_lrc: None,
         });
 
-        let mut ff_cmd = Command::new("ffmpeg");
+        let ff_bin = crate::library::locate_ffmpeg();
+        let mut ff_cmd = Command::new(&ff_bin);
         ff_cmd
             .args([
                 "-y",
@@ -740,7 +781,7 @@ impl AiLyricsManager {
             "fastAlignModelName": fast_name,
             "ovCacheDir": self.ov_cache_dir.to_string_lossy().to_string(),
             "device": device_pref,
-            "plainLyrics": plain_lyrics,
+            "plainLyrics": resolved_plain,
             "probeCachePath": self.probe_cache_path.to_string_lossy().to_string(),
         });
 
@@ -855,7 +896,12 @@ impl AiLyricsManager {
         } else {
             out_plain
         };
-        let prov_label = provider.unwrap_or_else(|| format!("OpenVINO {}", model_name));
+        let base_prov = provider.unwrap_or_else(|| format!("OpenVINO {}", model_name));
+        let prov_label = if from_genius && status == "ai_synced" {
+            format!("Genius + {}", base_prov)
+        } else {
+            base_prov
+        };
 
         let entry = AiLyricsCacheEntry {
             key: cache_key.to_string(),

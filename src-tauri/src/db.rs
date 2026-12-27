@@ -46,10 +46,10 @@ impl AppState {
             PersistedStore::default()
         };
 
-        // Ensure sensible default music folders on Windows
+        // Ensure sensible default music folders on Windows & macOS
         if store.settings.music_folders.is_empty() {
-            if let Some(home) = std::env::var_os("USERPROFILE") {
-                let music = PathBuf::from(home).join("Music");
+            if let Some(home) = crate::library::user_home_dir() {
+                let music = home.join("Music");
                 if music.exists() {
                     store
                         .settings

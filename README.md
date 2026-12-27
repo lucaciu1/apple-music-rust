@@ -6,13 +6,13 @@ A fast Windows desktop music player built in **Rust + Tauri v2**, featuring an a
 
 ---
 
-## Download (Windows 10/11 x64)
+## Download (Windows & macOS)
 
-Grab the latest pre-built executable or zip archive from the **[Releases](https://github.com/lucaciu1/apple-music-rust/releases)** page:
-1. Download `apple-music-rust-windows-x64.zip` (or standalone `apple-music-rust.exe`) from the latest release.
-2. Extract and run `apple-music-rust.exe` *(uses Microsoft Edge WebView2 built into Windows 10/11)*.
+Grab the latest pre-built binaries from the **[Releases](https://github.com/lucaciu1/apple-music-rust/releases)** page:
+- **Windows 10/11 (x64)**: Download `apple-music-rust-windows-x64.zip` (or standalone `apple-music-rust.exe`) — uses WebView2 built into Windows.
+- **macOS (Apple Silicon M1–M4 & Intel Universal)**: Download the `.dmg` from Releases (built via GitHub Actions), drag **Apple Music.app** to Applications, and if macOS flags an unsigned developer binary run `xattr -cr "/Applications/Apple Music.app"` once.
 
-*(Optional for local AI Lyrics generation: install `ffmpeg` on `PATH` and Python 3 with `openvino-genai`, `huggingface_hub`, and `numpy`.)*
+*(Optional dependencies: `ffmpeg` for audio conversion/AI lyrics decoding, and Python 3 with `openvino-genai`, `huggingface_hub`, and `numpy` for local AI lyrics sync — on macOS `brew install ffmpeg` + `pip3 install openvino-genai huggingface_hub numpy`.)*
 
 ---
 
@@ -75,11 +75,19 @@ If you prefer grabbing your token from Chrome/Edge/Brave:
 
 ---
 
-## Building from Source
+## Building from Source (Windows & macOS)
 
 ```powershell
+# Windows
 cd src-tauri
 cargo run --release
+```
+
+```bash
+# macOS (Universal .app / .dmg)
+cd src-tauri
+cargo install tauri-cli --version "^2" --locked
+cargo tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"active":true}}'
 ```
 
 ---

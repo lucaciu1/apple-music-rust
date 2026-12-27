@@ -739,22 +739,38 @@ fn parse_content_range_end_total(header: &str) -> Option<(u64, u64)> {
     Some((end, total))
 }
 
-fn locate_python() -> Option<String> {
+pub fn locate_python() -> Option<String> {
+    #[cfg(windows)]
     let candidates = [
         r"C:\Python314\python.exe",
         r"C:\Python313\python.exe",
         r"C:\Python312\python.exe",
         r"C:\Python311\python.exe",
     ];
+    #[cfg(not(windows))]
+    let candidates = [
+        "/opt/homebrew/bin/python3",
+        "/usr/local/bin/python3",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "/Library/Frameworks/Python.framework/Versions/3.12/bin/python3",
+        "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+        "/usr/bin/python3",
+    ];
     for c in candidates {
         if PathBuf::from(c).exists() {
             return Some(c.to_string());
         }
     }
+    #[cfg(not(windows))]
+    {
+        return Some("python3".to_string());
+    }
+    #[cfg(windows)]
     None
 }
 
 fn locate_yt_dlp() -> String {
+    #[cfg(windows)]
     if let Some(appdata) = std::env::var_os("APPDATA") {
         for py in ["Python314", "Python313", "Python312", "Python311"] {
             let p = PathBuf::from(&appdata)
@@ -767,7 +783,10 @@ fn locate_yt_dlp() -> String {
             }
         }
     }
-    "yt-dlp".to_string()
+    crate::library::locate_binary(
+        "yt-dlp",
+        &["/opt/homebrew/bin/yt-dlp", "/usr/local/bin/yt-dlp", "/usr/bin/yt-dlp"],
+    )
 }
 
 fn clean_artist_name(artist: &str) -> &str {
