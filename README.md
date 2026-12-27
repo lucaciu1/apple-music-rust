@@ -1,13 +1,15 @@
 # Apple Music — Rust Edition (iTunes 4 + Modern Glass)
 
-A fast Windows desktop Apple Music client built in **Rust + Tauri v2**, combining an authentic **Classic iTunes 4** brushed-metal interface (with real extracted iTunes 4.1 sprites & icons) and a modern translucent glass theme, first-class **Animated Covers**, the **OG iTunes 4 Visualizer**, and local **AI Synced Lyrics**.
+A fast Windows desktop music player built in **Rust + Tauri v2**, featuring an authentic **Classic iTunes 4** brushed-metal homage UI and a modern translucent glass theme, first-class **Animated Covers**, the **OG Visualizer (`Ctrl+T`)**, **Genius + LRCLIB Lyrics**, and local **OpenVINO AI Synced Lyrics**.
+
+> **Disclaimer**: Unofficial, non-commercial open-source desktop client created for personal use, UI preservation, and educational exploration. Not affiliated with or endorsed by Apple Inc. No copyrighted music, DRM bypasses, or credentials are distributed; streaming requires your own active Apple Music account. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ---
 
 ## Download (Windows 10/11 x64)
 
 Grab the latest pre-built executable or zip archive from the **[Releases](https://github.com/lucaciu1/apple-music-rust/releases)** page:
-1. Download `apple-music-rust-v0.1.0-windows-x64.zip` (or standalone `apple-music-rust.exe`) from the latest release.
+1. Download `apple-music-rust-windows-x64.zip` (or standalone `apple-music-rust.exe`) from the latest release.
 2. Extract and run `apple-music-rust.exe` *(uses Microsoft Edge WebView2 built into Windows 10/11)*.
 
 *(Optional for local AI Lyrics generation: install `ffmpeg` on `PATH` and Python 3 with `openvino-genai`, `huggingface_hub`, and `numpy`.)*
@@ -20,7 +22,7 @@ Grab the latest pre-built executable or zip archive from the **[Releases](https:
 - **Animated Covers Studio** — Attach local `.mp4`/`.webm`/`.gif`/`.apng` loops, official Apple Music HLS Motion Artwork (`.m3u8`), manual Tenor GIF picks, or 60fps Web Audio FFT shaders (`Liquid Pulse`, `Vinyl Spin`, `Aurora Mesh`, `Chromatic Bloom`, `Ken Burns 3D`).
 - **Classic OG iTunes 4 Visualizer (`Ctrl+T`)** — Toggle the G-Force-inspired optical feedback visualizer in-window from the bottom-right flower button or Fullscreen **Visualizer** tab (`M` mode, `C` colors, `I` track card, `F` fullscreen, `S/M/L` quality) with the classic centered Apple silhouette.
 - **Full Apple Music Web + Local & Cloud Unreleased Library** — Drag-and-drop audio uploads (`.mp3`, `.m4a`, `.flac`, `.wav`, `.ogg`, `.aac`, `.opus`, `.aiff`), Replay Web full-track playback (`music.apple.com`), dated **Recently Added**, Artist/Album drill-downs, and Discord Rich Presence.
-- **Synced & AI Lyrics** — Instant embedded/LRCLIB synced lyrics, manual **Paste Lyrics** + `Helvetica Neue` classic fullscreen lyrics view, and a persistent warm OpenVINO Whisper daemon with chunk streaming for local lyrics generation & forced alignment.
+- **Synced, Genius & AI Lyrics** — Embedded lyrics, LRCLIB synced/plain lyrics, automatic **Genius lyrics lookup** (works great on unreleased/cloud tracks), manual **Paste Lyrics** + `Helvetica Neue` classic fullscreen view, and a persistent warm OpenVINO Whisper daemon with chunk streaming for local transcription & forced alignment.
 
 ---
 
@@ -82,7 +84,14 @@ cargo run --release
 
 ---
 
+## License & Legal
+
+- Original code is licensed under the **[MIT License](LICENSE)**.
+- Read **[NOTICE](NOTICE)** for trademark attributions, legacy UI preservation notes, and rightsholder contact/removal policy.
+
+---
+
 ## Credits
 
 - Created by **[lucaciu](https://github.com/lucaciu1)**
-- Co-engineered with **[Antigravity](https://deepmind.google/)** (Google DeepMind agentic AI assistant) — Rust/Tauri architecture, OG iTunes 4.1 asset extraction & 1:1 UI styling, classic Visualizer engine, WebView MusicKit bridge, Discord RPC, and OpenVINO AI Lyrics pipeline.
+- Co-engineered with **[Antigravity](https://deepmind.google/)** (Google DeepMind agentic AI assistant) — Rust/Tauri architecture, Classic iTunes 4 homage UI & visualizer engine, WebView MusicKit bridge, Genius unreleased lyrics lookup, Discord RPC, and OpenVINO AI Lyrics pipeline.

@@ -1261,6 +1261,10 @@ function updateLyricsToolbar({ source = '', provider = '', canGenerate = false, 
     badge.textContent = 'Instrumental';
     badge.classList.add('badge-inst');
     badge.classList.remove('hidden');
+  } else if (source === 'genius') {
+    badge.textContent = 'Genius';
+    badge.classList.add('badge-inst');
+    badge.classList.remove('hidden');
   } else if (isManual) {
     badge.textContent = 'Pasted Lyrics';
     badge.classList.add('badge-inst');
@@ -1269,7 +1273,7 @@ function updateLyricsToolbar({ source = '', provider = '', canGenerate = false, 
     badge.classList.add('hidden');
   }
 
-  provEl.textContent = (isAi || source === 'instrumental' || isManual) ? (provider || '') : '';
+  provEl.textContent = (isAi || source === 'instrumental' || source === 'genius' || isManual) ? (provider || '') : '';
 
   if (pasteBtn) {
     pasteBtn.onclick = () => {

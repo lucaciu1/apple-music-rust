@@ -486,9 +486,12 @@ async fn get_lyrics(
         }));
     }
 
-    // 4. Fallback to unsynced LRCLIB or embedded plain lyrics
+    // 4. Fallback to unsynced LRCLIB, Genius lyrics (great for unreleased tracks!), or embedded plain lyrics
     if let Some(r) = lrclib_res {
         return Ok(Some(r));
+    }
+    if let Ok(Some(genius_res)) = apple_api::get_genius_lyrics(&state.http, &artist, &title).await {
+        return Ok(Some(genius_res));
     }
     if let Some(plain) = embedded_plain {
         return Ok(Some(LyricsResult {

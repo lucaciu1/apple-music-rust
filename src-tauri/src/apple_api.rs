@@ -1126,6 +1126,380 @@ pub async fn get_lyrics(
     Ok(None)
 }
 
+const CHROME_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+async fn fetch_genius_text(
+    client: &reqwest::Client,
+    url: &str,
+    accept: &str,
+) -> Option<String> {
+    if let Ok(resp) = client
+        .get(url)
+        .header("User-Agent", CHROME_UA)
+        .header("Accept", accept)
+        .header("Accept-Language", "en-US,en;q=0.9")
+        .send()
+        .await
+    {
+        if resp.status().is_success() {
+            if let Ok(text) = resp.text().await {
+                if !text.is_empty() {
+                    return Some(text);
+                }
+            }
+        }
+    }
+
+    // Standard Windows curl.exe fallback when rustls TLS signature gets 403
+    let mut cmd = tokio::process::Command::new("curl");
+    cmd.args([
+        "-sL",
+        "--max-time",
+        "10",
+        "-A",
+        CHROME_UA,
+        "-H",
+        &format!("Accept: {}", accept),
+        "-H",
+        "Accept-Language: en-US,en;q=0.9",
+        url,
+    ]);
+    #[cfg(windows)]
+    cmd.creation_flags(0x08000000);
+    if let Ok(out) = cmd.output().await {
+        if out.status.success() {
+            let text = String::from_utf8_lossy(&out.stdout).to_string();
+            if !text.is_empty() {
+                return Some(text);
+            }
+        }
+    }
+    None
+}
+
+fn strip_brackets_and_tags(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut paren_depth = 0usize;
+    let mut bracket_depth = 0usize;
+    let mut star_open = false;
+
+    for ch in raw.chars() {
+        match ch {
+            '(' => paren_depth += 1,
+            ')' if paren_depth > 0 => paren_depth -= 1,
+            '[' => bracket_depth += 1,
+            ']' if bracket_depth > 0 => bracket_depth -= 1,
+            '*' => star_open = !star_open,
+            _ if paren_depth == 0 && bracket_depth == 0 && !star_open => {
+                out.push(if ch == '_' { ' ' } else { ch });
+            }
+            _ => {}
+        }
+    }
+
+    let lowered = out.to_lowercase();
+    let trimmed = if let Some(idx) = lowered.find(" ft.") {
+        &out[..idx]
+    } else if let Some(idx) = lowered.find(" feat.") {
+        &out[..idx]
+    } else if let Some(idx) = lowered.find(" ft ") {
+        &out[..idx]
+    } else {
+        out.as_str()
+    };
+
+    trimmed
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub fn clean_lyrics_query(artist: &str, title: &str) -> (String, String) {
+    let clean_title = strip_brackets_and_tags(title);
+    let clean_title = if clean_title.is_empty() {
+        title.replace('_', " ").split_whitespace().collect::<Vec<_>>().join(" ")
+    } else {
+        clean_title
+    };
+
+    let primary_artist = artist
+        .split(',')
+        .next()
+        .unwrap_or(artist)
+        .trim();
+    let clean_artist = if primary_artist.eq_ignore_ascii_case("unknown artist")
+        || primary_artist.eq_ignore_ascii_case("various artists")
+    {
+        String::new()
+    } else {
+        strip_brackets_and_tags(primary_artist)
+    };
+
+    (clean_artist, clean_title)
+}
+
+fn decode_html_entities(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(&rest[..amp]);
+        let after = &rest[amp..];
+        if let Some(semi) = after[..after.len().min(12)].find(';') {
+            let entity = &after[1..semi];
+            let decoded_char = match entity {
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" | "#39" | "#x27" | "#X27" => Some('\''),
+                "nbsp" => Some(' '),
+                s if s.starts_with("#x") || s.starts_with("#X") => {
+                    u32::from_str_radix(&s[2..], 16).ok().and_then(char::from_u32)
+                }
+                s if s.starts_with('#') => s[1..].parse::<u32>().ok().and_then(char::from_u32),
+                _ => None,
+            };
+            if let Some(ch) = decoded_char {
+                out.push(ch);
+                rest = &after[semi + 1..];
+                continue;
+            }
+        }
+        out.push('&');
+        rest = &rest[amp + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+pub fn parse_genius_lyrics_html(html: &str) -> Option<String> {
+    let mut sections: Vec<String> = Vec::new();
+    let mut search_from = 0usize;
+
+    while let Some(rel) = html[search_from..].find("data-lyrics-container=\"true\"") {
+        let attr_idx = search_from + rel;
+        let open_div_start = match html[..attr_idx].rfind("<div") {
+            Some(pos) => pos,
+            None => {
+                search_from = attr_idx + 20;
+                continue;
+            }
+        };
+        let open_tag_end = match html[open_div_start..].find('>') {
+            Some(pos) => open_div_start + pos + 1,
+            None => break,
+        };
+
+        let mut i = open_tag_end;
+        let mut div_depth = 1usize;
+        let mut exclude_div_depth: Option<usize> = None;
+        let mut ignore_tag: Option<&'static str> = None;
+        let mut buf = String::new();
+
+        while i < html.len() && div_depth > 0 {
+            if let Some(rel_lt) = html[i..].find('<') {
+                let text_chunk = &html[i..i + rel_lt];
+                if exclude_div_depth.is_none() && ignore_tag.is_none() && !text_chunk.is_empty() {
+                    buf.push_str(&decode_html_entities(text_chunk));
+                }
+                let tag_start = i + rel_lt;
+                let tag_end_rel = match html[tag_start..].find('>') {
+                    Some(p) => p,
+                    None => break,
+                };
+                let raw_tag = &html[tag_start + 1..tag_start + tag_end_rel];
+                let tag_lower = raw_tag.trim().to_ascii_lowercase();
+                i = tag_start + tag_end_rel + 1;
+
+                if let Some(ign) = ignore_tag {
+                    if tag_lower.starts_with('/') && tag_lower[1..].trim_start().starts_with(ign) {
+                        ignore_tag = None;
+                    }
+                    continue;
+                }
+
+                if tag_lower.starts_with("script") && !tag_lower.ends_with('/') {
+                    ignore_tag = Some("script");
+                } else if tag_lower.starts_with("style") && !tag_lower.ends_with('/') {
+                    ignore_tag = Some("style");
+                } else if tag_lower.starts_with("svg") && !tag_lower.ends_with('/') {
+                    ignore_tag = Some("svg");
+                } else if tag_lower.starts_with("button") && !tag_lower.ends_with('/') {
+                    ignore_tag = Some("button");
+                } else if tag_lower.starts_with("div") && !tag_lower.ends_with('/') {
+                    div_depth += 1;
+                    if exclude_div_depth.is_none() && tag_lower.contains("data-exclude-from-selection") {
+                        exclude_div_depth = Some(div_depth);
+                    }
+                } else if tag_lower.starts_with("/div") {
+                    if exclude_div_depth == Some(div_depth) {
+                        exclude_div_depth = None;
+                    }
+                    div_depth = div_depth.saturating_sub(1);
+                    if div_depth > 0 && exclude_div_depth.is_none() && !buf.ends_with('\n') {
+                        buf.push('\n');
+                    }
+                } else if exclude_div_depth.is_none() && (tag_lower.starts_with("br") || tag_lower.starts_with("/p")) {
+                    buf.push('\n');
+                }
+            } else {
+                let tail = &html[i..];
+                if exclude_div_depth.is_none() && ignore_tag.is_none() {
+                    buf.push_str(&decode_html_entities(tail));
+                }
+                break;
+            }
+        }
+
+        let cleaned = buf.trim().to_string();
+        if !cleaned.is_empty() {
+            sections.push(cleaned);
+        }
+        search_from = i.max(attr_idx + 28);
+    }
+
+    if sections.is_empty() {
+        return None;
+    }
+
+    let joined = sections.join("\n");
+    let mut normalized_lines: Vec<String> = Vec::new();
+    let mut empty_run = 0usize;
+    for line in joined.lines() {
+        let l = line.trim();
+        if l.is_empty() {
+            empty_run += 1;
+            if empty_run <= 1 && !normalized_lines.is_empty() {
+                normalized_lines.push(String::new());
+            }
+        } else {
+            empty_run = 0;
+            normalized_lines.push(l.to_string());
+        }
+    }
+    let result = normalized_lines.join("\n").trim().to_string();
+    if result.len() < 15 {
+        None
+    } else {
+        Some(result)
+    }
+}
+
+pub async fn get_genius_lyrics(
+    client: &reqwest::Client,
+    artist: &str,
+    title: &str,
+) -> Result<Option<LyricsResult>, String> {
+    let (clean_artist, clean_title) = clean_lyrics_query(artist, title);
+    if clean_title.is_empty() {
+        return Ok(None);
+    }
+
+    let title_tokens: Vec<String> = tokenize_music_terms(&clean_title);
+    let artist_tokens: Vec<String> = tokenize_music_terms(&clean_artist);
+    let want_instrumental = clean_title.to_ascii_lowercase().contains("instrumental");
+
+    let mut queries = Vec::new();
+    if !clean_artist.is_empty() {
+        queries.push(format!("{} {}", clean_artist, clean_title));
+    }
+    queries.push(clean_title.clone());
+
+    let mut best_url: Option<(i32, String)> = None;
+
+    for q in queries {
+        let url = format!(
+            "https://genius.com/api/search/multi?per_page=5&q={}",
+            urlencoding::encode(&q)
+        );
+        let Some(raw_json) = fetch_genius_text(client, &url, "application/json").await else {
+            continue;
+        };
+        let data: Value = match serde_json::from_str(&raw_json) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let Some(sections) = data.pointer("/response/sections").and_then(|v| v.as_array()) else {
+            continue;
+        };
+
+        for sec in sections {
+            let stype = sec.get("type").and_then(|v| v.as_str()).unwrap_or("");
+            if stype != "top_hit" && stype != "song" {
+                continue;
+            }
+            let Some(hits) = sec.get("hits").and_then(|v| v.as_array()) else {
+                continue;
+            };
+            for hit in hits {
+                let htype = hit.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                if htype != "song" {
+                    continue;
+                }
+                let Some(res) = hit.get("result") else { continue };
+                let Some(song_url) = res.get("url").and_then(|v| v.as_str()) else { continue };
+                let hit_title = res.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                let hit_artist = res.get("artist_names").and_then(|v| v.as_str()).unwrap_or("");
+                let is_inst = res.get("instrumental").and_then(|v| v.as_bool()).unwrap_or(false);
+                if is_inst && !want_instrumental {
+                    continue;
+                }
+
+                let hit_title_low = hit_title.to_ascii_lowercase();
+                let hit_artist_low = hit_artist.to_ascii_lowercase();
+                let title_matches = title_tokens
+                    .iter()
+                    .filter(|tok| hit_title_low.contains(tok.as_str()))
+                    .count();
+                if title_tokens.is_empty() || title_matches == 0 {
+                    continue;
+                }
+                let artist_matches = artist_tokens
+                    .iter()
+                    .filter(|tok| hit_artist_low.contains(tok.as_str()) || hit_title_low.contains(tok.as_str()))
+                    .count();
+                if !artist_tokens.is_empty() && artist_matches == 0 {
+                    continue;
+                }
+
+                let mut score = (title_matches as i32) * 35 + (artist_matches as i32) * 25;
+                if hit_title_low == clean_title.to_ascii_lowercase() {
+                    score += 40;
+                }
+                if !want_instrumental && (hit_title_low.contains("remix") || hit_title_low.contains("instrumental")) {
+                    score -= 20;
+                }
+                if best_url.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
+                    best_url = Some((score, song_url.to_string()));
+                }
+            }
+        }
+
+        if best_url.is_some() {
+            break;
+        }
+    }
+
+    let Some((_, song_url)) = best_url else {
+        return Ok(None);
+    };
+
+    let Some(html) = fetch_genius_text(client, &song_url, "text/html,application/xhtml+xml").await else {
+        return Ok(None);
+    };
+
+    if let Some(plain) = parse_genius_lyrics_html(&html) {
+        return Ok(Some(LyricsResult {
+            synced_lyrics: None,
+            plain_lyrics: plain,
+            source: "genius".to_string(),
+            provider: Some("Genius".to_string()),
+        }));
+    }
+
+    Ok(None)
+}
+
 fn parse_catalog_album_node(a: &Value) -> Option<CatalogAlbum> {
     let attr = a.get("attributes")?;
     Some(CatalogAlbum {
@@ -1903,5 +2277,41 @@ mod tests {
         assert_eq!(parse_iso8601_unix("1970-01-01T00:00:00Z"), Some(0));
         assert_eq!(parse_iso8601_unix("2026-12-27T11:51:00Z"), Some(1798372260));
         assert_eq!(parse_iso8601_unix("bad-date"), None);
+    }
+
+    #[test]
+    fn test_clean_lyrics_query_and_genius_html_parser() {
+        let (a, t) = clean_lyrics_query(
+            "A$AP Nast, Playboi Carti",
+            "London_Town (feat. Playboi Carti) *prod by*",
+        );
+        assert_eq!(a, "A$AP Nast");
+        assert_eq!(t, "London Town");
+
+        let html = r#"
+        <html><body>
+        <div data-lyrics-container="true" class="Lyrics__Container">
+          <div data-exclude-from-selection="true" class="LyricsHeader">
+            <button>7 Contributors</button>Act A Foolie Lyrics
+          </div>[Intro]<br/>Yeah, yeah<br/>We gon&#x27; act a foolie &amp; more<br/>
+        </div>
+        <div data-lyrics-container="true" class="Lyrics__Container">[Chorus]<br/>Hold up</div>
+        </body></html>"#;
+        let parsed = parse_genius_lyrics_html(html).expect("parsed lyrics");
+        assert!(parsed.contains("[Intro]\nYeah, yeah\nWe gon' act a foolie & more"));
+        assert!(parsed.contains("[Chorus]\nHold up"));
+        assert!(!parsed.contains("7 Contributors"));
+    }
+
+    #[tokio::test]
+    #[ignore]
+    async fn test_live_genius_lookup() {
+        let client = reqwest::Client::new();
+        let res = get_genius_lyrics(&client, "Playboi Carti", "Act A Foolie")
+            .await
+            .expect("no error")
+            .expect("found lyrics");
+        println!("SOURCE={} LEN={}", res.source, res.plain_lyrics.len());
+        assert!(res.plain_lyrics.to_ascii_lowercase().contains("foolie"));
     }
 }

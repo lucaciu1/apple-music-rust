@@ -1,0 +1,26 @@
+THIRD-PARTY NOTICES & TRADEMARK DISCLAIMER
+
+1. Original Code License
+All original Rust, HTML, CSS, and JavaScript source code written for this
+repository is licensed under the MIT License (see LICENSE).
+
+2. Unofficial Project / No Affiliation
+This software is an independent, non-commercial open-source project built for
+educational, UI preservation, and personal desktop customization purposes. It is
+NOT affiliated with, endorsed by, sponsored by, or officially connected with
+Apple Inc., Genius Media Group Inc., Discord Inc., or Tenor.
+
+3. Trademarks & Legacy UI Assets
+"Apple", "Apple Music", "iTunes", "MusicKit", and the Apple logo are
+registered trademarks of Apple Inc. Legacy classic iTunes 4 UI graphics
+referenced by the optional Classic theme remain the intellectual property of
+their respective rightsholder and are included solely for non-commercial
+retro UI homage/preservation. If you are a rightsholder and wish any visual
+asset removed or replaced, please open an issue or contact the repository
+maintainer and it will be removed promptly.
+
+4. Media & Subscription Compliance
+This application does NOT bypass DRM, decrypt FairPlay streams, or host/bundle
+copyrighted music or lyrics. Apple Music catalog playback operates through
+your own active Apple Music account via official music.apple.com web playback,
+and local/cloud library features operate on your own personal audio files.
