@@ -157,10 +157,41 @@ body.theme-modern.light-mode .ambient-backdrop {
               #eef1f7;
 }
 body.theme-modern.light-mode .nav-item.active { color: var(--accent); }
+body.theme-modern.light-mode .sidebar::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.2); }
+body.theme-modern.light-mode .sidebar::-webkit-scrollbar-thumb:hover { background: rgba(15, 23, 42, 0.34); }
 body.theme-modern.light-mode .play-circle-btn { background: #14171f; color: #fff; }
 body.theme-modern.light-mode .modal-card { background: rgba(252, 253, 255, 0.95); }
 body.theme-modern.light-mode .inline-input-row input,
 body.theme-modern.light-mode .settings-input { background: #fff; color: #14171f; border-color: rgba(0,0,0,0.16); }
+body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .scrubber-track,
+body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .scrubber-track {
+  background: rgba(15, 23, 42, 0.16);
+}
+body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .fluid-scrubber:hover .scrubber-track,
+body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .fluid-scrubber.is-scrubbing .scrubber-track,
+body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .fluid-scrubber:hover .scrubber-track,
+body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .fluid-scrubber.is-scrubbing .scrubber-track {
+  background: rgba(15, 23, 42, 0.25);
+}
+body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .scrubber-fill,
+body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .scrubber-thumb,
+body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .scrubber-fill,
+body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .scrubber-thumb {
+  background: #14171f;
+}
+body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .icon-btn:hover:not(:disabled),
+body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .icon-btn:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.1);
+  color: #14171f;
+}
+body.theme-modern.light-mode:not(.has-wmp-skin) .pill-btn.subtle {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.16);
+}
+body.theme-modern.light-mode:not(.has-wmp-skin) .pill-btn.subtle:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.12);
+  border-color: rgba(15, 23, 42, 0.26);
+}
 
 /* Helper visibility toggles between Modern & Classic iTunes 4 */
 body:not(.theme-itunes) .it-src-icon,
@@ -199,6 +230,43 @@ body.theme-itunes.dark-mode ::-webkit-scrollbar-thumb {
   border: 1px solid #161920;
   box-shadow: none;
 }
+body.theme-itunes .sidebar::-webkit-scrollbar,
+body.has-wmp-skin .sidebar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+body.theme-itunes .sidebar::-webkit-scrollbar-track,
+body.has-wmp-skin .sidebar::-webkit-scrollbar-track {
+  background: transparent;
+  border-left: none;
+}
+body.theme-itunes:not(.dark-mode) .sidebar::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.2);
+  border: none;
+  border-radius: 99px;
+  box-shadow: none;
+}
+body.theme-itunes:not(.dark-mode) .sidebar::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.34);
+}
+body.theme-itunes.dark-mode .sidebar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border: none;
+  border-radius: 99px;
+  box-shadow: none;
+}
+body.theme-itunes.dark-mode .sidebar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+body.has-wmp-skin .sidebar::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-muted) 42%, transparent);
+  border: none;
+  border-radius: 99px;
+  box-shadow: none;
+}
+body.has-wmp-skin .sidebar::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 55%, var(--text-muted));
+}
 
 body.theme-itunes .ambient-backdrop { display: none; }
 
@@ -235,10 +303,22 @@ body.theme-itunes .titlebar,
 body.theme-itunes .titlebar-left,
 body.theme-itunes .titlebar-center,
 body.theme-itunes .titlebar-right,
-body.theme-itunes .player-bar,
 body.theme-itunes .player-center,
 body.theme-itunes .player-right {
   display: contents;
+}
+body.theme-itunes .player-bar {
+  display: contents;
+  position: static;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
 body.theme-itunes .brand-modern,
@@ -250,6 +330,7 @@ body.theme-itunes .sidebar-footer .sidebar-action-btn,
 body.theme-itunes .hero-banner,
 body.theme-itunes #btn-shuffle,
 body.theme-itunes #btn-repeat,
+body.theme-itunes #btn-automix,
 body.theme-itunes #btn-open-lyrics,
 body.theme-itunes #btn-fullscreen {
   display: none;
@@ -285,6 +366,9 @@ body.theme-itunes .itunes-search-lens {
   object-fit: contain;
   flex-shrink: 0;
   image-rendering: -webkit-optimize-contrast;
+}
+body.theme-itunes.dark-mode .itunes-search-lens {
+  filter: brightness(1.38);
 }
 body.theme-itunes .it-vol-icon {
   display: block;
@@ -339,7 +423,14 @@ body.theme-itunes .itunes-browse-btn {
   cursor: pointer;
   color: var(--metal-text);
   padding: 0;
+  position: relative;
+  z-index: 3;
+  -webkit-app-region: no-drag;
+  transition: transform 90ms ease-out;
 }
+body.theme-itunes .itunes-browse-btn::after { content: ''; position: absolute; inset: -4px; }
+body.theme-itunes .itunes-browse-btn.is-pressed,
+body.theme-itunes .itunes-browse-btn:active { transform: translateY(1px) scale(0.94); }
 
 body.theme-itunes .itunes-statusbar {
   display: flex;
@@ -359,12 +450,14 @@ body.theme-itunes .win-controls {
   grid-row: 1;
   justify-self: end;
   align-self: center;
-  z-index: 2;
+  position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
-  gap: 3px;
-  margin-right: 6px;
+  gap: 5px;
+  margin-right: 8px;
   flex-direction: row;
+  -webkit-app-region: no-drag;
 }
 body.theme-itunes .win-btn {
   width: 18px;
@@ -379,14 +472,19 @@ body.theme-itunes .win-btn {
   position: relative;
   padding: 0;
   cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: transform 80ms ease-out, filter 100ms ease;
 }
+body.theme-itunes .win-btn::after { content: ''; position: absolute; inset: -6px; }
 body.theme-itunes .win-btn .win-glyph { display: none; }
 body.theme-itunes .win-btn.win-min { background-image: url("../icons/itunes4/win-min.png"); }
 body.theme-itunes .win-btn.win-max { background-image: url("../icons/itunes4/win-zoom.png"); }
 body.theme-itunes .win-btn.win-close { background-image: url("../icons/itunes4/win-close.png"); }
-body.theme-itunes .win-btn:hover { background-position: -18px 0; filter: none; }
-body.theme-itunes .win-btn:active { background-position: -54px 0; filter: none; }
+body.theme-itunes .win-btn:hover { background-position: -18px 0; filter: brightness(1.06); }
+body.theme-itunes .win-btn.is-pressed,
+body.theme-itunes .win-btn:active { background-position: -54px 0; transform: scale(0.9); }
 body.theme-itunes.dark-mode .win-btn { filter: invert(0.84) hue-rotate(180deg) contrast(1.06); }
+body.theme-itunes.dark-mode .win-btn:hover { filter: invert(0.88) hue-rotate(180deg) brightness(1.1); }
 
 body.theme-itunes .brand-pill {
   grid-column: 2;
@@ -406,28 +504,45 @@ body.theme-itunes .titlebar-actions {
   grid-row: 1;
   justify-self: start;
   align-self: center;
-  z-index: 2;
+  position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 5px;
   margin-left: 8px;
+  min-width: 0;
+  max-width: 100%;
+  -webkit-app-region: no-drag;
 }
 
 body.theme-itunes .titlebar-actions .pill-btn {
-  padding: 2px 9px;
+  padding: 3px 10px;
   font-size: 0.7rem;
   font-weight: 600;
   border-radius: 99px;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: var(--metal-btn-bg);
   color: var(--metal-text);
   border: 1px solid var(--metal-btn-border);
   box-shadow: inset 0 1px 0 var(--metal-highlight), 0 1px 1px rgba(0, 0, 0, 0.14);
 }
+body.theme-itunes #account-label {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.theme-itunes .titlebar-actions .pill-btn::after { inset: -6px -3px; }
 body.theme-itunes .titlebar-actions .pill-btn:hover {
   background: var(--metal-btn-hover);
+  filter: brightness(1.04);
 }
+body.theme-itunes .titlebar-actions .pill-btn.is-pressed,
 body.theme-itunes .titlebar-actions .pill-btn:active {
   background: var(--metal-btn-active);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.32);
+  transform: translateY(1px) scale(0.95);
 }
 
 /* Row 2 Col 1: Transport Embossed Circles + Volume Slider */
@@ -437,6 +552,8 @@ body.theme-itunes .nav-arrows {
   justify-self: start;
   align-self: center;
   margin-left: 10px;
+  position: relative;
+  z-index: 3;
 }
 body.theme-itunes .nav-arrows .icon-btn {
   width: 24px;
@@ -447,7 +564,11 @@ body.theme-itunes .nav-arrows .icon-btn {
   color: var(--metal-text);
   box-shadow: inset 0 1px 0 var(--metal-highlight);
 }
-body.theme-itunes .nav-arrows .icon-btn::after { inset: 0; }
+body.theme-itunes .nav-arrows .icon-btn:hover:not(:disabled) {
+  background: var(--metal-btn-hover);
+  color: var(--metal-text);
+}
+body.theme-itunes .nav-arrows .icon-btn::after { inset: -6px; }
 
 body.theme-itunes .transport-row {
   grid-column: 1;
@@ -462,6 +583,8 @@ body.theme-itunes .transport-row {
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
+  z-index: 3;
   background: url("../icons/itunes4/player-well.png") center / 105px 43px no-repeat;
 }
 body.theme-itunes.dark-mode .transport-row {
@@ -487,14 +610,16 @@ body.theme-itunes .transport-btn:disabled {
 }
 body.theme-itunes .transport-btn:hover:not(:disabled) {
   background-color: transparent;
-  filter: brightness(1.04);
+  filter: brightness(1.08);
+  transform: scale(1.04);
 }
+body.theme-itunes .transport-btn.is-pressed:not(:disabled),
 body.theme-itunes .transport-btn:active:not(:disabled) {
   background-position: -62px 0;
   filter: none;
-  transform: none;
+  transform: scale(0.92);
 }
-body.theme-itunes .transport-btn::after { inset: 0; }
+body.theme-itunes .transport-btn::after { inset: -4px; }
 
 body.theme-itunes .play-circle-btn {
   width: 39px;
@@ -504,16 +629,20 @@ body.theme-itunes .play-circle-btn {
   background: url("../icons/itunes4/play-norm.png") center / 39px 39px no-repeat;
   border: none;
   box-shadow: none;
-  transition: filter 90ms ease;
+  position: relative;
+  z-index: 2;
+  transition: filter 90ms ease, transform 80ms ease-out;
 }
-body.theme-itunes .play-circle-btn:hover { background-color: transparent; filter: brightness(1.04); transform: none; }
+body.theme-itunes .play-circle-btn:hover { background-color: transparent; filter: brightness(1.08); transform: scale(1.04); }
+body.theme-itunes .play-circle-btn.is-pressed,
 body.theme-itunes .play-circle-btn:active {
   background: url("../icons/itunes4/play-press.png") center / 39px 39px no-repeat;
-  transform: none;
+  transform: scale(0.93);
 }
 body.theme-itunes .play-circle-btn.is-playing {
   background-image: url("../icons/itunes4/pause-norm.png");
 }
+body.theme-itunes .play-circle-btn.is-playing.is-pressed,
 body.theme-itunes .play-circle-btn.is-playing:active {
   background-image: url("../icons/itunes4/pause-press.png");
 }
@@ -523,13 +652,25 @@ body.theme-itunes .volume-wrap {
   grid-row: 2;
   justify-self: end;
   align-self: center;
-  margin-right: 4px;
-  gap: 4px;
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  margin-right: 6px;
+  gap: 5px;
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--metal-muted);
+  -webkit-app-region: no-drag;
 }
 body.theme-itunes .fluid-scrubber.vol {
+  position: relative;
+  z-index: 1;
   flex: 0 0 78px;
+  width: 78px;
+  min-width: 78px;
   height: 14px;
+  -webkit-app-region: no-drag;
 }
 body.theme-itunes .fluid-scrubber.vol .scrubber-track {
   height: 12px;
@@ -553,6 +694,7 @@ body.theme-itunes.dark-mode .fluid-scrubber.vol .scrubber-fill {
 body.theme-itunes .fluid-scrubber.vol .scrubber-thumb {
   width: 12px;
   height: 12px;
+  z-index: 2;
   transform: translate(-50%, -50%) scale(1);
   background: url("../icons/itunes4/volume-knob.png") center / 12px 12px no-repeat;
   border: none;
@@ -572,6 +714,7 @@ body.theme-itunes .itunes-lcd-backdrop {
   grid-row: 2;
   align-self: stretch;
   justify-self: stretch;
+  min-width: 0;
   margin: 2px 10px 8px;
   border-radius: 9px;
   background: var(--lcd-bg);
@@ -614,6 +757,9 @@ body.theme-itunes .player-track {
   grid-row: 2;
   align-self: start;
   z-index: 2;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   margin: 5px 18px 0;
   gap: 7px;
   color: var(--lcd-text);
@@ -655,13 +801,29 @@ body.theme-itunes #btn-np-fav {
   color: var(--lcd-muted);
 }
 body.theme-itunes #btn-np-fav.active { color: #d9384a; }
-body.theme-itunes #btn-np-fav::after { inset: -2px; }
+body.theme-itunes #btn-np-fav:hover { background: rgba(0, 0, 0, 0.08); color: #d9384a; }
+body.theme-itunes #btn-np-fav::after { inset: -6px; }
+body.theme-itunes #btn-np-share {
+  width: 22px;
+  height: 22px;
+  color: var(--lcd-muted);
+}
+body.theme-itunes #btn-np-share:hover {
+  color: var(--lcd-text);
+  background: rgba(0, 0, 0, 0.08);
+}
+body.theme-itunes.dark-mode #btn-np-fav:hover,
+body.theme-itunes.dark-mode #btn-np-share:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+body.theme-itunes #btn-np-share::after { inset: -6px; }
 
 body.theme-itunes .scrubber-row {
   grid-column: 2;
   grid-row: 2;
   align-self: end;
   z-index: 2;
+  min-width: 0;
   max-width: none;
   width: auto;
   margin: 0 18px 8px;
@@ -788,10 +950,63 @@ body.theme-itunes .iris-sphere {
 body.theme-itunes.dark-mode .iris-sphere {
   filter: brightness(0.75) contrast(1.15);
 }
-body.theme-itunes .itunes-browse-btn:hover .iris-sphere { transform: none; filter: brightness(1.05); }
+body.theme-itunes .itunes-browse-btn:hover .iris-sphere { transform: scale(1.04); filter: brightness(1.08); }
+body.theme-itunes.dark-mode .itunes-browse-btn:hover .iris-sphere { transform: scale(1.04); filter: brightness(0.88) contrast(1.15); }
+body.theme-itunes .itunes-browse-btn.is-pressed .iris-sphere,
 body.theme-itunes .itunes-browse-btn:active .iris-sphere {
   background-position: -78px 0;
-  transform: none;
+  transform: scale(0.95);
+}
+
+@media (max-width: 960px) {
+  body.theme-itunes:not(.mini-player-mode) .chrome-band {
+    grid-template-columns: 256px minmax(220px, 1fr) 248px;
+  }
+  body.theme-itunes:not(.mini-player-mode) .transport-row {
+    margin-left: 34px;
+  }
+  body.theme-itunes:not(.mini-player-mode) .fluid-scrubber.vol {
+    flex: 0 0 68px;
+    width: 68px;
+    min-width: 68px;
+  }
+  body.theme-itunes:not(.mini-player-mode) .titlebar-center {
+    gap: 8px;
+    margin-right: 8px;
+  }
+  body.theme-itunes:not(.mini-player-mode) .search-box kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  body.theme-itunes:not(.mini-player-mode) .chrome-band {
+    grid-template-columns: 232px minmax(180px, 1fr) 204px;
+  }
+  body.theme-itunes:not(.mini-player-mode) .nav-arrows {
+    margin-left: 6px;
+  }
+  body.theme-itunes:not(.mini-player-mode) .transport-row {
+    margin-left: 30px;
+    transform: scale(0.92);
+    transform-origin: left center;
+  }
+  body.theme-itunes:not(.mini-player-mode) .volume-wrap {
+    gap: 3px;
+    margin-right: 4px;
+  }
+  body.theme-itunes:not(.mini-player-mode) .fluid-scrubber.vol {
+    flex: 0 0 54px;
+    width: 54px;
+    min-width: 54px;
+  }
+  body.theme-itunes:not(.mini-player-mode) .titlebar-actions {
+    gap: 4px;
+  }
+  body.theme-itunes:not(.mini-player-mode) .titlebar-actions .pill-btn {
+    padding: 2px 8px;
+    font-size: 0.66rem;
+  }
 }
 
 /* ============================================================================
@@ -822,7 +1037,7 @@ body.theme-itunes .it-subbar-tabs {
   gap: 2px;
 }
 body.theme-itunes .it-scope-tab {
-  height: 21px;
+  height: 22px;
   padding: 0 11px;
   border-radius: 99px;
   border: 1px solid transparent;
@@ -831,10 +1046,16 @@ body.theme-itunes .it-scope-tab {
   font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 110ms ease, border-color 110ms ease;
+  position: relative;
+  transition: background 110ms ease, border-color 110ms ease, transform 80ms ease-out;
 }
+body.theme-itunes .it-scope-tab::after { content: ''; position: absolute; inset: -4px -2px; }
 body.theme-itunes .it-scope-tab:hover {
-  background: rgba(128, 138, 155, 0.16);
+  background: rgba(128, 138, 155, 0.22);
+}
+body.theme-itunes .it-scope-tab.is-pressed,
+body.theme-itunes .it-scope-tab:active {
+  transform: translateY(1px) scale(0.96);
 }
 body.theme-itunes .it-scope-tab.active {
   background: var(--metal-btn-active);
@@ -842,7 +1063,7 @@ body.theme-itunes .it-scope-tab.active {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
 }
 body.theme-itunes .it-sub-pill {
-  height: 21px;
+  height: 22px;
   padding: 0 10px;
   border-radius: 4px;
   border: 1px solid var(--metal-btn-border);
@@ -850,8 +1071,15 @@ body.theme-itunes .it-sub-pill {
   color: var(--metal-text);
   font-size: 0.72rem;
   font-weight: 600;
+  cursor: pointer;
+  position: relative;
   box-shadow: inset 0 1px 0 var(--metal-highlight);
+  transition: background 110ms ease, transform 80ms ease-out;
 }
+body.theme-itunes .it-sub-pill::after { content: ''; position: absolute; inset: -4px -2px; }
+body.theme-itunes .it-sub-pill:hover { background: var(--metal-btn-hover); }
+body.theme-itunes .it-sub-pill.is-pressed,
+body.theme-itunes .it-sub-pill:active { background: var(--metal-btn-active); transform: translateY(1px) scale(0.96); }
 body.theme-itunes .it-sub-pill.active {
   background: var(--aqua-select);
   border-color: var(--aqua-select-border);
@@ -1041,6 +1269,12 @@ body.theme-itunes .pill-btn.subtle {
   border: 1px solid var(--metal-btn-border);
   box-shadow: inset 0 1px 0 var(--metal-highlight);
 }
+body.theme-itunes .pill-btn.subtle:hover { filter: brightness(1.04); }
+body.theme-itunes .pill-btn.subtle.active {
+  background: var(--aqua-select);
+  border-color: var(--aqua-select-border);
+  color: #ffffff;
+}
 body.theme-itunes .pill-btn.accent-outline {
   background: rgba(45, 115, 214, 0.14);
   color: var(--accent);
@@ -1157,7 +1391,7 @@ body.theme-itunes .it-status-group {
 body.theme-itunes .it-bevel-btn {
   height: 22px;
   min-width: 28px;
-  padding: 0 8px;
+  padding: 0 9px;
   border-radius: 4px;
   border: 1px solid var(--metal-btn-border);
   background: var(--metal-btn-bg);
@@ -1170,9 +1404,13 @@ body.theme-itunes .it-bevel-btn {
   justify-content: center;
   gap: 4px;
   cursor: pointer;
+  position: relative;
+  transition: background 100ms ease, filter 100ms ease, transform 80ms ease-out;
 }
-body.theme-itunes .it-bevel-btn:hover { background: var(--metal-btn-hover); }
-body.theme-itunes .it-bevel-btn:active { background: var(--metal-btn-active); }
+body.theme-itunes .it-bevel-btn::after { content: ''; position: absolute; inset: -6px -3px; }
+body.theme-itunes .it-bevel-btn:hover { background: var(--metal-btn-hover); filter: brightness(1.04); }
+body.theme-itunes .it-bevel-btn.is-pressed,
+body.theme-itunes .it-bevel-btn:active { background: var(--metal-btn-active); transform: translateY(1px) scale(0.95); }
 body.theme-itunes .it-bevel-btn.active {
   background: var(--aqua-select);
   border-color: var(--aqua-select-border);
@@ -1196,17 +1434,22 @@ body.theme-itunes.dark-mode .it-bevel-btn.it-sprite-btn { filter: brightness(0.5
 body.theme-itunes.dark-mode .it-bevel-btn.it-sprite-btn:hover { filter: brightness(0.65) contrast(1.2); }
 
 body.theme-itunes #it-btn-add-pl { background-image: url("../icons/itunes4/btn-add-norm.png"); }
-body.theme-itunes #it-btn-add-pl:active { background-image: url("../icons/itunes4/btn-add-press.png"); }
+body.theme-itunes #it-btn-add-pl:active,
+body.theme-itunes #it-btn-add-pl.is-pressed { background-image: url("../icons/itunes4/btn-add-press.png"); }
 body.theme-itunes #it-btn-shuffle { background-image: url("../icons/itunes4/btn-shuffle-norm.png"); }
-body.theme-itunes #it-btn-shuffle:active { background-image: url("../icons/itunes4/btn-shuffle-press.png"); }
+body.theme-itunes #it-btn-shuffle:active,
+body.theme-itunes #it-btn-shuffle.is-pressed { background-image: url("../icons/itunes4/btn-shuffle-press.png"); }
 body.theme-itunes #it-btn-shuffle.active { background-image: url("../icons/itunes4/btn-shuffle-on.png"); }
 body.theme-itunes #it-btn-repeat { background-image: url("../icons/itunes4/btn-repeat-norm.png"); }
-body.theme-itunes #it-btn-repeat:active { background-image: url("../icons/itunes4/btn-repeat-press.png"); }
+body.theme-itunes #it-btn-repeat:active,
+body.theme-itunes #it-btn-repeat.is-pressed { background-image: url("../icons/itunes4/btn-repeat-press.png"); }
 body.theme-itunes #it-btn-repeat.active { background-image: url("../icons/itunes4/btn-repeat-on.png"); }
 body.theme-itunes #it-btn-lyrics { background-image: url("../icons/itunes4/btn-art-norm.png"); }
-body.theme-itunes #it-btn-lyrics:active { background-image: url("../icons/itunes4/btn-art-press.png"); }
+body.theme-itunes #it-btn-lyrics:active,
+body.theme-itunes #it-btn-lyrics.is-pressed { background-image: url("../icons/itunes4/btn-art-press.png"); }
 body.theme-itunes #it-btn-expand { background-image: url("../icons/itunes4/btn-visual-norm.png"); }
-body.theme-itunes #it-btn-expand:active { background-image: url("../icons/itunes4/btn-visual-press.png"); }
+body.theme-itunes #it-btn-expand:active,
+body.theme-itunes #it-btn-expand.is-pressed { background-image: url("../icons/itunes4/btn-visual-press.png"); }
 body.theme-itunes #it-btn-expand.active { background-image: url("../icons/itunes4/btn-visual-on.png"); }
 body.theme-itunes.dark-mode #it-btn-shuffle.active,
 body.theme-itunes.dark-mode #it-btn-repeat.active,
@@ -1269,7 +1512,8 @@ body.theme-itunes .tenor-thumb-btn:hover {
 body.theme-itunes .tenor-thumb-btn.active {
   border-color: var(--accent);
 }
-body.theme-itunes .folder-chip {
+body.theme-itunes .folder-chip,
+body.theme-itunes .share-preview-card {
   background: var(--zebra-even);
   border: 1px solid var(--border-glass);
   color: var(--text-primary);
@@ -1342,17 +1586,27 @@ body.theme-itunes .fs-tab.active {
   color: #ffffff;
   box-shadow: none;
 }
+body.theme-itunes #fs-btn-automix,
+body.theme-itunes #fs-btn-share,
 body.theme-itunes #fs-btn-customize,
 body.theme-itunes #fs-btn-close {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: #ffffff;
   border-radius: 99px;
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
+body.theme-itunes #fs-btn-automix:hover,
+body.theme-itunes #fs-btn-share:hover,
 body.theme-itunes #fs-btn-customize:hover,
 body.theme-itunes #fs-btn-close:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+body.theme-itunes #fs-btn-automix.active {
+  background: rgba(76, 142, 240, 0.34);
+  border-color: rgba(120, 178, 255, 0.65);
+  box-shadow: 0 0 14px rgba(76, 142, 240, 0.35);
 }
 body.theme-itunes #fs-btn-close {
   width: 28px;
@@ -1443,30 +1697,40 @@ body.theme-itunes .fs-transport {
   gap: 16px;
 }
 body.theme-itunes .fullscreen-overlay .icon-btn.large {
-  width: 36px;
-  height: 36px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: #ffffff;
-  font-size: 14px;
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 body.theme-itunes .fullscreen-overlay .icon-btn.large:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.32);
+  transform: scale(1.06);
+}
+body.theme-itunes .fullscreen-overlay .icon-btn.large.is-pressed,
+body.theme-itunes .fullscreen-overlay .icon-btn.large:active {
+  transform: scale(0.91);
 }
 body.theme-itunes .fullscreen-overlay .play-circle-btn.large {
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
-  background: #ffffff;
-  border: none;
-  color: #08080a;
-  font-size: 17px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(180deg, #ffffff 0%, #eaecef 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  color: #0b0b0e;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), inset 0 1px 0 #ffffff;
 }
 body.theme-itunes .fullscreen-overlay .play-circle-btn.large:hover {
-  background: rgba(255, 255, 255, 0.9);
+  background: #ffffff;
+  transform: scale(1.06);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56), 0 0 18px rgba(255, 255, 255, 0.2);
+}
+body.theme-itunes .fullscreen-overlay .play-circle-btn.large.is-pressed,
+body.theme-itunes .fullscreen-overlay .play-circle-btn.large:active {
+  transform: scale(0.92);
 }
 
 body.theme-itunes .fs-lyrics-col {
@@ -1521,7 +1785,12 @@ body.mini-player-mode .nav-arrows,
 body.mini-player-mode .titlebar-center,
 body.mini-player-mode #btn-account-pill,
 body.mini-player-mode #btn-open-apple-web,
-body.mini-player-mode #btn-np-animate {
+body.mini-player-mode #btn-np-animate,
+body.mini-player-mode #btn-shuffle,
+body.mini-player-mode #btn-repeat,
+body.mini-player-mode #btn-automix,
+body.mini-player-mode #btn-open-lyrics,
+body.mini-player-mode #btn-fullscreen {
   display: none !important;
 }
 
@@ -1533,7 +1802,7 @@ body.theme-itunes.mini-player-mode .chrome-band,
 body.theme-modern.mini-player-mode .chrome-band {
   height: 100vh;
   display: grid;
-  grid-template-columns: 224px minmax(200px, 1fr);
+  grid-template-columns: 220px minmax(180px, 1fr);
   grid-template-rows: 22px 1fr;
   align-items: center;
   background-image: var(--metal-grain, none), var(--metal-sheen, none), var(--metal-base, linear-gradient(180deg, #272a32, #181a20));
@@ -1541,14 +1810,36 @@ body.theme-modern.mini-player-mode .chrome-band {
   border-bottom: 1px solid var(--metal-border, rgba(0,0,0,0.45));
   color: var(--metal-text, #f0f2f7);
 }
+body.theme-modern.light-mode.mini-player-mode:not(.has-wmp-skin):not(.has-color-theme) .chrome-band {
+  background-image: none;
+  background: linear-gradient(180deg, #f3f5f9 0%, #e2e6ee 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.18);
+  color: #14171f;
+}
+body.theme-modern.has-color-theme.mini-player-mode .chrome-band {
+  background: var(--color-theme-chrome);
+}
 
 body.theme-modern.mini-player-mode .titlebar,
 body.theme-modern.mini-player-mode .titlebar-left,
 body.theme-modern.mini-player-mode .titlebar-right,
-body.theme-modern.mini-player-mode .player-bar,
 body.theme-modern.mini-player-mode .player-center,
 body.theme-modern.mini-player-mode .player-right {
   display: contents;
+}
+body.theme-modern.mini-player-mode .player-bar {
+  display: contents;
+  position: static;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
 body.mini-player-mode .itunes-drag-bar {
@@ -1605,48 +1896,113 @@ body.theme-modern.mini-player-mode .titlebar-actions {
   display: flex;
   gap: 5px;
 }
+body.theme-modern.mini-player-mode .titlebar-actions .pill-btn {
+  padding: 2px 9px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
 body.mini-player-mode .transport-row {
   grid-column: 1;
   grid-row: 2;
   justify-self: start;
   align-self: center;
+  position: relative;
+  z-index: 3;
   margin-left: 8px;
-  gap: 5px;
+  gap: 4px;
 }
 body.theme-itunes.mini-player-mode .transport-row {
   gap: 0;
+}
+body.theme-modern.mini-player-mode .transport-btn {
+  width: 30px;
+  height: 30px;
+}
+body.theme-modern.mini-player-mode .play-circle-btn {
+  width: 34px;
+  height: 34px;
 }
 body.mini-player-mode .volume-wrap {
   grid-column: 1;
   grid-row: 2;
   justify-self: end;
   align-self: center;
-  margin-right: 8px;
+  position: relative;
+  z-index: 4;
+  margin-right: 6px;
+  gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
 }
 body.mini-player-mode .fluid-scrubber.vol {
   flex: 0 0 64px;
+  width: 64px;
+  min-width: 64px;
+  -webkit-app-region: no-drag;
+}
+body.theme-modern.mini-player-mode .fluid-scrubber.vol .scrubber-thumb {
+  transform: translate(-50%, -50%) scale(1);
+  z-index: 2;
 }
 body.mini-player-mode .itunes-lcd-backdrop {
+  display: flex;
   grid-column: 2;
   grid-row: 2;
   align-self: stretch;
   justify-self: stretch;
+  min-width: 0;
   margin: 6px 10px 10px 4px;
   border-radius: 8px;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+}
+body.theme-modern.mini-player-mode:not(.has-wmp-skin) .itunes-lcd-backdrop {
+  background: rgba(12, 13, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+body.theme-modern.light-mode.mini-player-mode:not(.has-wmp-skin) .itunes-lcd-backdrop {
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+body.theme-modern.mini-player-mode .lcd-idle-apple {
+  display: none;
 }
 body.mini-player-mode .player-track {
   grid-column: 2;
   grid-row: 2;
   align-self: start;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   margin: 12px 18px 0 12px;
   z-index: 2;
+}
+body.theme-modern.mini-player-mode .mini-cover-slot {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
 }
 body.mini-player-mode .scrubber-row {
   grid-column: 2;
   grid-row: 2;
   align-self: end;
+  min-width: 0;
+  max-width: none;
+  width: auto;
   margin: 0 18px 16px 12px;
   z-index: 2;
+}
+@media (max-width: 490px) {
+  body.mini-player-mode .brand-pill .rust-badge {
+    display: none;
+  }
+  body.mini-player-mode .brand-pill {
+    font-size: 0.72rem;
+  }
 }
 
 /* ============================================================================
@@ -2210,23 +2566,31 @@ body.theme-modern:not(.light-mode) .it-ctx-sep {
 /* ============================================================================
    macOS Platform Chrome Override (2003 Aqua Traffic Lights on Left)
    ============================================================================ */
+body.platform-mac .win-controls {
+  gap: 7px;
+  flex-direction: row;
+}
 body.theme-itunes.platform-mac .win-controls {
   grid-column: 1;
   grid-row: 1;
   justify-self: start;
   margin-left: 11px;
   margin-right: 0;
-  gap: 7px;
-  flex-direction: row-reverse;
 }
+body.platform-mac .win-btn.win-close { order: 1; }
+body.platform-mac .win-btn.win-min { order: 2; }
+body.platform-mac .win-btn.win-max { order: 3; }
+
 body.theme-itunes.platform-mac .titlebar-actions {
   grid-column: 3;
   grid-row: 1;
   justify-self: end;
   margin-right: 10px;
   margin-left: 0;
+  min-width: 0;
+  max-width: 100%;
 }
-body.theme-itunes.platform-mac .win-btn {
+body.platform-mac .win-btn {
   width: 13px;
   height: 13px;
   border-radius: 50%;
@@ -2239,24 +2603,35 @@ body.theme-itunes.platform-mac .win-btn {
   font-weight: 800;
   line-height: 1;
 }
-body.theme-itunes.platform-mac.dark-mode .win-btn {
-  filter: none;
+body.platform-mac .win-btn:hover,
+body.platform-mac .win-btn.is-pressed,
+body.platform-mac .win-btn:active {
+  background-position: center;
 }
-body.theme-itunes.platform-mac .win-btn .win-glyph {
+body.theme-itunes.platform-mac.dark-mode .win-btn,
+body.theme-modern.platform-mac .win-btn {
+  filter: none;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+body.platform-mac .win-btn .win-glyph {
   display: inline;
   opacity: 0;
   transition: opacity 100ms ease;
 }
-body.theme-itunes.platform-mac .win-controls:hover .win-glyph {
+body.platform-mac .win-controls:hover .win-glyph {
   opacity: 1;
 }
-body.theme-itunes.platform-mac .win-btn.win-close {
+body.platform-mac .win-btn.win-close {
   background-image: radial-gradient(circle at 50% 28%, #ff9992 0%, #ef4e45 55%, #c72821 100%);
 }
-body.theme-itunes.platform-mac .win-btn.win-min {
+body.platform-mac .win-btn.win-close:hover {
+  background-image: radial-gradient(circle at 50% 28%, #ff9992 0%, #ef4e45 55%, #c72821 100%);
+  color: rgba(0, 0, 0, 0.72);
+}
+body.platform-mac .win-btn.win-min {
   background-image: radial-gradient(circle at 50% 28%, #ffe799 0%, #f3b532 55%, #cf8f12 100%);
 }
-body.theme-itunes.platform-mac .win-btn.win-max {
+body.platform-mac .win-btn.win-max {
   background-image: radial-gradient(circle at 50% 28%, #9cf295 0%, #4dc449 55%, #2a9727 100%);
 }
 body.theme-itunes.platform-mac.mini-player-mode .win-controls {
@@ -2270,6 +2645,1140 @@ body.theme-itunes.platform-mac.mini-player-mode .titlebar-actions {
   justify-self: end;
   margin-right: 8px;
   margin-left: 0;
+}
+
+/* ============================================================================
+   Discord Color Themes Integration for Classic iTunes 4
+   ============================================================================ */
+body.theme-itunes.has-color-theme {
+  background: var(--color-theme-bg);
+}
+body.theme-itunes.has-color-theme .chrome-band {
+  background-image: var(--metal-grain), var(--metal-sheen), var(--color-theme-chrome);
+  background-size: auto, auto, cover;
+  background-position: 0 0, 0 0, center;
+  background-blend-mode: normal;
+}
+body.theme-itunes.has-color-theme .sidebar {
+  background: var(--color-theme-sidebar);
+}
+body.theme-itunes.has-color-theme .main-content {
+  background: var(--color-theme-canvas);
+}
+body.theme-itunes.has-color-theme .itunes-subbar {
+  background: var(--color-theme-chrome);
+}
+body.theme-itunes.has-color-theme .itunes-statusbar {
+  background-image: var(--metal-grain), var(--metal-sheen), var(--color-theme-chrome);
+}
+body.theme-itunes.has-color-theme .track-row {
+  background: transparent;
+}
+body.theme-itunes.has-color-theme .track-row:nth-child(even) {
+  background: rgba(128, 138, 160, 0.08);
+}
+body.theme-itunes.has-color-theme.dark-mode .track-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.045);
+}
+body.theme-itunes.has-color-theme .settings-panel,
+body.theme-itunes.has-color-theme .store-panel-bg {
+  background: var(--color-theme-panel);
+}
+body.theme-itunes.has-color-theme .color-swatch-btn {
+  border-color: rgba(128, 138, 155, 0.42);
+}
+body.theme-itunes.has-color-theme .custom-gradient-bar {
+  background: rgba(128, 138, 155, 0.1);
+}
+body.theme-itunes .theme-preset-card {
+  background: var(--zebra-even);
+  color: var(--text-primary);
+  border-color: var(--border-glass);
+}
+body.theme-itunes .theme-preset-card:hover {
+  background: var(--zebra-hover);
+}
+body.theme-itunes:not(.dark-mode):not(.has-wmp-skin) .theme-preset-thumb:not(.is-modern),
+body.theme-modern.light-mode:not(.has-wmp-skin) .theme-preset-thumb:not(.is-modern) {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+/* ============================================================================
+   Full-Window Legacy Media Player Themes (12 Complete Cohesive Themes)
+   ============================================================================ */
+
+/* Light vs Dark Theme Polarity Tokens (resilient even if Dark Mode is toggled) */
+body.has-wmp-skin[data-wmp-skin="classic"],
+body.has-wmp-skin[data-wmp-skin="miniplayer"],
+body.has-wmp-skin[data-wmp-skin="roundlet"] {
+  --wmp-btn-ink: #ffffff;
+  --text-muted: #5b6372;
+  --border-glass: color-mix(in srgb, var(--wmp-border) 38%, transparent);
+  --material-card: rgba(255, 255, 255, 0.86);
+  --material-card-hover: #ffffff;
+  --store-panel-bg: color-mix(in srgb, var(--wmp-canvas-bg) 92%, #ffffff);
+  --store-panel-border: color-mix(in srgb, var(--wmp-border) 55%, transparent);
+  --modal-surface: #f4f6fa;
+  --input-surface: #ffffff;
+  --input-border: color-mix(in srgb, var(--wmp-border) 68%, transparent);
+  --toast-bg: rgba(248, 250, 253, 0.97);
+  --zebra-odd: var(--wmp-canvas-bg);
+  --zebra-even: color-mix(in srgb, var(--wmp-sidebar-bg) 65%, var(--wmp-canvas-bg));
+  --zebra-hover: color-mix(in srgb, var(--accent) 13%, var(--wmp-canvas-bg));
+  --metal-btn-bg: linear-gradient(180deg, #f8f9fa 0%, #d8dade 52%, #c2c5ca 100%);
+  --metal-btn-hover: linear-gradient(180deg, #ffffff 0%, #e4e6e9 55%, #cfd2d7 100%);
+  --metal-btn-active: linear-gradient(180deg, #b8bbc0 0%, #cfd2d6 100%);
+  --metal-btn-border: #686b70;
+  --metal-highlight: rgba(255, 255, 255, 0.72);
+  --metal-muted: color-mix(in srgb, var(--metal-text) 74%, transparent);
+  --source-border: var(--wmp-border);
+  --store-subbar-bg: linear-gradient(180deg, color-mix(in srgb, var(--wmp-sidebar-bg) 86%, #ffffff), var(--wmp-sidebar-bg));
+  --store-header-bg: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #000000), color-mix(in srgb, var(--accent) 76%, #000000));
+  --aqua-select: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #000000), color-mix(in srgb, var(--accent) 76%, #000000));
+  --aqua-select-border: var(--wmp-border);
+}
+
+body.has-wmp-skin[data-wmp-skin="atomic"],
+body.has-wmp-skin[data-wmp-skin="bluesky"],
+body.has-wmp-skin[data-wmp-skin="compact"],
+body.has-wmp-skin[data-wmp-skin="headspace"],
+body.has-wmp-skin[data-wmp-skin="optik"],
+body.has-wmp-skin[data-wmp-skin="radio"],
+body.has-wmp-skin[data-wmp-skin="rusty"],
+body.has-wmp-skin[data-wmp-skin="toothy"],
+body.has-wmp-skin[data-wmp-skin="wmp7"] {
+  --wmp-btn-ink: #08120c;
+  --text-muted: color-mix(in srgb, var(--text-secondary) 76%, transparent);
+  --border-glass: color-mix(in srgb, var(--wmp-border) 55%, rgba(255, 255, 255, 0.12));
+  --material-card: color-mix(in srgb, var(--wmp-sidebar-bg) 84%, rgba(255, 255, 255, 0.05));
+  --material-card-hover: color-mix(in srgb, var(--wmp-sidebar-bg) 74%, rgba(255, 255, 255, 0.12));
+  --store-panel-bg: color-mix(in srgb, var(--wmp-sidebar-bg) 86%, var(--wmp-canvas-bg));
+  --store-panel-border: var(--wmp-border);
+  --modal-surface: color-mix(in srgb, var(--wmp-sidebar-bg) 94%, #0d0f14);
+  --input-surface: color-mix(in srgb, var(--wmp-canvas-bg) 88%, #000000);
+  --input-border: color-mix(in srgb, var(--wmp-border) 82%, rgba(255, 255, 255, 0.2));
+  --toast-bg: color-mix(in srgb, var(--wmp-sidebar-bg) 95%, #000000);
+  --zebra-odd: transparent;
+  --zebra-even: rgba(255, 255, 255, 0.04);
+  --zebra-hover: color-mix(in srgb, var(--accent) 16%, rgba(255, 255, 255, 0.06));
+  --metal-btn-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+  --metal-btn-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.11) 100%);
+  --metal-btn-active: linear-gradient(180deg, rgba(0, 0, 0, 0.3) 0%, rgba(255, 255, 255, 0.08) 100%);
+  --metal-btn-border: color-mix(in srgb, var(--wmp-border) 75%, rgba(255, 255, 255, 0.22));
+  --metal-highlight: rgba(255, 255, 255, 0.16);
+  --metal-muted: color-mix(in srgb, var(--metal-text) 78%, transparent);
+  --source-border: var(--wmp-border);
+  --store-subbar-bg: linear-gradient(180deg, color-mix(in srgb, var(--wmp-sidebar-bg) 82%, rgba(255, 255, 255, 0.06)), var(--wmp-canvas-bg));
+  --store-header-bg: linear-gradient(180deg, color-mix(in srgb, var(--wmp-border) 48%, var(--wmp-sidebar-bg)), color-mix(in srgb, var(--wmp-border) 28%, var(--wmp-canvas-bg)));
+  --aqua-select: linear-gradient(180deg, color-mix(in srgb, var(--accent) 42%, var(--wmp-sidebar-bg)), color-mix(in srgb, var(--accent) 26%, var(--wmp-canvas-bg)));
+  --aqua-select-border: var(--accent);
+}
+body.has-wmp-skin[data-wmp-skin="bluesky"],
+body.has-wmp-skin[data-wmp-skin="wmp7"] {
+  --wmp-btn-ink: #ffffff;
+}
+body.has-wmp-skin[data-wmp-skin="optik"] {
+  --wmp-btn-ink: #071124;
+}
+
+/* Shared Shell Surfaces (both Classic iTunes & Modern Liquid Glass) */
+body.has-wmp-skin {
+  background: var(--wmp-canvas-bg);
+  color: var(--text-primary);
+}
+body.has-wmp-skin .chrome-band {
+  background-image: var(--wmp-chrome-bg) !important;
+  background-size: auto !important;
+  background-position: top left !important;
+  background-repeat: repeat !important;
+  background-blend-mode: normal !important;
+  border-bottom-color: var(--wmp-border) !important;
+}
+body.has-wmp-skin .itunes-statusbar,
+body.has-wmp-skin .itunes-subbar {
+  background-image: var(--wmp-chrome-bg) !important;
+  background: var(--wmp-chrome-bg) !important;
+  border-color: var(--wmp-border) !important;
+}
+body.has-wmp-skin .it-scope-tab {
+  color: var(--metal-text);
+}
+body.has-wmp-skin .it-scope-tab:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+body.has-wmp-skin .it-scope-tab.active {
+  background: var(--metal-btn-active);
+  border-color: var(--metal-btn-border);
+  color: var(--metal-text);
+}
+body.has-wmp-skin .it-bevel-btn,
+body.has-wmp-skin .it-sub-pill {
+  background: var(--metal-btn-bg);
+  border-color: var(--metal-btn-border);
+  color: var(--metal-text);
+}
+body.has-wmp-skin .it-bevel-btn:hover,
+body.has-wmp-skin .it-sub-pill:hover {
+  background: var(--metal-btn-hover);
+}
+body.has-wmp-skin .it-bevel-btn.active,
+body.has-wmp-skin .it-sub-pill.active {
+  background: var(--aqua-select);
+  border-color: var(--aqua-select-border);
+  color: #ffffff;
+}
+body.has-wmp-skin .sidebar {
+  background: var(--wmp-sidebar-bg) !important;
+  border-right-color: var(--wmp-border) !important;
+}
+body.has-wmp-skin .main-content {
+  background: var(--wmp-canvas-bg) !important;
+}
+body.has-wmp-skin .ambient-backdrop {
+  background: var(--wmp-canvas-bg) !important;
+}
+body.theme-modern.has-wmp-skin .ambient-orb {
+  opacity: 0.14;
+}
+
+/* Theme-Aware Scrollbars across All 12 Themes */
+body.has-wmp-skin[data-wmp-skin="classic"] ::-webkit-scrollbar-track,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] ::-webkit-scrollbar-track,
+body.has-wmp-skin[data-wmp-skin="roundlet"] ::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--wmp-sidebar-bg) 82%, #e6eaf2);
+  border-left: 1px solid var(--border-glass);
+}
+body.has-wmp-skin[data-wmp-skin="classic"] ::-webkit-scrollbar-thumb {
+  background: #d4d0c8;
+  border-radius: 0;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #404040;
+  border-bottom: 2px solid #404040;
+  box-shadow: none;
+}
+body.has-wmp-skin[data-wmp-skin="miniplayer"] ::-webkit-scrollbar-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] ::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 46%, #ffffff), color-mix(in srgb, var(--accent) 72%, #d8e4f8));
+  border: 1px solid color-mix(in srgb, var(--accent) 68%, #47597c);
+  border-radius: 99px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+body.has-wmp-skin[data-wmp-skin="atomic"] ::-webkit-scrollbar-track,
+body.has-wmp-skin[data-wmp-skin="bluesky"] ::-webkit-scrollbar-track,
+body.has-wmp-skin[data-wmp-skin="compact"] ::-webkit-scrollbar-track,
+body.has-wmp-skin[data-wmp-skin="headspace"] ::-webkit-scrollbar-track,
+body.has-wmp-skin[data-wmp-skin="optik"] ::-webkit-scrollbar-track,
+body.has-wmp-skin[data-wmp-skin="radio"] ::-webkit-scrollbar-track,
+body.has-wmp-skin[data-wmp-skin="rusty"] ::-webkit-scrollbar-track,
+body.has-wmp-skin[data-wmp-skin="toothy"] ::-webkit-scrollbar-track,
+body.has-wmp-skin[data-wmp-skin="wmp7"] ::-webkit-scrollbar-track {
+  background: var(--wmp-canvas-bg);
+  border-left: 1px solid var(--border-glass);
+}
+body.has-wmp-skin[data-wmp-skin="atomic"] ::-webkit-scrollbar-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] ::-webkit-scrollbar-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] ::-webkit-scrollbar-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] ::-webkit-scrollbar-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] ::-webkit-scrollbar-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] ::-webkit-scrollbar-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] ::-webkit-scrollbar-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] ::-webkit-scrollbar-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] ::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 26%, var(--wmp-sidebar-bg)), color-mix(in srgb, var(--wmp-border) 80%, #10141c));
+  border: 1px solid var(--wmp-border);
+  border-radius: 99px;
+  box-shadow: none;
+}
+body.has-wmp-skin[data-wmp-skin="atomic"] ::-webkit-scrollbar-thumb:hover,
+body.has-wmp-skin[data-wmp-skin="bluesky"] ::-webkit-scrollbar-thumb:hover,
+body.has-wmp-skin[data-wmp-skin="compact"] ::-webkit-scrollbar-thumb:hover,
+body.has-wmp-skin[data-wmp-skin="headspace"] ::-webkit-scrollbar-thumb:hover,
+body.has-wmp-skin[data-wmp-skin="optik"] ::-webkit-scrollbar-thumb:hover,
+body.has-wmp-skin[data-wmp-skin="radio"] ::-webkit-scrollbar-thumb:hover,
+body.has-wmp-skin[data-wmp-skin="rusty"] ::-webkit-scrollbar-thumb:hover,
+body.has-wmp-skin[data-wmp-skin="toothy"] ::-webkit-scrollbar-thumb:hover,
+body.has-wmp-skin[data-wmp-skin="wmp7"] ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 44%, var(--wmp-sidebar-bg));
+}
+
+/* LCD Readout (Classic iTunes + Modern Mini Player where LCD is visible) */
+body.theme-itunes.has-wmp-skin .itunes-lcd-backdrop,
+body.mini-player-mode.has-wmp-skin .itunes-lcd-backdrop {
+  background: var(--wmp-lcd-bg) !important;
+  border: 1px solid var(--wmp-border) !important;
+  border-image: none !important;
+  border-radius: 5px !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45) !important;
+}
+body.theme-itunes.has-wmp-skin .np-title,
+body.theme-itunes.has-wmp-skin .lcd-idle-apple,
+body.mini-player-mode.has-wmp-skin .np-title,
+body.mini-player-mode.has-wmp-skin .lcd-idle-apple {
+  color: var(--wmp-lcd-text) !important;
+}
+body.theme-itunes.has-wmp-skin .np-artist,
+body.theme-itunes.has-wmp-skin .scrubber-row .time-label,
+body.mini-player-mode.has-wmp-skin .np-artist,
+body.mini-player-mode.has-wmp-skin .scrubber-row .time-label {
+  color: var(--wmp-lcd-muted) !important;
+}
+body.theme-itunes.has-wmp-skin #btn-np-fav,
+body.theme-itunes.has-wmp-skin #btn-np-share,
+body.mini-player-mode.has-wmp-skin #btn-np-fav,
+body.mini-player-mode.has-wmp-skin #btn-np-share {
+  color: var(--wmp-lcd-muted) !important;
+}
+body.theme-itunes.has-wmp-skin #btn-np-fav:hover,
+body.theme-itunes.has-wmp-skin #btn-np-share:hover,
+body.mini-player-mode.has-wmp-skin #btn-np-fav:hover,
+body.mini-player-mode.has-wmp-skin #btn-np-share:hover {
+  color: var(--wmp-lcd-text) !important;
+  background: color-mix(in srgb, var(--wmp-lcd-text) 16%, transparent) !important;
+}
+body.theme-itunes.has-wmp-skin .scrubber-row .scrubber-track,
+body.mini-player-mode.has-wmp-skin .scrubber-row .scrubber-track {
+  background: color-mix(in srgb, var(--wmp-lcd-muted) 32%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--wmp-lcd-muted) 45%, transparent) !important;
+}
+body.theme-itunes.has-wmp-skin .scrubber-row .scrubber-fill,
+body.mini-player-mode.has-wmp-skin .scrubber-row .scrubber-fill {
+  background: var(--wmp-lcd-text) !important;
+}
+body.theme-itunes.has-wmp-skin .scrubber-row .scrubber-thumb,
+body.mini-player-mode.has-wmp-skin .scrubber-row .scrubber-thumb {
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 1px !important;
+  background: var(--wmp-lcd-text) !important;
+  box-shadow: none !important;
+  transform: translate(-50%, -50%) rotate(45deg) scale(1);
+}
+body.theme-itunes.has-wmp-skin .scrubber-row .fluid-scrubber:hover .scrubber-thumb,
+body.theme-itunes.has-wmp-skin .scrubber-row .fluid-scrubber.is-scrubbing .scrubber-thumb,
+body.mini-player-mode.has-wmp-skin .scrubber-row .fluid-scrubber:hover .scrubber-thumb,
+body.mini-player-mode.has-wmp-skin .scrubber-row .fluid-scrubber.is-scrubbing .scrubber-thumb {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.22);
+}
+
+/* Idle Apple Logo inside LCD: dark-LCD skins invert, light-LCD skins (Radio/Toothy) stay dark */
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .lcd-apple-img,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="miniplayer"] .lcd-apple-img,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="roundlet"] .lcd-apple-img {
+  filter: invert(0.92) brightness(1.06);
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="radio"] .lcd-apple-img,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] .lcd-apple-img {
+  filter: none !important;
+}
+
+/* Classic iTunes Sprite Filters Matched to Skin Light/Dark Polarity */
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .win-btn,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="miniplayer"] .win-btn,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="roundlet"] .win-btn,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .it-vol-icon,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="miniplayer"] .it-vol-icon,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="roundlet"] .it-vol-icon,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .it-bevel-btn.it-sprite-btn,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="miniplayer"] .it-bevel-btn.it-sprite-btn,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="roundlet"] .it-bevel-btn.it-sprite-btn,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .itunes-search-lens,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="miniplayer"] .itunes-search-lens,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="roundlet"] .itunes-search-lens,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .iris-sphere,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="miniplayer"] .iris-sphere,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="roundlet"] .iris-sphere,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .transport-row,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="miniplayer"] .transport-row,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="roundlet"] .transport-row {
+  filter: none;
+}
+
+body.theme-itunes.has-wmp-skin[data-wmp-skin="atomic"] .brand-pill,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="bluesky"] .brand-pill,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="compact"] .brand-pill,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="headspace"] .brand-pill,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="optik"] .brand-pill,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="radio"] .brand-pill,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="rusty"] .brand-pill,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] .brand-pill,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="wmp7"] .brand-pill,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="atomic"] .itunes-caption,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="bluesky"] .itunes-caption,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="compact"] .itunes-caption,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="headspace"] .itunes-caption,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="optik"] .itunes-caption,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="radio"] .itunes-caption,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="rusty"] .itunes-caption,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] .itunes-caption,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="wmp7"] .itunes-caption,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="atomic"] .it-status-readout,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="bluesky"] .it-status-readout,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="compact"] .it-status-readout,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="headspace"] .it-status-readout,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="optik"] .it-status-readout,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="radio"] .it-status-readout,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="rusty"] .it-status-readout,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] .it-status-readout,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="wmp7"] .it-status-readout {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+/* Classic iTunes Nav Items, Track Rows, Section Headers, Cards, Inputs & Statusbar */
+body.theme-itunes.has-wmp-skin .nav-item {
+  color: var(--text-primary);
+}
+body.theme-itunes.has-wmp-skin .nav-item:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text-primary);
+}
+body.theme-itunes.has-wmp-skin .nav-item.active {
+  background: var(--aqua-select) !important;
+  color: #ffffff !important;
+  box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px var(--aqua-select-border) !important;
+}
+body.theme-itunes.has-wmp-skin .nav-item.active .nav-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+body.theme-itunes.has-wmp-skin .sidebar-footer {
+  border-top-color: var(--border-glass);
+}
+body.theme-itunes.has-wmp-skin .sidebar-action-btn {
+  background: var(--metal-btn-bg);
+  border-color: var(--metal-btn-border);
+  color: var(--metal-text);
+}
+body.theme-itunes.has-wmp-skin .sidebar-action-btn:hover {
+  background: var(--metal-btn-hover);
+}
+body.theme-itunes.has-wmp-skin .sidebar-action-btn.accent {
+  background: var(--aqua-select);
+  border-color: var(--aqua-select-border);
+  color: #ffffff;
+}
+body.theme-itunes.has-wmp-skin .section-header {
+  background: var(--store-header-bg);
+  border-color: var(--aqua-select-border);
+}
+body.theme-itunes.has-wmp-skin .hero-banner {
+  background: var(--store-subbar-bg);
+  border-color: var(--store-panel-border);
+}
+body.theme-itunes.has-wmp-skin .hero-eyebrow {
+  color: var(--accent);
+}
+body.has-wmp-skin .cover-frame {
+  background: var(--material-card);
+  border-color: var(--border-glass);
+}
+body.theme-itunes.has-wmp-skin .media-card {
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+body.theme-itunes.has-wmp-skin .media-card:hover {
+  background: var(--zebra-hover);
+  border-color: var(--border-glass);
+}
+body.theme-itunes.has-wmp-skin .track-list {
+  border-color: var(--border-glass);
+}
+body.theme-itunes.has-wmp-skin .track-row {
+  background: var(--zebra-odd);
+  border-bottom-color: color-mix(in srgb, var(--wmp-border) 24%, transparent);
+}
+body.theme-itunes.has-wmp-skin .track-row:nth-child(even) {
+  background: var(--zebra-even);
+}
+body.theme-itunes.has-wmp-skin .track-row:hover {
+  background: var(--zebra-hover);
+}
+body.theme-itunes.has-wmp-skin .track-row.playing {
+  background: var(--aqua-select) !important;
+  color: #ffffff !important;
+}
+body.theme-itunes.has-wmp-skin .track-row.playing .icon-btn,
+body.theme-itunes.has-wmp-skin .track-row.playing .pill-btn {
+  color: #ffffff;
+}
+body.theme-itunes.has-wmp-skin .track-source-pill {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text-secondary);
+}
+body.theme-itunes.has-wmp-skin .search-box {
+  background: var(--input-surface);
+  border-image: none;
+  border: 1px solid var(--input-border);
+  border-radius: 99px;
+  height: auto;
+  padding: 3px 10px;
+  color: var(--text-primary);
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .search-box {
+  border-radius: 0;
+  border-top: 2px solid #808080;
+  border-left: 2px solid #808080;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .sidebar-source-bar,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="miniplayer"] .sidebar-source-bar,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="roundlet"] .sidebar-source-bar {
+  background: var(--metal-btn-bg);
+  border-bottom-color: var(--wmp-border);
+  color: var(--metal-text);
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="atomic"] .sidebar-source-bar,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="bluesky"] .sidebar-source-bar,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="compact"] .sidebar-source-bar,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="headspace"] .sidebar-source-bar,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="optik"] .sidebar-source-bar,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="radio"] .sidebar-source-bar,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="rusty"] .sidebar-source-bar,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] .sidebar-source-bar,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="wmp7"] .sidebar-source-bar {
+  background: color-mix(in srgb, var(--wmp-sidebar-bg) 72%, #ffffff 10%);
+  border-bottom-color: var(--wmp-border);
+  color: var(--metal-text);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] ::-webkit-scrollbar-thumb,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] ::-webkit-scrollbar-thumb,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.22);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] ::-webkit-scrollbar-thumb:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] ::-webkit-scrollbar-thumb:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.36);
+}
+
+/* Modern Liquid Glass Theme: Titlebar, Floating Player Capsule, Nav, Track Rows & Controls */
+body.theme-modern.has-wmp-skin .titlebar,
+body.theme-modern.has-wmp-skin .player-bar {
+  background: var(--wmp-chrome-bg) !important;
+  border-color: var(--wmp-border) !important;
+  color: var(--metal-text) !important;
+}
+body.theme-modern.has-wmp-skin .titlebar .brand-pill,
+body.theme-modern.has-wmp-skin .titlebar .win-btn,
+body.theme-modern.has-wmp-skin .titlebar .nav-arrows .icon-btn,
+body.theme-modern.has-wmp-skin .player-bar .icon-btn {
+  color: var(--metal-text);
+}
+body.theme-modern.has-wmp-skin:not(.mini-player-mode) .player-bar .np-title {
+  color: var(--metal-text) !important;
+}
+body.theme-modern.has-wmp-skin:not(.mini-player-mode) .player-bar .np-artist,
+body.theme-modern.has-wmp-skin:not(.mini-player-mode) .player-bar .scrubber-row .time-label,
+body.theme-modern.has-wmp-skin .player-bar .volume-wrap,
+body.theme-modern.has-wmp-skin.mini-player-mode .chrome-band .volume-wrap {
+  color: color-mix(in srgb, var(--metal-text) 78%, transparent) !important;
+}
+body.theme-modern.has-wmp-skin:not(.mini-player-mode) .player-bar .scrubber-track,
+body.theme-modern.has-wmp-skin.mini-player-mode .chrome-band .volume-wrap .scrubber-track {
+  background: color-mix(in srgb, var(--metal-text) 24%, transparent);
+}
+body.theme-modern.has-wmp-skin:not(.mini-player-mode) .player-bar .scrubber-fill,
+body.theme-modern.has-wmp-skin:not(.mini-player-mode) .player-bar .scrubber-thumb,
+body.theme-modern.has-wmp-skin.mini-player-mode .chrome-band .volume-wrap .scrubber-fill,
+body.theme-modern.has-wmp-skin.mini-player-mode .chrome-band .volume-wrap .scrubber-thumb {
+  background: var(--metal-text);
+}
+
+/* Modern Theme: Light WMP Skins (Classic, Miniplayer, Roundlet) */
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .titlebar .win-btn:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .titlebar .win-btn:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .titlebar .win-btn:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .titlebar .icon-btn:hover:not(:disabled),
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .titlebar .icon-btn:hover:not(:disabled),
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .titlebar .icon-btn:hover:not(:disabled),
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .player-bar .icon-btn:hover:not(:disabled),
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .player-bar .icon-btn:hover:not(:disabled),
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .player-bar .icon-btn:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.11);
+  color: #0b0e14;
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .win-btn.close:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .win-btn.close:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .win-btn.close:hover {
+  background: #e81123;
+  color: #ffffff;
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .search-box,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .search-box,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .search-box {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: var(--wmp-border);
+  color: #14171f;
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .search-box input,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .search-box input,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .search-box input {
+  color: #14171f;
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .search-box input::placeholder,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .search-box input::placeholder,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .search-box input::placeholder {
+  color: #5b6372;
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .search-box kbd,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .search-box kbd,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .search-box kbd {
+  background: rgba(15, 23, 42, 0.1);
+  color: #384152;
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .titlebar .pill-btn.subtle,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .titlebar .pill-btn.subtle,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .titlebar .pill-btn.subtle,
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .player-bar .pill-btn.subtle,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .player-bar .pill-btn.subtle,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .player-bar .pill-btn.subtle {
+  background: rgba(255, 255, 255, 0.62);
+  border-color: var(--wmp-border);
+  color: var(--metal-text);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .pill-btn.subtle,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .pill-btn.subtle,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .pill-btn.subtle {
+  background: rgba(15, 23, 42, 0.07);
+  border-color: rgba(15, 23, 42, 0.18);
+  color: var(--text-primary);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .pill-btn.subtle:hover:not(:disabled),
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .pill-btn.subtle:hover:not(:disabled),
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .pill-btn.subtle:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.13);
+  border-color: rgba(15, 23, 42, 0.28);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .nav-item:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .nav-item:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .nav-item:hover {
+  background: rgba(15, 23, 42, 0.075);
+  color: var(--text-primary);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .nav-item.active,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .nav-item.active,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .nav-item.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .nav-badge,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .nav-badge,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .nav-badge,
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .mini-plus,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .mini-plus,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .mini-plus {
+  background: rgba(15, 23, 42, 0.09);
+  color: var(--text-primary);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .sidebar-footer,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .sidebar-footer,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .sidebar-footer {
+  border-top-color: rgba(15, 23, 42, 0.12);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .sidebar-action-btn,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .sidebar-action-btn,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .sidebar-action-btn {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.16);
+  color: var(--text-primary);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .sidebar-action-btn:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .sidebar-action-btn:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .sidebar-action-btn:hover {
+  background: rgba(15, 23, 42, 0.12);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .track-row:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .track-row:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .track-row:hover {
+  background: rgba(15, 23, 42, 0.065);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .track-source-pill,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .track-source-pill,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .track-source-pill,
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .track-thumb,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .track-thumb,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .track-thumb {
+  background: rgba(15, 23, 42, 0.08);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .media-card,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .media-card,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .media-card {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .media-card:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .media-card:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .media-card:hover {
+  background: #ffffff;
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .wmp-skin-card,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .wmp-skin-card,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .wmp-skin-card {
+  background: rgba(15, 23, 42, 0.045);
+  border-color: rgba(15, 23, 42, 0.15);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .wmp-skin-card:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .wmp-skin-card:hover,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .wmp-skin-card:hover {
+  background: rgba(15, 23, 42, 0.09);
+  border-color: var(--accent);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .play-circle-btn,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .play-circle-btn,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .play-circle-btn {
+  background: #14171f;
+  color: #ffffff;
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .segmented,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .segmented,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .segmented {
+  background: rgba(15, 23, 42, 0.08);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .segmented button,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .segmented button,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .segmented button {
+  color: var(--text-secondary);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .font-chip-row,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .font-chip-row,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .font-chip-row,
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .folder-chip,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .folder-chip,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .folder-chip,
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .share-preview-card,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .share-preview-card,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .share-preview-card {
+  background: rgba(15, 23, 42, 0.045);
+  border-color: rgba(15, 23, 42, 0.14);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .apple-slider,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] .apple-slider,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .apple-slider {
+  background: rgba(15, 23, 42, 0.2);
+}
+
+/* Modern Theme: Dark WMP Skins Search, Nav, Track Rows & Hero Cohesion */
+body.theme-modern.has-wmp-skin[data-wmp-skin="atomic"] .search-box,
+body.theme-modern.has-wmp-skin[data-wmp-skin="bluesky"] .search-box,
+body.theme-modern.has-wmp-skin[data-wmp-skin="compact"] .search-box,
+body.theme-modern.has-wmp-skin[data-wmp-skin="headspace"] .search-box,
+body.theme-modern.has-wmp-skin[data-wmp-skin="optik"] .search-box,
+body.theme-modern.has-wmp-skin[data-wmp-skin="radio"] .search-box,
+body.theme-modern.has-wmp-skin[data-wmp-skin="rusty"] .search-box,
+body.theme-modern.has-wmp-skin[data-wmp-skin="toothy"] .search-box,
+body.theme-modern.has-wmp-skin[data-wmp-skin="wmp7"] .search-box {
+  background: rgba(0, 0, 0, 0.34);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--metal-text);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="atomic"] .search-box input,
+body.theme-modern.has-wmp-skin[data-wmp-skin="bluesky"] .search-box input,
+body.theme-modern.has-wmp-skin[data-wmp-skin="compact"] .search-box input,
+body.theme-modern.has-wmp-skin[data-wmp-skin="headspace"] .search-box input,
+body.theme-modern.has-wmp-skin[data-wmp-skin="optik"] .search-box input,
+body.theme-modern.has-wmp-skin[data-wmp-skin="radio"] .search-box input,
+body.theme-modern.has-wmp-skin[data-wmp-skin="rusty"] .search-box input,
+body.theme-modern.has-wmp-skin[data-wmp-skin="toothy"] .search-box input,
+body.theme-modern.has-wmp-skin[data-wmp-skin="wmp7"] .search-box input {
+  color: var(--metal-text);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="atomic"] .search-box input::placeholder,
+body.theme-modern.has-wmp-skin[data-wmp-skin="bluesky"] .search-box input::placeholder,
+body.theme-modern.has-wmp-skin[data-wmp-skin="compact"] .search-box input::placeholder,
+body.theme-modern.has-wmp-skin[data-wmp-skin="headspace"] .search-box input::placeholder,
+body.theme-modern.has-wmp-skin[data-wmp-skin="optik"] .search-box input::placeholder,
+body.theme-modern.has-wmp-skin[data-wmp-skin="radio"] .search-box input::placeholder,
+body.theme-modern.has-wmp-skin[data-wmp-skin="rusty"] .search-box input::placeholder,
+body.theme-modern.has-wmp-skin[data-wmp-skin="toothy"] .search-box input::placeholder,
+body.theme-modern.has-wmp-skin[data-wmp-skin="wmp7"] .search-box input::placeholder {
+  color: color-mix(in srgb, var(--metal-text) 62%, transparent);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="atomic"] .search-box kbd,
+body.theme-modern.has-wmp-skin[data-wmp-skin="bluesky"] .search-box kbd,
+body.theme-modern.has-wmp-skin[data-wmp-skin="compact"] .search-box kbd,
+body.theme-modern.has-wmp-skin[data-wmp-skin="headspace"] .search-box kbd,
+body.theme-modern.has-wmp-skin[data-wmp-skin="optik"] .search-box kbd,
+body.theme-modern.has-wmp-skin[data-wmp-skin="radio"] .search-box kbd,
+body.theme-modern.has-wmp-skin[data-wmp-skin="rusty"] .search-box kbd,
+body.theme-modern.has-wmp-skin[data-wmp-skin="toothy"] .search-box kbd,
+body.theme-modern.has-wmp-skin[data-wmp-skin="wmp7"] .search-box kbd {
+  background: rgba(255, 255, 255, 0.12);
+  color: color-mix(in srgb, var(--metal-text) 78%, transparent);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="atomic"] .nav-item.active,
+body.theme-modern.has-wmp-skin[data-wmp-skin="bluesky"] .nav-item.active,
+body.theme-modern.has-wmp-skin[data-wmp-skin="compact"] .nav-item.active,
+body.theme-modern.has-wmp-skin[data-wmp-skin="headspace"] .nav-item.active,
+body.theme-modern.has-wmp-skin[data-wmp-skin="optik"] .nav-item.active,
+body.theme-modern.has-wmp-skin[data-wmp-skin="radio"] .nav-item.active,
+body.theme-modern.has-wmp-skin[data-wmp-skin="rusty"] .nav-item.active,
+body.theme-modern.has-wmp-skin[data-wmp-skin="toothy"] .nav-item.active,
+body.theme-modern.has-wmp-skin[data-wmp-skin="wmp7"] .nav-item.active {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+body.theme-modern.has-wmp-skin .search-box:focus-within,
+body.has-wmp-skin .inline-input-row input:focus,
+body.has-wmp-skin .settings-input:focus,
+body.has-wmp-skin .fs-paste-textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+body.theme-modern.has-wmp-skin .section-header {
+  border-bottom: 1px solid var(--border-glass);
+  padding-bottom: 0.5rem;
+}
+body.theme-modern.has-wmp-skin .section-title {
+  color: var(--text-primary);
+}
+body.theme-modern.has-wmp-skin .track-list {
+  border: 1px solid var(--border-glass);
+  border-radius: 10px;
+  padding: 4px;
+  background: color-mix(in srgb, var(--wmp-sidebar-bg) 42%, var(--wmp-canvas-bg));
+}
+body.theme-modern.has-wmp-skin .track-row {
+  background: var(--zebra-odd);
+}
+body.theme-modern.has-wmp-skin .track-row:nth-child(even) {
+  background: var(--zebra-even);
+}
+body.theme-modern.has-wmp-skin .track-row:hover {
+  background: var(--zebra-hover);
+}
+body.theme-modern.has-wmp-skin .track-row.playing {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+body.theme-modern.has-wmp-skin .nav-item {
+  color: var(--text-secondary);
+}
+body.theme-modern.has-wmp-skin .nav-item:hover {
+  color: var(--text-primary);
+}
+body.theme-modern.has-wmp-skin .nav-item.active .nav-badge {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  color: var(--text-primary);
+}
+body.theme-modern.has-wmp-skin .sidebar-action-btn.accent {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  color: var(--text-primary);
+}
+body.theme-modern.has-wmp-skin .pill-btn.subtle.active {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: var(--accent);
+  color: var(--text-primary);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+body.theme-modern.has-wmp-skin .pill-btn.accent-outline {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  color: var(--accent);
+}
+body.theme-modern.has-wmp-skin .hero-banner {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--wmp-sidebar-bg)), color-mix(in srgb, var(--wmp-border) 28%, var(--wmp-canvas-bg)));
+  border-color: var(--border-glass);
+}
+body.theme-modern.has-wmp-skin .hero-eyebrow {
+  color: var(--accent);
+}
+body.theme-modern.has-wmp-skin .rust-badge {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+  color: var(--metal-text);
+}
+body.theme-modern.has-wmp-skin .brand-dot {
+  background: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+/* Accent Button Ink Contrast (fixes white text on neon lime / cyan / acid accents) */
+body.theme-modern.has-wmp-skin .pill-btn.primary,
+body.has-wmp-skin .segmented button.active,
+body.has-wmp-skin .cover-play-fab,
+body.has-wmp-skin .cover-edit-fab:hover,
+body.has-wmp-skin .cover-add-fab:hover,
+body.has-wmp-skin .mini-plus:hover {
+  background: var(--accent);
+  color: var(--wmp-btn-ink, #ffffff) !important;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .pill-btn.primary {
+  background: linear-gradient(180deg, #1a88ff 0%, #0c6ad6 100%);
+  color: #ffffff !important;
+}
+
+/* Shared Inputs, Selects, Settings Panels, Modals, Context Menus & Toasts across Both Themes */
+body.has-wmp-skin .settings-panel {
+  background: var(--store-panel-bg);
+  border-color: var(--border-glass);
+  color: var(--text-primary);
+}
+body.has-wmp-skin .inline-input-row input,
+body.has-wmp-skin .settings-input,
+body.has-wmp-skin .fs-paste-textarea {
+  background: var(--input-surface);
+  border: 1px solid var(--input-border);
+  color: var(--text-primary);
+}
+body.has-wmp-skin select.settings-input option {
+  background: var(--input-surface);
+  color: var(--text-primary);
+}
+body.has-wmp-skin .modal-card {
+  background: var(--modal-surface);
+  color: var(--text-primary);
+  border-color: var(--border-glass);
+}
+body.has-wmp-skin .modal-footer,
+body.has-wmp-skin .modal-header {
+  border-color: var(--border-glass);
+}
+body.has-wmp-skin .im-panel,
+body.has-wmp-skin .font-chip-row,
+body.has-wmp-skin .folder-chip,
+body.has-wmp-skin .share-preview-card,
+body.has-wmp-skin .custom-gradient-bar {
+  background: var(--zebra-even);
+  border-color: var(--border-glass);
+  color: var(--text-primary);
+}
+body.has-wmp-skin .it-ctx-menu {
+  background: var(--modal-surface);
+  border-color: var(--border-glass);
+  color: var(--text-primary);
+}
+body.has-wmp-skin .it-ctx-item:hover {
+  background: var(--aqua-select);
+  color: #ffffff;
+}
+body.has-wmp-skin .it-ctx-sep {
+  background: var(--border-glass);
+  border-bottom-color: transparent;
+}
+body.has-wmp-skin .drop-upload-card {
+  background: var(--wmp-chrome-bg);
+  border-color: var(--accent);
+  color: var(--metal-text);
+}
+body.has-wmp-skin .toast {
+  background: var(--toast-bg);
+  color: var(--text-primary);
+  border-color: var(--border-glass);
+}
+body.has-wmp-skin .theme-preset-card {
+  background: var(--material-card);
+  border-color: var(--border-glass);
+  color: var(--text-primary);
+}
+body.has-wmp-skin .theme-preset-card:hover {
+  background: var(--material-card-hover);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-glass));
+}
+body.has-wmp-skin .theme-preset-card.active {
+  background: color-mix(in srgb, var(--accent) 14%, var(--wmp-canvas-bg));
+  border-color: var(--accent);
+}
+body.has-wmp-skin[data-wmp-skin="classic"] .fs-aux-btn.active {
+  color: #7db4ff;
+}
+
+/* Signature Per-Theme Full-Window Details for All 12 Themes */
+
+/* Atomic & Headspace: Neon Carbon / Cyber Matrix surface glows */
+body[data-wmp-skin="atomic"] .hero-banner,
+body[data-wmp-skin="headspace"] .hero-banner {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, #0c1009), color-mix(in srgb, var(--wmp-border) 35%, var(--wmp-canvas-bg)));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+body.theme-itunes[data-wmp-skin="atomic"] .section-header,
+body.theme-itunes[data-wmp-skin="headspace"] .section-header {
+  border-left: 3px solid var(--accent);
+}
+
+/* Optik, Radio & Toothy: Cohesive Subbar, Section Headers & Cards */
+body.has-wmp-skin[data-wmp-skin="bluesky"] .itunes-subbar {
+  background-image: linear-gradient(rgba(8, 24, 92, 0.25), rgba(4, 14, 58, 0.55)), url("../icons/wmp/bluesky/uptile.png") !important;
+  background-size: auto, auto 100% !important;
+  background-repeat: repeat-x !important;
+}
+body.has-wmp-skin[data-wmp-skin="compact"] .itunes-subbar {
+  background-image: linear-gradient(180deg, rgba(28, 30, 36, 0.5), rgba(18, 20, 24, 0.85)), url("../icons/wmp/compact/bottom_tile.png") !important;
+  background-size: auto, auto 100% !important;
+  background-repeat: repeat-x !important;
+}
+body.theme-itunes[data-wmp-skin="radio"] .section-header {
+  background: linear-gradient(180deg, #b82412 0%, #6b1108 100%);
+  border-color: #4f160e;
+}
+body.theme-itunes[data-wmp-skin="toothy"] .section-header {
+  background: linear-gradient(180deg, #0088b8 0%, #004e70 100%);
+  border-color: #00a8e0;
+}
+body.theme-itunes[data-wmp-skin="miniplayer"] .section-header,
+body.theme-itunes[data-wmp-skin="roundlet"] .section-header {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+body.theme-itunes[data-wmp-skin="wmp7"] .section-header {
+  background: linear-gradient(180deg, #2b4e86 0%, #193159 100%);
+  border-color: #365a96;
+}
+
+/* WMP Rusty: oxidized metal plate chrome texture & neon green LCD */
+body[data-wmp-skin="rusty"] .chrome-band,
+body[data-wmp-skin="rusty"] .itunes-statusbar,
+body[data-wmp-skin="rusty"] .itunes-subbar,
+body.theme-modern[data-wmp-skin="rusty"] .titlebar,
+body.theme-modern[data-wmp-skin="rusty"] .player-bar {
+  background-image: linear-gradient(rgba(18, 12, 9, 0.42), rgba(18, 12, 9, 0.56)), url("../icons/wmp/rusty/audio_bkgd.png") !important;
+  background-size: auto, 209px 151px !important;
+  background-repeat: repeat !important;
+}
+
+/* WMP Bluesky: cobalt gradient chrome bar */
+body[data-wmp-skin="bluesky"] .chrome-band,
+body.theme-modern[data-wmp-skin="bluesky"] .titlebar {
+  background-image: linear-gradient(rgba(6, 20, 72, 0.16), rgba(4, 14, 52, 0.38)), url("../icons/wmp/bluesky/uptile.png") !important;
+  background-size: auto, auto 100% !important;
+  background-repeat: repeat-x !important;
+}
+body[data-wmp-skin="bluesky"] .itunes-statusbar,
+body.theme-modern[data-wmp-skin="bluesky"] .player-bar {
+  background-image: linear-gradient(rgba(12, 40, 152, 0.8), rgba(7, 22, 92, 0.9)), url("../icons/wmp/bluesky/tiledown.png") !important;
+  background-size: auto, auto 100% !important;
+  background-repeat: repeat-x !important;
+}
+
+/* WMP Classic: Win98/2000 battleship gray bevels + real BMP transport sprites (iTunes mode) */
+body[data-wmp-skin="classic"] .chrome-band,
+body[data-wmp-skin="classic"] .itunes-statusbar,
+body[data-wmp-skin="classic"] .itunes-subbar,
+body.theme-modern[data-wmp-skin="classic"] .titlebar,
+body.theme-modern[data-wmp-skin="classic"] .player-bar {
+  background: #d4d0c8 !important;
+  border-top: 1px solid #ffffff !important;
+  border-bottom: 1px solid #808080 !important;
+  box-shadow: none !important;
+}
+body[data-wmp-skin="classic"] .settings-panel,
+body[data-wmp-skin="classic"] .modal-card,
+body[data-wmp-skin="classic"] .media-card,
+body[data-wmp-skin="classic"] .theme-preset-card {
+  border-radius: 0 !important;
+  background: #d4d0c8;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #808080;
+  border-bottom: 2px solid #808080;
+  box-shadow: none;
+}
+body[data-wmp-skin="classic"] .theme-preset-card.active {
+  background: #e6e3dc;
+  box-shadow: 0 0 0 2px #0a246a;
+}
+body.theme-itunes[data-wmp-skin="classic"] .section-header {
+  border-radius: 0 !important;
+  background: linear-gradient(90deg, #0a246a 0%, #a6caf0 100%);
+  border: 1px solid #404040;
+}
+body.theme-itunes[data-wmp-skin="classic"] .track-list {
+  border-radius: 0 !important;
+  border-top: 2px solid #808080;
+  border-left: 2px solid #808080;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+}
+body[data-wmp-skin="classic"] .it-bevel-btn,
+body[data-wmp-skin="classic"] .titlebar-actions .pill-btn,
+body[data-wmp-skin="classic"] .it-sub-pill,
+body[data-wmp-skin="classic"] .sidebar-action-btn,
+body[data-wmp-skin="classic"] .pill-btn.subtle {
+  border-radius: 0 !important;
+  background: #d4d0c8 !important;
+  border-top: 2px solid #ffffff !important;
+  border-left: 2px solid #ffffff !important;
+  border-right: 2px solid #404040 !important;
+  border-bottom: 2px solid #404040 !important;
+  box-shadow: none !important;
+  color: #000000 !important;
+}
+body[data-wmp-skin="classic"] .it-bevel-btn.active,
+body[data-wmp-skin="classic"] .it-sub-pill.active,
+body[data-wmp-skin="classic"] .sidebar-action-btn.accent,
+body[data-wmp-skin="classic"] .pill-btn.subtle.active {
+  background: #0a246a !important;
+  border-top-color: #404040 !important;
+  border-left-color: #404040 !important;
+  border-right-color: #ffffff !important;
+  border-bottom-color: #ffffff !important;
+  color: #ffffff !important;
+}
+body.theme-itunes[data-wmp-skin="classic"] .transport-row {
+  background: none !important;
+  filter: none !important;
+  gap: 4px !important;
+}
+body.theme-itunes[data-wmp-skin="classic"] .transport-btn:disabled {
+  opacity: 0.45;
+}
+body.theme-itunes[data-wmp-skin="classic"] #btn-prev {
+  background-image: url("../icons/wmp/classic/prev_up.png") !important;
+  background-size: 21px 21px !important;
+  background-position: center !important;
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 0 !important;
+}
+body.theme-itunes[data-wmp-skin="classic"] #btn-next {
+  background-image: url("../icons/wmp/classic/next_up.png") !important;
+  background-size: 21px 21px !important;
+  background-position: center !important;
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 0 !important;
+}
+body.theme-itunes[data-wmp-skin="classic"] #btn-play-pause {
+  background-image: url("../icons/wmp/classic/play_up.png") !important;
+  background-size: 23px 23px !important;
+  background-position: center !important;
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 0 !important;
+}
+body.theme-itunes[data-wmp-skin="classic"] #btn-play-pause.is-playing {
+  background-image: url("../icons/wmp/classic/pause_up.png") !important;
+}
+
+/* WMP Compact: brushed slate dark steel */
+body[data-wmp-skin="compact"] .chrome-band,
+body[data-wmp-skin="compact"] .itunes-statusbar,
+body.theme-modern[data-wmp-skin="compact"] .titlebar,
+body.theme-modern[data-wmp-skin="compact"] .player-bar {
+  background-image: linear-gradient(180deg, rgba(24, 26, 32, 0.45), rgba(18, 20, 24, 0.85)), url("../icons/wmp/compact/bottom_tile.png") !important;
+  background-size: auto, auto 100% !important;
+  background-repeat: repeat-x !important;
+}
+
+/* WMP 7 Default (Full Mode): brushed gunmetal topbar & steel transport deck from E:\WMPLOC.DLL */
+body[data-wmp-skin="wmp7"] .chrome-band,
+body[data-wmp-skin="wmp7"] .itunes-subbar,
+body.theme-modern[data-wmp-skin="wmp7"] .titlebar {
+  background-image: linear-gradient(180deg, rgba(24, 28, 36, 0.32), rgba(14, 17, 23, 0.56)), url("../icons/wmp/wmp7/topbar_tile.png") !important;
+  background-size: auto, auto 100% !important;
+  background-repeat: repeat-x !important;
+}
+body[data-wmp-skin="wmp7"] .itunes-statusbar,
+body.theme-modern[data-wmp-skin="wmp7"] .player-bar {
+  background-image: linear-gradient(180deg, rgba(22, 26, 34, 0.74), rgba(14, 17, 23, 0.88)), url("../icons/wmp/wmp7/transport_bkg.png") !important;
+  background-size: auto, auto 100% !important;
+  background-repeat: repeat-x !important;
 }
 
 

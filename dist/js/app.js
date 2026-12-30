@@ -57,9 +57,48 @@ const state = {
   modalState: null,
 };
 
-const audioEl = document.getElementById('audio-player');
-window.coverShaderEngine.bindAudioElement(audioEl);
+const IS_MAC_PLATFORM = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+
+const audioDeckA = document.getElementById('audio-player');
+const audioDeckB = document.getElementById('audio-player-b');
+let audioEl = audioDeckA;
+window.coverShaderEngine.bindAudioElement(audioDeckA);
+window.coverShaderEngine.bindAudioElement(audioDeckB);
 window.FluidUI.installPointerPressFeedback();
+
+let automixTimer = null;
+let automixMkTimer = null;
+let automixStage = null; // { gen, trackId, promise, url, ready }
+
+function setDeckMediaSource(deck, url) {
+  if (!deck) return;
+  // On macOS WKWebView, setting crossOrigin='anonymous' on tauri:// -> asset:// or 127.0.0.1
+  // triggers WebKit/AVFoundation CORS rejection or WebAudio MediaElementSource muting.
+  const isCorsSafe =
+    !IS_MAC_PLATFORM &&
+    (!url ||
+      url.startsWith('http://127.0.0.1:') ||
+      url.startsWith('http://localhost:') ||
+      url.startsWith('asset:') ||
+      url.startsWith('blob:'));
+  if (isCorsSafe) {
+    deck.crossOrigin = 'anonymous';
+  } else {
+    deck.removeAttribute('crossorigin');
+  }
+  deck.src = url;
+}
+
+async function resolveLocalAudioSrc(filePath) {
+  if (!filePath) return '';
+  if (IS_MAC_PLATFORM) {
+    try {
+      const res = await invoke('resolve_local_file_stream', { filePath });
+      if (res?.proxyUrl) return res.proxyUrl;
+    } catch (_) {}
+  }
+  return window.toFileSrc(filePath);
+}
 
 let currentVolume = 0.85;
 let seekScrubber = null;
@@ -309,6 +348,7 @@ function createModalController(backdropId, cardId) {
 const coverModalCtrl = createModalController('cover-modal', 'cover-modal-card');
 const loginModalCtrl = createModalController('login-modal', 'login-modal-card');
 const infoModalCtrl = createModalController('info-modal', 'info-modal-card');
+const shareModalCtrl = createModalController('share-modal', 'share-modal-card');
 
 // ============================================================================
 // Utilities & Toast
@@ -546,10 +586,11 @@ function refreshSidebarBadges() {
 
   const appleSec = document.getElementById('sidebar-apple-section');
   const appleWrap = document.getElementById('sidebar-apple-playlists');
-  if (state.applePlaylists.length > 0 && state.store.session?.hasMusickitAuth) {
+  const applePlaylists = dedupeApplePlaylists(state.applePlaylists);
+  if (applePlaylists.length > 0 && state.store.session?.hasMusickitAuth) {
     appleSec.classList.remove('hidden');
     appleWrap.innerHTML = '';
-    for (const pl of state.applePlaylists) {
+    for (const pl of applePlaylists) {
       const btn = document.createElement('button');
       btn.className = `nav-item${state.view === 'apple_playlist' && state.viewArg === pl.id ? ' active' : ''}`;
       btn.dataset.view = 'apple_playlist';
@@ -648,6 +689,50 @@ async function initMusicKit() {
   }
 }
 
+function dedupeApplePlaylists(list) {
+  if (!Array.isArray(list)) return [];
+  const byId = new Set();
+  const bySig = new Map();
+  const byCover = new Map();
+  const out = [];
+  for (const pl of list) {
+    if (!pl) continue;
+    const id = String(pl.id || '').trim();
+    if (id && byId.has(id)) continue;
+
+    const normTitle = String(pl.title || '').trim().toLowerCase();
+    const count = Number(pl.trackCount ?? pl.track_count ?? 0);
+    const cover = String(pl.cover || '').trim();
+    const sig = normTitle ? `${normTitle}::${count}` : '';
+    const coverSig = normTitle && cover ? `${normTitle}::${cover}` : '';
+
+    if (sig && bySig.has(sig)) {
+      const prevIdx = bySig.get(sig);
+      if (!out[prevIdx].cover && cover) {
+        out[prevIdx] = pl;
+      }
+      if (id) byId.add(id);
+      continue;
+    }
+    if (coverSig && byCover.has(coverSig)) {
+      const prevIdx = byCover.get(coverSig);
+      const prevCount = Number(out[prevIdx].trackCount ?? out[prevIdx].track_count ?? 0);
+      if (count > prevCount) {
+        out[prevIdx] = pl;
+      }
+      if (id) byId.add(id);
+      continue;
+    }
+
+    const idx = out.length;
+    out.push(pl);
+    if (id) byId.add(id);
+    if (sig) bySig.set(sig, idx);
+    if (coverSig) byCover.set(coverSig, idx);
+  }
+  return out;
+}
+
 async function loadAppleAccountData() {
   const sess = state.store.session || {};
   if (!sess.hasMusickitAuth || !sess.musicUserToken) {
@@ -682,7 +767,7 @@ async function loadAppleAccountData() {
       updateAccountUI();
     }
 
-    state.applePlaylists = plsR.ok && Array.isArray(plsR.data) ? plsR.data : [];
+    state.applePlaylists = dedupeApplePlaylists(plsR.ok && Array.isArray(plsR.data) ? plsR.data : []);
     state.appleAlbums = albsR.ok && Array.isArray(albsR.data) ? albsR.data : [];
     state.appleRecent = recR.ok && Array.isArray(recR.data) ? recR.data : [];
     state.appleFavorites = favsR.ok && Array.isArray(favsR.data) ? favsR.data : [];
@@ -711,6 +796,493 @@ async function loadAppleAccountData() {
   }
 }
 
+const registeredFontFaces = new Set();
+
+function toFontCssFormat(fmt) {
+  if (fmt === 'otf') return 'opentype';
+  if (fmt === 'ttf') return 'truetype';
+  if (fmt === 'woff2') return 'woff2';
+  if (fmt === 'woff') return 'woff';
+  return 'truetype';
+}
+
+function getCustomFontCssName(fontId) {
+  return `AMCustom_${String(fontId || '').replace(/[^a-zA-Z0-9_-]/g, '')}`;
+}
+
+function resolveFontStack(spec, customFonts = []) {
+  const val = String(spec || '').trim();
+  if (!val) return '';
+  if (val.startsWith('custom:')) {
+    const id = val.slice(7);
+    const entry = (customFonts || []).find((f) => f.id === id);
+    if (!entry) return '';
+    return `"${getCustomFontCssName(entry.id)}", "${entry.name.replace(/"/g, '')}"`;
+  }
+  const clean = val.replace(/["<>]/g, '').trim();
+  return clean ? `"${clean}"` : '';
+}
+
+function syncCustomFontFaces(customFonts = []) {
+  let styleEl = document.getElementById('custom-fonts-style');
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = 'custom-fonts-style';
+    document.head.appendChild(styleEl);
+  }
+  const rules = [];
+  for (const font of customFonts) {
+    const srcUrl = window.toFileSrc ? window.toFileSrc(font.filePath) : font.filePath;
+    if (!srcUrl) continue;
+    const cssName = getCustomFontCssName(font.id);
+    const fmt = toFontCssFormat(font.format);
+    rules.push(
+      `@font-face { font-family: "${cssName}"; src: url("${srcUrl.replace(/"/g, '\\"')}") format("${fmt}"); font-display: swap; }`
+    );
+    if (typeof FontFace !== 'undefined' && !registeredFontFaces.has(font.id)) {
+      registeredFontFaces.add(font.id);
+      try {
+        const ff = new FontFace(cssName, `url("${srcUrl.replace(/"/g, '\\"')}")`);
+        ff.load().then((loaded) => document.fonts.add(loaded)).catch(() => {});
+      } catch (_) {}
+    }
+  }
+  styleEl.textContent = rules.join('\n');
+}
+
+function applyCustomFontsState() {
+  const s = state.store.settings || {};
+  const fonts = Array.isArray(s.customFonts) ? s.customFonts : [];
+  syncCustomFontFaces(fonts);
+
+  const uiStack = resolveFontStack(s.activeUiFont, fonts);
+  if (uiStack) {
+    document.body.style.setProperty(
+      '--font-sans',
+      `${uiStack}, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`
+    );
+    document.body.style.setProperty(
+      '--font-display',
+      `${uiStack}, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`
+    );
+  } else {
+    document.body.style.removeProperty('--font-sans');
+    document.body.style.removeProperty('--font-display');
+  }
+
+  const lyrStack = resolveFontStack(s.activeLyricsFont, fonts);
+  if (lyrStack) {
+    document.body.style.setProperty(
+      '--font-classic-lyrics',
+      `${lyrStack}, "Helvetica Neue", Helvetica, Arial, sans-serif`
+    );
+  } else {
+    document.body.style.removeProperty('--font-classic-lyrics');
+  }
+}
+
+const WMP_SKINS = [
+  {
+    id: 'atomic',
+    name: 'Atomic',
+    sub: 'Neon green atom • OLED black',
+    thumb: 'icons/wmp/atomic/thumb.png',
+    dark: true,
+    chromeBg: 'linear-gradient(180deg, #1b1d22 0%, #090a0d 100%)',
+    sidebarBg: '#0c0d11',
+    canvasBg: '#060709',
+    lcdBg: '#050806',
+    lcdText: '#a8ff44',
+    lcdMuted: '#65b32e',
+    border: '#25331d',
+    accent: '#8cff3b',
+    metalText: '#e6f5dc',
+    textPrimary: '#eef7e8',
+    textSecondary: '#9ab38c',
+  },
+  {
+    id: 'bluesky',
+    name: 'Bluesky',
+    sub: 'Cobalt sapphire gloss',
+    thumb: 'icons/wmp/bluesky/thumb.png',
+    dark: true,
+    chromeBg: 'linear-gradient(180deg, #1c4ef0 0%, #0a248f 100%)',
+    sidebarBg: '#0b1846',
+    canvasBg: '#08102e',
+    lcdBg: '#040a24',
+    lcdText: '#dbe8ff',
+    lcdMuted: '#89aef7',
+    border: '#1d44b8',
+    accent: '#3b82f6',
+    metalText: '#f0f5ff',
+    textPrimary: '#edf3ff',
+    textSecondary: '#a1b8e8',
+  },
+  {
+    id: 'classic',
+    name: 'WMP Classic',
+    sub: 'Win98 / 2000 3D gray',
+    thumb: 'icons/wmp/classic/thumb.png',
+    dark: false,
+    chromeBg: 'linear-gradient(180deg, #d4d0c8 0%, #d4d0c8 100%)',
+    sidebarBg: '#ffffff',
+    canvasBg: '#ffffff',
+    lcdBg: '#000000',
+    lcdText: '#00ff66',
+    lcdMuted: '#b6d9be',
+    border: '#808080',
+    accent: '#0a246a',
+    metalText: '#000000',
+    textPrimary: '#111111',
+    textSecondary: '#4a4a4a',
+  },
+  {
+    id: 'compact',
+    name: 'Compact',
+    sub: 'WMP9 brushed graphite',
+    thumb: 'icons/wmp/compact/thumb.png',
+    dark: true,
+    chromeBg: 'linear-gradient(180deg, #4b4d54 0%, #27292f 100%)',
+    sidebarBg: '#191a1f',
+    canvasBg: '#121317',
+    lcdBg: '#0b0e0d',
+    lcdText: '#6bff8f',
+    lcdMuted: '#4fa868',
+    border: '#3b3e46',
+    accent: '#39d353',
+    metalText: '#eef0f4',
+    textPrimary: '#eef1f6',
+    textSecondary: '#a4aab6',
+  },
+  {
+    id: 'headspace',
+    name: 'Headspace',
+    sub: 'Cyber matrix neon lime',
+    thumb: 'icons/wmp/headspace/thumb.png',
+    dark: true,
+    chromeBg: 'linear-gradient(180deg, #1d2b14 0%, #0d1409 100%)',
+    sidebarBg: '#0a1007',
+    canvasBg: '#060a05',
+    lcdBg: '#071204',
+    lcdText: '#a9ff2b',
+    lcdMuted: '#72b821',
+    border: '#2f4c1a',
+    accent: '#a9ff2b',
+    metalText: '#e6ffd1',
+    textPrimary: '#ecffdb',
+    textSecondary: '#9ac27e',
+  },
+  {
+    id: 'miniplayer',
+    name: 'Miniplayer',
+    sub: 'Ice periwinkle XP capsule',
+    thumb: 'icons/wmp/miniplayer/thumb.png',
+    dark: false,
+    chromeBg: 'linear-gradient(180deg, #dce6fb 0%, #7d98cf 100%)',
+    sidebarBg: '#eef3fc',
+    canvasBg: '#f6f8fd',
+    lcdBg: '#16223c',
+    lcdText: '#e0ecff',
+    lcdMuted: '#99b8f0',
+    border: '#5a74ab',
+    accent: '#3b66c4',
+    metalText: '#142038',
+    textPrimary: '#141c2e',
+    textSecondary: '#47597c',
+  },
+  {
+    id: 'optik',
+    name: 'Optik',
+    sub: 'Iris eye • slate blue',
+    thumb: 'icons/wmp/optik/thumb.png',
+    dark: true,
+    chromeBg: 'linear-gradient(180deg, #3c5076 0%, #1d273b 100%)',
+    sidebarBg: '#141a26',
+    canvasBg: '#0c1018',
+    lcdBg: '#0b1322',
+    lcdText: '#ccff66',
+    lcdMuted: '#88b86a',
+    border: '#324468',
+    accent: '#6c92d9',
+    metalText: '#eaf0fb',
+    textPrimary: '#eaf0fb',
+    textSecondary: '#9fb0cf',
+  },
+  {
+    id: 'radio',
+    name: 'Radio',
+    sub: 'Retro crimson boombox',
+    thumb: 'icons/wmp/radio/thumb.png',
+    dark: true,
+    chromeBg: 'linear-gradient(180deg, #c92814 0%, #731208 100%)',
+    sidebarBg: '#22110e',
+    canvasBg: '#160b09',
+    lcdBg: '#d2c26e',
+    lcdText: '#1f1608',
+    lcdMuted: '#5e4c21',
+    border: '#4f160e',
+    accent: '#1ec8e8',
+    metalText: '#fff3e8',
+    textPrimary: '#f7ece6',
+    textSecondary: '#cca69a',
+  },
+  {
+    id: 'roundlet',
+    name: 'Roundlet',
+    sub: 'Chrome pod • Aqua cyan',
+    thumb: 'icons/wmp/roundlet/thumb.png',
+    dark: false,
+    chromeBg: 'linear-gradient(180deg, #f3f5f8 0%, #bfc5ce 100%)',
+    sidebarBg: '#eef2f7',
+    canvasBg: '#f9fbfd',
+    lcdBg: '#1a2028',
+    lcdText: '#76e4ff',
+    lcdMuted: '#5da6c2',
+    border: '#8f96a1',
+    accent: '#198cff',
+    metalText: '#1b2028',
+    textPrimary: '#1a1e24',
+    textSecondary: '#555d69',
+  },
+  {
+    id: 'rusty',
+    name: 'Rusty',
+    sub: 'Oxidized iron • acid LCD',
+    thumb: 'icons/wmp/rusty/thumb.png',
+    dark: true,
+    chromeBg: 'linear-gradient(180deg, #4b3124 0%, #261812 100%)',
+    sidebarBg: '#1d1410',
+    canvasBg: '#130e0c',
+    lcdBg: '#0c1c05',
+    lcdText: '#ccff00',
+    lcdMuted: '#88c219',
+    border: '#4f3528',
+    accent: '#ccff00',
+    metalText: '#f5e7dc',
+    textPrimary: '#f2e6dc',
+    textSecondary: '#bfa291',
+  },
+  {
+    id: 'toothy',
+    name: 'Toothy',
+    sub: 'Electric cyan • canary CRT',
+    thumb: 'icons/wmp/toothy/thumb.png',
+    dark: true,
+    chromeBg: 'linear-gradient(180deg, #0099cc 0%, #005b82 100%)',
+    sidebarBg: '#0a1c26',
+    canvasBg: '#07131a',
+    lcdBg: '#fff44f',
+    lcdText: '#081820',
+    lcdMuted: '#285266',
+    border: '#00a8e0',
+    accent: '#00ccff',
+    metalText: '#ffffff',
+    textPrimary: '#e8faff',
+    textSecondary: '#8cd4ea',
+  },
+  {
+    id: 'wmp7',
+    name: 'WMP 7 Steel',
+    sub: 'WMP 7 Full • Steel & Cobalt',
+    thumb: 'icons/wmp/wmp7/thumb.png',
+    dark: true,
+    chromeBg: 'linear-gradient(180deg, #323946 0%, #1c2029 100%)',
+    sidebarBg: '#141820',
+    canvasBg: '#0b0e14',
+    lcdBg: '#060d18',
+    lcdText: '#5cc8ff',
+    lcdMuted: '#7da6cc',
+    border: '#2e3c52',
+    accent: '#1973e6',
+    metalText: '#eef4fc',
+    textPrimary: '#edf3fc',
+    textSecondary: '#9fb1cc',
+  },
+];
+
+function applyWmpSkinState() {
+  const s = state.store.settings || {};
+  const skinId = (s.wmpSkin || '').trim().toLowerCase();
+  const skin = WMP_SKINS.find((w) => w.id === skinId) || null;
+  const bs = document.body.style;
+  const keys = [
+    '--wmp-chrome-bg',
+    '--wmp-sidebar-bg',
+    '--wmp-canvas-bg',
+    '--wmp-lcd-bg',
+    '--wmp-lcd-text',
+    '--wmp-lcd-muted',
+    '--wmp-border',
+    '--metal-text',
+    '--text-primary',
+    '--text-secondary',
+  ];
+
+  if (!skin) {
+    document.body.classList.remove('has-wmp-skin');
+    document.body.removeAttribute('data-wmp-skin');
+    keys.forEach((k) => bs.removeProperty(k));
+    return false;
+  }
+
+  document.body.classList.remove('has-color-theme');
+  document.body.classList.add('has-wmp-skin');
+  document.body.setAttribute('data-wmp-skin', skin.id);
+
+  bs.setProperty('--wmp-chrome-bg', skin.chromeBg);
+  bs.setProperty('--wmp-sidebar-bg', skin.sidebarBg);
+  bs.setProperty('--wmp-canvas-bg', skin.canvasBg);
+  bs.setProperty('--wmp-lcd-bg', skin.lcdBg);
+  bs.setProperty('--wmp-lcd-text', skin.lcdText);
+  bs.setProperty('--wmp-lcd-muted', skin.lcdMuted);
+  bs.setProperty('--wmp-border', skin.border);
+  bs.setProperty('--accent', skin.accent);
+  bs.setProperty('--accent-hover', skin.accent);
+  bs.setProperty('--metal-text', skin.metalText);
+  bs.setProperty('--text-primary', skin.textPrimary);
+  bs.setProperty('--text-secondary', skin.textSecondary);
+  bs.setProperty('--glow-1', skin.accent);
+  bs.setProperty('--glow-2', skin.border);
+  return true;
+}
+
+const DISCORD_COLOR_THEMES = [
+  { id: 'mint_apple', name: 'Mint Apple', c1: '#b8e6ca', c2: '#d5ebb5', angle: 135, accent: '#2f8f5b', dark: false },
+  { id: 'citrus_sherbet', name: 'Citrus Sherbet', c1: '#ffda89', c2: '#f5b79c', angle: 135, accent: '#d96b27', dark: false },
+  { id: 'retro_raincloud', name: 'Retro Raincloud', c1: '#bfc8e8', c2: '#9ec4d1', angle: 135, accent: '#4866b8', dark: false },
+  { id: 'hanami', name: 'Hanami', c1: '#d9f4db', c2: '#f5e2cf', angle: 135, accent: '#c95c76', dark: false },
+  { id: 'sunrise', name: 'Sunrise', c1: '#bfa4b8', c2: '#d1c295', angle: 135, accent: '#9d5d73', dark: false },
+  { id: 'cotton_candy', name: 'Cotton Candy', c1: '#fbd0db', c2: '#d8e0fa', angle: 135, accent: '#c45893', dark: false },
+  { id: 'lofi_vibes', name: 'LoFi Vibes', c1: '#d1ebfa', c2: '#e8f5da', angle: 135, accent: '#3d82b5', dark: false },
+  { id: 'desert_khaki', name: 'Desert Khaki', c1: '#f7f3da', c2: '#dcd3be', angle: 135, accent: '#8c6f3e', dark: false },
+  { id: 'sunset', name: 'Sunset', c1: '#3f2670', c2: '#ba6937', angle: 135, accent: '#ea864b', dark: true },
+  { id: 'chroma_glow', name: 'Chroma Glow', c1: '#641c9e', c2: '#2080c9', angle: 135, accent: '#8a5cf6', dark: true },
+  { id: 'forest', name: 'Forest', c1: '#162b21', c2: '#495236', angle: 135, accent: '#5fb878', dark: true },
+  { id: 'crimson_pulse', name: 'Crimson Pulse', c1: '#6e090c', c2: '#08080b', angle: 135, accent: '#ef3b4a', dark: true },
+  { id: 'midnight_blurple', name: 'Midnight Blurple', c1: '#3a298a', c2: '#0c091a', angle: 135, accent: '#7568f7', dark: true },
+  { id: 'mars', name: 'Mars', c1: '#5c2c27', c2: '#2a1d24', angle: 135, accent: '#d9695b', dark: true },
+  { id: 'dusk', name: 'Dusk', c1: '#4c4e66', c2: '#9490a3', angle: 135, accent: '#989ee6', dark: true },
+  { id: 'under_the_sea', name: 'Under The Sea', c1: '#43665b', c2: '#233330', angle: 135, accent: '#54bfa0', dark: true },
+  { id: 'retro_storm', name: 'Retro Storm', c1: '#484e94', c2: '#245b7d', angle: 135, accent: '#5da6e8', dark: true },
+  { id: 'neon_nights', name: 'Neon Nights', c1: '#0e8080', c2: '#7a2780', angle: 135, accent: '#d957d9', dark: true },
+  { id: 'strawberry_lemonade', name: 'Strawberry Lemonade', c1: '#9c1456', c2: '#ba7114', angle: 135, accent: '#f25788', dark: true },
+  { id: 'aurora', name: 'Aurora', c1: '#0b7562', c2: '#172578', angle: 135, accent: '#2ed9b2', dark: true },
+  { id: 'sepia', name: 'Sepia', c1: '#6b5336', c2: '#26211c', angle: 135, accent: '#cfa064', dark: true },
+  { id: 'cobalt', name: 'Cobalt', c1: '#2036ba', c2: '#171a6e', angle: 135, accent: '#5e7eff', dark: true },
+];
+
+function parseHexRgb(hex) {
+  const clean = String(hex || '').replace('#', '').trim();
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return [36, 40, 52];
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ];
+}
+
+function rgbLuminance([r, g, b]) {
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+function rgbaOf([r, g, b], a) {
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
+function mixRgb([r1, g1, b1], [r2, g2, b2], t) {
+  return [
+    Math.round(r1 + (r2 - r1) * t),
+    Math.round(g1 + (g2 - g1) * t),
+    Math.round(b1 + (b2 - b1) * t),
+  ];
+}
+
+function applyColorThemeState() {
+  const s = state.store.settings || {};
+  const id = s.colorTheme || '';
+  let spec = null;
+
+  if (id === 'custom' && s.customColorTheme?.startColor && s.customColorTheme?.endColor) {
+    const c1 = s.customColorTheme.startColor;
+    const c2 = s.customColorTheme.endColor;
+    const avgLum = (rgbLuminance(parseHexRgb(c1)) + rgbLuminance(parseHexRgb(c2))) / 2;
+    spec = {
+      id: 'custom',
+      c1,
+      c2,
+      angle: Number(s.customColorTheme.angle) || 135,
+      accent: avgLum > 0.58 ? c1 : '#8a5cf6',
+      dark: avgLum <= 0.58,
+    };
+  } else if (id) {
+    spec = DISCORD_COLOR_THEMES.find((t) => t.id === id) || null;
+  }
+
+  const bs = document.body.style;
+  if (!spec) {
+    document.body.classList.remove('has-color-theme');
+    [
+      '--color-theme-bg',
+      '--color-theme-chrome',
+      '--color-theme-sidebar',
+      '--color-theme-canvas',
+      '--color-theme-panel',
+      '--accent',
+      '--accent-hover',
+      '--glow-1',
+      '--glow-2',
+    ].forEach((k) => bs.removeProperty(k));
+    return;
+  }
+
+  document.body.classList.add('has-color-theme');
+  const rgb1 = parseHexRgb(spec.c1);
+  const rgb2 = parseHexRgb(spec.c2);
+  const mid = mixRgb(rgb1, rgb2, 0.5);
+  const isDark = !!s.darkMode;
+  const ang = `${spec.angle || 135}deg`;
+
+  bs.setProperty('--color-theme-bg', `linear-gradient(${ang}, ${spec.c1} 0%, ${spec.c2} 100%)`);
+  if (isDark) {
+    bs.setProperty(
+      '--color-theme-chrome',
+      `linear-gradient(${ang}, ${rgbaOf(mixRgb(rgb1, [16, 18, 24], 0.38), 0.92)}, ${rgbaOf(mixRgb(rgb2, [14, 16, 22], 0.42), 0.94)})`
+    );
+    bs.setProperty(
+      '--color-theme-sidebar',
+      `linear-gradient(180deg, ${rgbaOf(mixRgb(rgb1, [16, 18, 24], 0.45), 0.86)}, ${rgbaOf(mixRgb(rgb2, [14, 16, 22], 0.55), 0.9)})`
+    );
+    bs.setProperty(
+      '--color-theme-canvas',
+      `linear-gradient(${ang}, ${rgbaOf(mixRgb(rgb1, [14, 15, 20], 0.52), 0.95)}, ${rgbaOf(mixRgb(rgb2, [12, 13, 18], 0.58), 0.97)})`
+    );
+    bs.setProperty('--color-theme-panel', rgbaOf(mixRgb(mid, [18, 20, 26], 0.58), 0.72));
+  } else {
+    bs.setProperty(
+      '--color-theme-chrome',
+      `linear-gradient(${ang}, ${rgbaOf(mixRgb(rgb1, [245, 247, 250], 0.35), 0.9)}, ${rgbaOf(mixRgb(rgb2, [238, 242, 248], 0.35), 0.92)})`
+    );
+    bs.setProperty(
+      '--color-theme-sidebar',
+      `linear-gradient(180deg, ${rgbaOf(mixRgb(rgb1, [255, 255, 255], 0.48), 0.9)}, ${rgbaOf(mixRgb(rgb2, [255, 255, 255], 0.54), 0.92)})`
+    );
+    bs.setProperty(
+      '--color-theme-canvas',
+      `linear-gradient(${ang}, ${rgbaOf(mixRgb(rgb1, [255, 255, 255], 0.42), 0.94)}, ${rgbaOf(mixRgb(rgb2, [255, 255, 255], 0.46), 0.96)})`
+    );
+    bs.setProperty('--color-theme-panel', rgbaOf(mixRgb(mid, [255, 255, 255], 0.62), 0.76));
+  }
+
+  const acc = spec.accent || '#4c8ef0';
+  const accRgb = parseHexRgb(acc);
+  const accHoverRgb = mixRgb(accRgb, [255, 255, 255], 0.18);
+  bs.setProperty('--accent', acc);
+  bs.setProperty('--accent-hover', `rgb(${accHoverRgb[0]}, ${accHoverRgb[1]}, ${accHoverRgb[2]})`);
+  bs.setProperty('--glow-1', spec.c1);
+  bs.setProperty('--glow-2', spec.c2);
+}
+
 function applyThemeState() {
   const s = state.store.settings || {};
   const theme = s.theme === 'modern' ? 'modern' : 'itunes';
@@ -723,6 +1295,10 @@ function applyThemeState() {
 
   localStorage.setItem('am_theme', theme);
   localStorage.setItem('am_dark_mode', String(darkMode));
+  applyColorThemeState();
+  applyWmpSkinState();
+  applyCustomFontsState();
+  syncAutomixButtonsUI();
 
   const iconEl = document.getElementById('dark-mode-icon');
   const labelEl = document.getElementById('dark-mode-label');
@@ -807,47 +1383,75 @@ async function bootstrap() {
 // ============================================================================
 // Playback Engine & Synced Lyrics
 // ============================================================================
-async function playTrack(track, queueList = null) {
+async function playTrack(track, queueList = null, playOpts = {}) {
   if (!track) return;
   if (Array.isArray(queueList) && queueList.length > 0) {
     state.queue = queueList;
-    state.queueIndex = queueList.findIndex((t) => t.id === track.id);
+    const foundIdx = queueList.findIndex((t) => t.id === track.id);
+    state.queueIndex = foundIdx >= 0 ? foundIdx : 0;
   } else if (!state.queue.some((t) => t.id === track.id)) {
     state.queue = [track];
     state.queueIndex = 0;
   } else {
-    state.queueIndex = state.queue.findIndex((t) => t.id === track.id);
+    const foundIdx = state.queue.findIndex((t) => t.id === track.id);
+    state.queueIndex = foundIdx >= 0 ? foundIdx : 0;
   }
 
   const gen = ++state.playGeneration;
+  cancelAutomix();
   state.currentTrack = track;
   updateAmbientColors(track);
   updateNowPlayingUI();
   updatePlaybackProgressUI(0, track.duration || 0);
 
-  // Pause previous player
-  audioEl.pause();
+  // Pause both decks and any previous Apple Web stream
+  audioDeckA.pause();
+  audioDeckB.pause();
   if (state.usingMusicKit) {
     invoke('apple_web_control', { action: 'stop' }).catch(() => {});
   }
   state.usingMusicKit = false;
   state.appleWebStartedSec = 0;
   state.appleWebEnding = false;
+  state.automixMkStarted = false;
 
   // 1. Local file playback
   if (track.audioPath) {
-    const src = window.toFileSrc(track.audioPath);
-    audioEl.crossOrigin = 'anonymous';
-    audioEl.src = src;
+    let src = await resolveLocalAudioSrc(track.audioPath);
+    if (gen !== state.playGeneration) return;
+    setDeckMediaSource(audioEl, src);
     audioEl.volume = currentVolume;
     try {
       await audioEl.play();
+      if (gen !== state.playGeneration) return;
       state.isPlaying = true;
       updatePlayButtons();
     } catch (e) {
-      console.warn('Local playback error:', e);
-      state.isPlaying = false;
-      updatePlayButtons();
+      if (gen !== state.playGeneration || e?.name === 'AbortError') return;
+      // Fallback: if asset:// failed (or proxy failed), try the alternate local source once
+      let retried = false;
+      try {
+        const altSrc = src.startsWith('http://127.0.0.1:')
+          ? window.toFileSrc(track.audioPath)
+          : (await invoke('resolve_local_file_stream', { filePath: track.audioPath }))?.proxyUrl;
+        if (altSrc && altSrc !== src) {
+          setDeckMediaSource(audioEl, altSrc);
+          audioEl.volume = currentVolume;
+          await audioEl.play();
+          if (gen !== state.playGeneration) return;
+          state.isPlaying = true;
+          updatePlayButtons();
+          retried = true;
+        }
+      } catch (e2) {
+        console.warn('Local playback retry error:', e2);
+      }
+      if (!retried) {
+        console.warn('Local playback error:', e);
+        toast(`Could not play local file (${e?.message || e})`);
+        state.isPlaying = false;
+        updatePlayButtons();
+      }
     }
   } else {
     const tryPlayProxy = async (fetcher, isCloud) => {
@@ -858,8 +1462,7 @@ async function playTrack(track, queueList = null) {
         if (resolved.duration && resolved.duration > 5) {
           track.duration = resolved.duration;
         }
-        audioEl.crossOrigin = 'anonymous';
-        audioEl.src = resolved.proxyUrl;
+        setDeckMediaSource(audioEl, resolved.proxyUrl);
         audioEl.volume = currentVolume;
         try {
           await audioEl.play();
@@ -903,7 +1506,9 @@ async function playTrack(track, queueList = null) {
     }
 
     // 3. Official Apple Music Web Player Engine (streams directly from music.apple.com for Replay minutes)
-    if (!played && (track.remoteId || track.id)) {
+    let webInitErr = '';
+    const hasSessionAuth = !!(state.store.session?.hasMusickitAuth || state.appleWebAuthorized);
+    if (!played && hasSessionAuth && (track.remoteId || track.id)) {
       document.getElementById('np-artist').textContent = `${track.artist} — Connecting Apple Music...`;
       try {
         await invoke('apple_web_init', { show: false });
@@ -922,68 +1527,31 @@ async function playTrack(track, queueList = null) {
           state.isPlaying = true;
           window.coverShaderEngine.isPlaying = true;
           updatePlayButtons();
+          const startVol = typeof playOpts.initialVolume === 'number' ? playOpts.initialVolume : currentVolume;
           await invoke('apple_web_play', {
             catalogId: track.remoteId || null,
             libraryId: track.id || null,
             title: track.title || null,
             artist: track.artist || null,
-            volume: currentVolume,
+            volume: startVol,
           });
           if (gen !== state.playGeneration) return;
+          if (typeof playOpts.rampInSec === 'number' && playOpts.rampInSec > 0.2) {
+            rampMusicKitVolume(startVol, currentVolume, playOpts.rampInSec);
+          }
           document.getElementById('np-artist').textContent = `${track.artist} — ${track.album} (Apple Music)`;
           played = true;
         }
       } catch (webErr) {
         console.warn('[Apple Web Play error]:', webErr);
+        webInitErr = String(webErr || '');
         state.usingMusicKit = false;
       }
     }
 
     if (gen !== state.playGeneration) return;
     if (!played) {
-      document.getElementById('np-artist').textContent = `${track.artist} — ${track.album}`;
-      // 4. Fallback: official 30s Apple preview URL (no third-party YouTube audio)
-      let src = track.previewUrl || '';
-      if (!src) {
-        try {
-          const res = await invoke('search_catalog', { query: `${track.artist} ${track.title}` });
-          const match = res?.songs?.find((s) => s.previewUrl);
-          if (match) {
-            src = match.previewUrl;
-            track.previewUrl = match.previewUrl;
-          }
-        } catch (_) {}
-      }
-
-      if (gen !== state.playGeneration) return;
-      if (src) {
-        audioEl.crossOrigin = 'anonymous';
-        audioEl.src = src;
-        audioEl.volume = currentVolume;
-        try {
-          await audioEl.play();
-          state.isPlaying = true;
-          updatePlayButtons();
-          const diagErr = state.appleWebDiag?.err;
-          if (diagErr) {
-            toast(`30s preview fallback (${diagErr})`);
-          } else if (!state.appleWebAuthorized && !state.appleWebNoticeShown) {
-            state.appleWebNoticeShown = true;
-            toast('Playing Apple 30s preview — sign in inside Apple Music Web ("♫ Replay Web") for full Apple Music tracks');
-          } else {
-            toast('Playing official Apple Music 30s preview (Apple Music engine unavailable)');
-          }
-        } catch (e) {
-          console.warn('Playback error:', e);
-          toast('Could not start audio stream');
-          state.isPlaying = false;
-          updatePlayButtons();
-        }
-      } else {
-        toast('Sign in to Apple Music Web ("♫ Replay Web") to stream full Apple Music tracks');
-        state.isPlaying = false;
-        updatePlayButtons();
-      }
+      await playCatalogPreviewFallback(track, gen, webInitErr);
     }
   }
 
@@ -1003,6 +1571,55 @@ async function playTrack(track, queueList = null) {
         }
       }
     });
+  }
+}
+
+async function playCatalogPreviewFallback(track, gen, webInitErr = '') {
+  if (!track || gen !== state.playGeneration) return false;
+  document.getElementById('np-artist').textContent = `${track.artist} — ${track.album}`;
+  let src = track.previewUrl || '';
+  if (!src) {
+    try {
+      const res = await invoke('search_catalog', { query: `${track.artist} ${track.title}` });
+      const match = res?.songs?.find((s) => s.previewUrl);
+      if (match) {
+        src = match.previewUrl;
+        track.previewUrl = match.previewUrl;
+      }
+    } catch (_) {}
+  }
+
+  if (gen !== state.playGeneration) return false;
+  if (src) {
+    setDeckMediaSource(audioEl, src);
+    audioEl.volume = currentVolume;
+    try {
+      await audioEl.play();
+      if (gen !== state.playGeneration) return false;
+      state.isPlaying = true;
+      updatePlayButtons();
+      const diagErr = webInitErr || state.appleWebDiag?.err;
+      if (diagErr) {
+        toast(`30s preview fallback (${diagErr})`);
+      } else if (!state.appleWebAuthorized && !state.appleWebNoticeShown) {
+        state.appleWebNoticeShown = true;
+        toast('Playing Apple 30s preview — sign in inside Apple Music Web ("♫ Replay Web") for full Apple Music tracks');
+      } else {
+        toast('Playing official Apple Music 30s preview (Apple Music engine unavailable)');
+      }
+      return true;
+    } catch (e) {
+      console.warn('Playback error:', e);
+      toast('Could not start audio stream');
+      state.isPlaying = false;
+      updatePlayButtons();
+      return false;
+    }
+  } else {
+    toast('Sign in to Apple Music Web ("♫ Replay Web") to stream full Apple Music tracks');
+    state.isPlaying = false;
+    updatePlayButtons();
+    return false;
   }
 }
 
@@ -1050,15 +1667,20 @@ function updatePlayButtons() {
   const playIcon = document.getElementById('icon-play');
   const pauseIcon = document.getElementById('icon-pause');
   const fsPlay = document.getElementById('fs-play');
+  const fsPlayIcon = document.getElementById('fs-icon-play');
+  const fsPauseIcon = document.getElementById('fs-icon-pause');
   playBtn?.classList.toggle('is-playing', !!state.isPlaying);
+  fsPlay?.classList.toggle('is-playing', !!state.isPlaying);
   if (state.isPlaying) {
     playIcon.style.display = 'none';
     pauseIcon.style.display = 'block';
-    fsPlay.textContent = '⏸';
+    if (fsPlayIcon) fsPlayIcon.style.display = 'none';
+    if (fsPauseIcon) fsPauseIcon.style.display = 'block';
   } else {
     playIcon.style.display = 'block';
     pauseIcon.style.display = 'none';
-    fsPlay.textContent = '▶';
+    if (fsPlayIcon) fsPlayIcon.style.display = 'block';
+    if (fsPauseIcon) fsPauseIcon.style.display = 'none';
   }
   syncDiscordPresence();
 }
@@ -1076,11 +1698,28 @@ function syncDiscordPresence(force = false) {
     return;
   }
 
+  const isUnreleased = !!(
+    t.audioPath ||
+    t.sourceType === 'local' ||
+    t.sourceType === 'local_upload' ||
+    t.sourceType === 'cloud_upload' ||
+    (t.id && String(t.id).startsWith('am-i.')) ||
+    (t.remoteId && (String(t.remoteId).startsWith('i.') || String(t.remoteId).startsWith('l.')))
+  );
+  if (isUnreleased && state.store.settings?.discordShowUnreleased === false) {
+    if (_lastRpcSig !== 'hidden-unreleased') {
+      _lastRpcSig = 'hidden-unreleased';
+      invoke('clear_discord_presence').catch(() => {});
+    }
+    return;
+  }
+
+  const displayMode = state.store.settings?.discordDisplayMode || 'app';
   const elapsed = state.usingMusicKit
     ? (state.appleWebLastTime || 0)
     : (audioEl.currentTime || 0);
   const dur = getActiveDuration() || t.duration || 0;
-  const sig = `${t.id}|${state.isPlaying}|${Math.round(dur)}`;
+  const sig = `${t.id}|${state.isPlaying}|${Math.round(dur)}|${displayMode}|${isUnreleased}`;
   const now = Date.now();
   if (!force && sig === _lastRpcSig && now - _lastRpcAt < 1500) {
     return;
@@ -1091,14 +1730,16 @@ function syncDiscordPresence(force = false) {
   invoke('update_discord_presence', {
     presence: {
       title: t.title || 'Unknown Track',
-      artist: t.artist || 'Unknown Artist',
-      album: t.album || t.title || 'Apple Music',
+      artist: t.artist || (isUnreleased ? 'Unreleased' : 'Unknown Artist'),
+      album: t.album || (isUnreleased ? 'Unreleased' : t.title || 'Apple Music'),
       artworkUrl: t.artworkUrl || null,
       remoteId: t.remoteId || null,
       elapsedSecs: Number(elapsed) || 0,
       durationSecs: Number(dur) || 0,
       isPlaying: !!state.isPlaying,
       storefront: state.store?.session?.storefront || null,
+      displayMode,
+      isUnreleased,
     },
   }).catch(() => {});
 }
@@ -1176,29 +1817,361 @@ function prefetchNextInQueue() {
   prefetchTrackList(upcoming);
 }
 
-audioEl.addEventListener('timeupdate', () => {
-  if (state.usingMusicKit) return;
-  const cur = audioEl.currentTime || 0;
-  const dur = audioEl.duration || state.currentTrack?.duration || 0;
-  updatePlaybackProgressUI(cur, dur);
-  syncLyricsHighlight(cur);
-});
+function syncAutomixButtonsUI() {
+  const on = !!state.store?.settings?.automixEnabled;
+  const sec = Number(state.store?.settings?.automixSeconds || 6);
+  const title = on
+    ? `AutoMix ON (${sec}s crossfade) — click to turn off`
+    : 'AutoMix OFF — click to enable smooth DJ crossfade transitions';
+  ['btn-automix', 'it-btn-automix', 'fs-btn-automix'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle('active', on);
+    el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    el.title = title;
+  });
+  const chk = document.getElementById('set-automix-enabled');
+  if (chk) chk.checked = on;
+}
 
-audioEl.addEventListener('loadedmetadata', () => {
-  if (!state.usingMusicKit) syncDiscordPresence(true);
-});
-
-audioEl.addEventListener('seeked', () => {
-  if (!state.usingMusicKit) syncDiscordPresence(true);
-});
-
-audioEl.addEventListener('ended', () => {
-  if (state.repeat) {
-    audioEl.currentTime = 0;
-    audioEl.play().catch(() => {});
-  } else {
-    playNext();
+async function toggleAutomix(forceState = null) {
+  const next = typeof forceState === 'boolean' ? forceState : !state.store.settings?.automixEnabled;
+  state.store.settings.automixEnabled = next;
+  if (!next) cancelAutomix();
+  syncAutomixButtonsUI();
+  try {
+    await invoke('update_settings', { settings: state.store.settings });
+  } catch (e) {
+    console.warn('AutoMix setting save failed:', e);
   }
+  const sec = Number(state.store.settings?.automixSeconds || 6);
+  toast(next ? `∞ AutoMix ON (${sec}s crossfade)` : 'AutoMix OFF');
+}
+
+function getNextQueueTarget() {
+  if (!state.queue || state.queue.length < 2) return null;
+  if (state.shuffle) {
+    let idx = Math.floor(Math.random() * state.queue.length);
+    if (idx === state.queueIndex && state.queue.length > 1) {
+      idx = (idx + 1) % state.queue.length;
+    }
+    return { track: state.queue[idx], index: idx };
+  }
+  const nextIdx = (state.queueIndex + 1) % state.queue.length;
+  return { track: state.queue[nextIdx], index: nextIdx };
+}
+
+function cancelAutomix() {
+  if (automixTimer) {
+    clearInterval(automixTimer);
+    automixTimer = null;
+  }
+  if (automixMkTimer) {
+    clearInterval(automixMkTimer);
+    automixMkTimer = null;
+  }
+  automixStage = null;
+  state.automixRunning = false;
+  const idleDeck = audioEl === audioDeckA ? audioDeckB : audioDeckA;
+  try {
+    idleDeck.pause();
+    idleDeck.removeAttribute('src');
+    idleDeck.load();
+  } catch (_) {}
+  try {
+    audioEl.volume = currentVolume;
+  } catch (_) {}
+  if (state.usingMusicKit) {
+    invoke('apple_web_control', { action: 'volume', value: currentVolume }).catch(() => {});
+  }
+}
+
+function rampMusicKitVolume(fromVol, toVol, durationSec) {
+  if (automixMkTimer) {
+    clearInterval(automixMkTimer);
+    automixMkTimer = null;
+  }
+  const startMs = performance.now();
+  const totalMs = Math.max(400, durationSec * 1000);
+  const gen = state.playGeneration;
+  automixMkTimer = setInterval(() => {
+    if (gen !== state.playGeneration) {
+      clearInterval(automixMkTimer);
+      automixMkTimer = null;
+      return;
+    }
+    const p = Math.min(1, (performance.now() - startMs) / totalMs);
+    const vol = Math.max(0.02, Math.min(1, fromVol + (toVol - fromVol) * p));
+    invoke('apple_web_control', { action: 'volume', value: vol }).catch(() => {});
+    if (p >= 1) {
+      clearInterval(automixMkTimer);
+      automixMkTimer = null;
+    }
+  }, 120);
+}
+
+async function resolveAudioUrlForAutomix(track) {
+  if (!track) return null;
+  if (track.audioPath) return await resolveLocalAudioSrc(track.audioPath);
+  const isCloudUpload = track.sourceType === 'cloud_upload' || (track.id && track.id.startsWith('am-i.'));
+  if (isCloudUpload && state.store.session?.hasMusickitAuth) {
+    try {
+      const res = await invoke('resolve_cloud_upload_stream', { libraryId: track.id });
+      if (res?.proxyUrl) {
+        if (res.duration && res.duration > 5) track.duration = res.duration;
+        return res.proxyUrl;
+      }
+    } catch (_) {}
+  }
+  if (track.previewUrl && !state.appleWebAuthorized) return track.previewUrl;
+  return null;
+}
+
+function prestageAutomixNext() {
+  if (state.automixRunning || state.repeat) return;
+  const nextTarget = getNextQueueTarget();
+  if (!nextTarget || !nextTarget.track) return;
+  const nextTrack = nextTarget.track;
+  const gen = state.playGeneration;
+  if (automixStage && automixStage.gen === gen && automixStage.trackId === nextTrack.id) {
+    return;
+  }
+  const incomingDeck = audioEl === audioDeckA ? audioDeckB : audioDeckA;
+  const stage = {
+    gen,
+    trackId: nextTrack.id,
+    nextTarget,
+    deck: incomingDeck,
+    url: null,
+    ready: false,
+    promise: null,
+  };
+  automixStage = stage;
+  stage.promise = resolveAudioUrlForAutomix(nextTrack)
+    .then((url) => {
+      if (!url || stage.gen !== state.playGeneration || automixStage !== stage) return null;
+      stage.url = url;
+      // Pre-buffer audio on the idle deck before the crossfade window begins
+      setDeckMediaSource(incomingDeck, url);
+      incomingDeck.volume = 0;
+      incomingDeck.preload = 'auto';
+      try { incomingDeck.load(); } catch (_) {}
+      stage.ready = true;
+      return url;
+    })
+    .catch(() => null);
+}
+
+async function triggerAutomixTransition(fadeSec = 6) {
+  if (state.automixRunning) return;
+  const nextTarget = getNextQueueTarget();
+  if (!nextTarget || !nextTarget.track) return;
+
+  state.automixRunning = true;
+  const gen = state.playGeneration;
+  const outgoingDeck = audioEl;
+  const wasMusicKit = !!state.usingMusicKit;
+  const incomingDeck = outgoingDeck === audioDeckA ? audioDeckB : audioDeckA;
+  const nextTrack = nextTarget.track;
+
+  let nextUrl = null;
+  if (automixStage && automixStage.gen === gen && automixStage.trackId === nextTrack.id) {
+    nextUrl = automixStage.url || (automixStage.promise ? await automixStage.promise : null);
+  } else {
+    nextUrl = await resolveAudioUrlForAutomix(nextTrack);
+  }
+
+  if (!state.automixRunning || gen !== state.playGeneration || !state.store.settings?.automixEnabled) {
+    state.automixRunning = false;
+    return;
+  }
+
+  // Fallback smooth volume cross-transition when incoming track is a catalog MusicKit Web stream
+  if (!nextUrl) {
+    const startVol = wasMusicKit ? currentVolume : (outgoingDeck.volume || currentVolume);
+    const duckDuration = Math.min(2.6, Math.max(1.2, fadeSec * 0.45));
+    const startMs = performance.now();
+    const fadeInDur = Math.min(2.8, Math.max(1.4, fadeSec * 0.5));
+
+    if (wasMusicKit) {
+      rampMusicKitVolume(startVol, Math.max(0.05, currentVolume * 0.08), duckDuration);
+      setTimeout(() => {
+        if (!state.automixRunning || gen !== state.playGeneration) return;
+        state.automixRunning = false;
+        playTrack(nextTrack, state.queue, {
+          initialVolume: Math.max(0.06, currentVolume * 0.1),
+          rampInSec: fadeInDur,
+        });
+      }, Math.round(duckDuration * 900));
+    } else {
+      automixTimer = setInterval(() => {
+        if (!state.automixRunning || gen !== state.playGeneration) {
+          clearInterval(automixTimer);
+          automixTimer = null;
+          return;
+        }
+        const p = Math.min(1, (performance.now() - startMs) / (duckDuration * 1000));
+        outgoingDeck.volume = Math.max(0.04, startVol * Math.cos(p * Math.PI * 0.46));
+        if (p >= 1) {
+          clearInterval(automixTimer);
+          automixTimer = null;
+          state.automixRunning = false;
+          playTrack(nextTrack, state.queue, {
+            initialVolume: Math.max(0.06, currentVolume * 0.1),
+            rampInSec: fadeInDur,
+          });
+        }
+      }, 60);
+    }
+    return;
+  }
+
+  // True overlapping dual-deck crossfade! (Also works when outgoing is MusicKit and incoming is local/cloud <audio>!)
+  if (incomingDeck.src !== nextUrl) {
+    setDeckMediaSource(incomingDeck, nextUrl);
+  }
+  incomingDeck.volume = 0;
+  try {
+    await incomingDeck.play();
+  } catch (e) {
+    console.warn('[AutoMix incoming deck error]', e);
+    state.automixRunning = false;
+    if (!wasMusicKit && outgoingDeck.ended) playNext();
+    return;
+  }
+
+  if (!state.automixRunning || gen !== state.playGeneration) {
+    try { incomingDeck.pause(); } catch (_) {}
+    state.automixRunning = false;
+    return;
+  }
+
+  const startMs = performance.now();
+  const remNow = wasMusicKit
+    ? Math.max(2.0, (state.appleWebDuration || fadeSec) - (state.appleWebLastTime || 0))
+    : Math.max(1.8, (outgoingDeck.duration || fadeSec) - (outgoingDeck.currentTime || 0));
+  const fadeMs = Math.max(1600, Math.min(fadeSec, remNow) * 1000);
+  let swappedUI = false;
+
+  const npArtist = document.getElementById('np-artist');
+  if (npArtist) npArtist.textContent = `∞ Mixing → ${nextTrack.title}`;
+
+  const promoteIncoming = () => {
+    if (swappedUI) return;
+    swappedUI = true;
+    audioEl = incomingDeck;
+    state.usingMusicKit = false;
+    state.appleWebEnding = false;
+    state.currentTrack = nextTrack;
+    state.queueIndex = nextTarget.index;
+    state.isPlaying = true;
+    automixStage = null;
+    updateAmbientColors(nextTrack);
+    updateNowPlayingUI();
+    updatePlayButtons();
+    loadLyricsForTrack(nextTrack);
+    syncDiscordPresence(true);
+    prefetchNextInQueue();
+  };
+
+  automixTimer = setInterval(() => {
+    if (!state.automixRunning || gen !== state.playGeneration) {
+      clearInterval(automixTimer);
+      automixTimer = null;
+      return;
+    }
+    const elapsed = performance.now() - startMs;
+    const p = Math.max(0, Math.min(1, elapsed / fadeMs));
+    // Equal-power DJ crossfade curve
+    const outGain = Math.cos(p * Math.PI * 0.5);
+    const inGain = Math.sin(p * Math.PI * 0.5);
+
+    if (wasMusicKit) {
+      if (Math.round(elapsed / 60) % 2 === 0) {
+        invoke('apple_web_control', { action: 'volume', value: Math.max(0, outGain * currentVolume) }).catch(() => {});
+      }
+    } else if (!outgoingDeck.ended && !outgoingDeck.paused) {
+      outgoingDeck.volume = Math.max(0, Math.min(1, outGain * currentVolume));
+    }
+    incomingDeck.volume = Math.max(0, Math.min(1, inGain * currentVolume));
+
+    if (!swappedUI && (p >= 0.48 || (!wasMusicKit && outgoingDeck.ended))) {
+      promoteIncoming();
+    }
+
+    if (p >= 1) {
+      clearInterval(automixTimer);
+      automixTimer = null;
+      if (!swappedUI) promoteIncoming();
+      state.automixRunning = false;
+      if (wasMusicKit) {
+        invoke('apple_web_control', { action: 'stop' }).catch(() => {});
+        invoke('apple_web_control', { action: 'volume', value: currentVolume }).catch(() => {});
+      } else {
+        try {
+          outgoingDeck.pause();
+          outgoingDeck.removeAttribute('src');
+          outgoingDeck.load();
+        } catch (_) {}
+      }
+      incomingDeck.volume = currentVolume;
+    }
+  }, 55);
+}
+
+[audioDeckA, audioDeckB].forEach((deck) => {
+  deck.addEventListener('timeupdate', () => {
+    if (deck !== audioEl || state.usingMusicKit) return;
+    const cur = deck.currentTime || 0;
+    const dur = deck.duration || state.currentTrack?.duration || 0;
+    updatePlaybackProgressUI(cur, dur);
+    syncLyricsHighlight(cur);
+
+    const cfgFade = Math.max(3, Math.min(12, Number(state.store.settings?.automixSeconds || 6)));
+    const effectiveFade = dur > 10 ? Math.min(cfgFade, Math.max(2.5, dur * 0.35)) : cfgFade;
+    if (
+      state.store.settings?.automixEnabled &&
+      !state.repeat &&
+      !state.automixRunning &&
+      state.queue.length > 1 &&
+      dur > 10
+    ) {
+      const rem = dur - cur;
+      if (rem <= effectiveFade + 12 && rem > effectiveFade) {
+        prestageAutomixNext();
+      } else if (cur > 2 && rem <= effectiveFade && rem > 0.25) {
+        triggerAutomixTransition(effectiveFade);
+      }
+    }
+  });
+
+  deck.addEventListener('loadedmetadata', () => {
+    if (deck === audioEl && !state.usingMusicKit) syncDiscordPresence(true);
+  });
+
+  deck.addEventListener('playing', () => {
+    if (deck === audioEl && !state.usingMusicKit) syncDiscordPresence(true);
+  });
+
+  deck.addEventListener('pause', () => {
+    if (deck === audioEl && !state.usingMusicKit) syncDiscordPresence(true);
+  });
+
+  deck.addEventListener('seeked', () => {
+    if (deck === audioEl && !state.usingMusicKit) syncDiscordPresence(true);
+  });
+
+  deck.addEventListener('ended', () => {
+    if (state.usingMusicKit) return;
+    if (deck !== audioEl) return;
+    if (state.automixRunning) return;
+    if (state.repeat) {
+      deck.currentTime = 0;
+      deck.play().catch(() => {});
+    } else {
+      playNext();
+    }
+  });
 });
 
 // ============================================================================
@@ -1589,6 +2562,7 @@ function syncLyricsHighlight(currentSec) {
 // ============================================================================
 function renderCurrentView() {
   const root = document.getElementById('main-content');
+  window.motionCovers?.cleanupContainer?.(root);
   root.scrollTop = 0;
 
   switch (state.view) {
@@ -2473,6 +3447,7 @@ async function renderAlbumDetailView(root, albumArg) {
           <button id="detail-play-all" class="pill-btn primary" ${!data.tracks.length ? 'disabled' : ''}>▶ Play Album</button>
           <button id="detail-add-library" class="pill-btn ${inLib ? 'subtle' : 'accent-outline'}">${inLib ? '✓ In Library' : '+ Add to Library'}</button>
           <button id="detail-animate-album" class="pill-btn subtle">✦ Customize Cover</button>
+          <button id="detail-share-album" class="pill-btn subtle">↗ Share</button>
         </div>
       </div>
     `;
@@ -2493,6 +3468,16 @@ async function renderAlbumDetailView(root, albumArg) {
     };
     hero.querySelector('#detail-animate-album').onclick = (e) => {
       openCoverModal(repTrack, 'album', null, e.currentTarget);
+    };
+    hero.querySelector('#detail-share-album').onclick = (e) => {
+      openShareModal({
+        kind: 'album',
+        remoteId: data.id || repTrack.remoteId || null,
+        title: data.title,
+        artist: data.artist,
+        album: data.title,
+        artworkUrl: window.motionCovers.getStaticArt(repTrack) || data.artworkUrl || data.cover || '',
+      }, e.currentTarget);
     };
 
     if (isLoading) {
@@ -2563,6 +3548,7 @@ async function renderArtistDetailView(root, artistArg) {
         <div class="detail-actions">
           <button id="artist-play-top" class="pill-btn primary" ${!data.topSongs.length ? 'disabled' : ''}>▶ Play Top Songs</button>
           <button id="artist-shuffle-top" class="pill-btn subtle" ${!data.topSongs.length ? 'disabled' : ''}>Shuffle</button>
+          <button id="artist-share" class="pill-btn subtle">↗ Share</button>
         </div>
       </div>
     `;
@@ -2579,6 +3565,15 @@ async function renderArtistDetailView(root, artistArg) {
       if (!data.topSongs.length) return;
       const shuffled = [...data.topSongs].sort(() => Math.random() - 0.5);
       playTrack(shuffled[0], shuffled);
+    };
+    hero.querySelector('#artist-share').onclick = (e) => {
+      openShareModal({
+        kind: 'artist',
+        remoteId: data.id || null,
+        title: data.name,
+        artist: data.name,
+        artworkUrl: coverUrl || '',
+      }, e.currentTarget);
     };
 
     if (data.topSongs.length) {
@@ -3151,18 +4146,66 @@ function renderSettingsView(root) {
       </div>
     </div>
     <div class="settings-panel">
-      <h3>Appearance &amp; Theme</h3>
-      <div class="form-group">
-        <label>Window Style</label>
-        <div class="segmented" id="set-theme-seg" style="max-width:420px;">
-          <button type="button" data-theme="itunes" class="${currentTheme === 'itunes' ? 'active' : ''}">Classic iTunes (Brushed Metal)</button>
-          <button type="button" data-theme="modern" class="${currentTheme === 'modern' ? 'active' : ''}">Modern Liquid Glass</button>
+      <div class="color-themes-header">
+        <div>
+          <h3>Appearance &amp; Theme</h3>
+          <p style="font-size:13px;color:var(--text-secondary);margin-top:2px;">Choose a full-window theme — Classic iTunes, Modern Liquid Glass, or 12 classic media player themes</p>
         </div>
+      </div>
+      <div class="form-group">
+        <label>Themes</label>
+        <div id="set-themes-grid" class="themes-grid"></div>
       </div>
       <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;">
         <input id="set-dark-mode" type="checkbox" ${s.darkMode ? 'checked' : ''} />
         Enable Dark Mode
       </label>
+    </div>
+    <br/>
+    <div class="settings-panel">
+      <div class="color-themes-header">
+        <div>
+          <h3>Color Themes</h3>
+          <p style="font-size:13px;color:var(--text-secondary);margin-top:2px;">Make the app yours — pick a gradient preset or craft your own</p>
+        </div>
+        <button id="set-reset-color-theme" type="button" class="pill-btn subtle tiny">Default (No Tint)</button>
+      </div>
+      <div id="set-color-themes-grid" class="color-themes-grid"></div>
+      <div id="set-custom-gradient-bar" class="custom-gradient-bar ${s.colorTheme === 'custom' ? '' : 'hidden'}">
+        <label>Start <input id="set-grad-c1" type="color" value="${escapeHtml(s.customColorTheme?.startColor || '#3a298a')}" /></label>
+        <label>End <input id="set-grad-c2" type="color" value="${escapeHtml(s.customColorTheme?.endColor || '#ba6937')}" /></label>
+        <label>Angle <input id="set-grad-angle" type="range" min="0" max="360" step="15" value="${Number(s.customColorTheme?.angle ?? 135)}" style="width:90px;" /></label>
+        <button id="set-apply-custom-grad" type="button" class="pill-btn tiny primary">Apply Custom</button>
+      </div>
+    </div>
+    <br/>
+    <div class="settings-panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div>
+          <h3>Custom Fonts</h3>
+          <p style="font-size:13px;color:var(--text-secondary);margin-top:2px;">Import .ttf, .otf, .woff2, or .woff font files, or pick any installed system font</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="set-import-font" class="pill-btn primary">+ Import Font File...</button>
+          <button id="set-reset-fonts" class="pill-btn subtle">Reset Fonts</button>
+        </div>
+      </div>
+      <div class="form-group two-col">
+        <div>
+          <label>App &amp; Interface Font</label>
+          <select id="set-ui-font-select" class="settings-input"></select>
+        </div>
+        <div>
+          <label>Lyrics Font</label>
+          <select id="set-lyrics-font-select" class="settings-input"></select>
+        </div>
+      </div>
+      <div class="inline-input-row">
+        <input id="set-system-font-input" class="settings-input" type="text" placeholder="Or type any installed OS font name (e.g. SF Pro Display, Inter, Montserrat)" value="${s.activeUiFont && !String(s.activeUiFont).startsWith('custom:') ? escapeHtml(s.activeUiFont) : ''}" />
+        <button id="set-apply-system-ui" type="button" class="pill-btn subtle">Apply to UI</button>
+        <button id="set-apply-system-lyrics" type="button" class="pill-btn subtle">Apply to Lyrics</button>
+      </div>
+      <div id="settings-custom-fonts" class="custom-font-list"></div>
     </div>
     <br/>
     <div class="settings-panel">
@@ -3195,7 +4238,7 @@ function renderSettingsView(root) {
     </div>
     <br/>
     <div class="settings-panel">
-      <h3>Animated Cover Defaults</h3>
+      <h3>Animated Cover &amp; Playback Defaults</h3>
       <label style="display:flex;align-items:center;gap:10px;font-size:14px;">
         <input id="set-auto-motion" type="checkbox" ${s.autoAppleMotion ? 'checked' : ''} />
         Auto-fetch official Apple Music HLS motion artwork when available
@@ -3204,14 +4247,35 @@ function renderSettingsView(root) {
         <input id="set-audio-reactive" type="checkbox" ${s.audioReactiveCovers ? 'checked' : ''} />
         Enable audio-reactive shaders on covers without custom video
       </label>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;">
+        <input id="set-automix-enabled" type="checkbox" ${s.automixEnabled ? 'checked' : ''} />
+        Enable AutoMix (smooth DJ crossfade transitions between tracks)
+      </label>
+      <div class="form-group" style="max-width:340px;">
+        <label>AutoMix Crossfade Duration: <span id="set-automix-sec-val">${Number(s.automixSeconds || 6)}s</span></label>
+        <input id="set-automix-seconds" type="range" min="3" max="12" step="1" value="${Number(s.automixSeconds || 6)}" class="apple-slider" />
+      </div>
     </div>
     <br/>
     <div class="settings-panel">
-      <h3>Discord Rich Presence ("Listening to Apple Music")</h3>
+      <h3>Discord Rich Presence ("Listening to ...")</h3>
       <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;">
         <input id="set-discord-rpc" type="checkbox" ${s.discordRpcEnabled !== false ? 'checked' : ''} />
         Broadcast live track, album art, timestamp bar &amp; Apple Music buttons to Discord
       </label>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;">
+        <input id="set-discord-unreleased" type="checkbox" ${s.discordShowUnreleased !== false ? 'checked' : ''} />
+        Show unreleased, local &amp; iCloud uploaded songs in Discord Game Activity
+      </label>
+      <div class="form-group" style="margin-top:4px;">
+        <label>Discord Status Text ("Listening to ...")</label>
+        <select id="set-discord-display-mode" class="settings-input">
+          <option value="app" ${(s.discordDisplayMode || 'app') === 'app' ? 'selected' : ''}>Listening to Apple Music</option>
+          <option value="artist" ${s.discordDisplayMode === 'artist' ? 'selected' : ''}>Listening to &lt;Artist&gt;</option>
+          <option value="album" ${s.discordDisplayMode === 'album' ? 'selected' : ''}>Listening to &lt;Album&gt;</option>
+          <option value="song" ${s.discordDisplayMode === 'song' ? 'selected' : ''}>Listening to &lt;Song Title&gt;</option>
+        </select>
+      </div>
       <div class="inline-input-row">
         <input id="set-discord-client-id" class="settings-input" type="text" placeholder="Discord Application Client ID" value="${escapeHtml(s.discordClientId || '1066220978406953012')}" />
         <button id="set-save-discord" class="pill-btn subtle">Save Client ID</button>
@@ -3294,11 +4358,36 @@ function renderSettingsView(root) {
     state.store.settings.audioReactiveCovers = e.target.checked;
     await invoke('update_settings', { settings: state.store.settings });
   };
+  root.querySelector('#set-automix-enabled').onchange = async (e) => {
+    await toggleAutomix(e.target.checked);
+  };
+  root.querySelector('#set-automix-seconds').oninput = (e) => {
+    const val = Number(e.target.value) || 6;
+    const lbl = root.querySelector('#set-automix-sec-val');
+    if (lbl) lbl.textContent = `${val}s`;
+  };
+  root.querySelector('#set-automix-seconds').onchange = async (e) => {
+    state.store.settings.automixSeconds = Math.max(3, Math.min(12, Number(e.target.value) || 6));
+    syncAutomixButtonsUI();
+    await invoke('update_settings', { settings: state.store.settings });
+  };
   root.querySelector('#set-discord-rpc').onchange = async (e) => {
     state.store.settings.discordRpcEnabled = e.target.checked;
     await invoke('update_settings', { settings: state.store.settings });
     if (e.target.checked) syncDiscordPresence(true);
     else invoke('clear_discord_presence').catch(() => {});
+  };
+  root.querySelector('#set-discord-unreleased').onchange = async (e) => {
+    state.store.settings.discordShowUnreleased = e.target.checked;
+    await invoke('update_settings', { settings: state.store.settings });
+    syncDiscordPresence(true);
+    toast(e.target.checked ? 'Unreleased tracks enabled in Discord Activity' : 'Unreleased tracks hidden from Discord Activity');
+  };
+  root.querySelector('#set-discord-display-mode').onchange = async (e) => {
+    state.store.settings.discordDisplayMode = e.target.value;
+    await invoke('update_settings', { settings: state.store.settings });
+    syncDiscordPresence(true);
+    toast(`Discord status set to: ${e.target.options[e.target.selectedIndex].text}`);
   };
   root.querySelector('#set-save-discord').onclick = async () => {
     const cid = root.querySelector('#set-discord-client-id').value.trim();
@@ -3324,13 +4413,343 @@ function renderSettingsView(root) {
   root.querySelector('#set-dark-mode').onchange = async (e) => {
     await setDarkMode(e.target.checked);
   };
-  root.querySelectorAll('#set-theme-seg button').forEach((btn) => {
-    btn.onclick = async () => {
-      root.querySelectorAll('#set-theme-seg button').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      await setThemePreset(btn.dataset.theme);
+
+  const renderThemesGrid = () => {
+    const tGrid = root.querySelector('#set-themes-grid');
+    if (!tGrid) return;
+    const curTheme = state.store.settings?.theme === 'modern' ? 'modern' : 'itunes';
+    const activePreset = (state.store.settings?.wmpSkin || '').toLowerCase();
+    tGrid.innerHTML = '';
+
+    const baseThemes = [
+      {
+        id: 'itunes',
+        name: 'Classic iTunes',
+        sub: 'Brushed Metal • OG 4.1',
+        thumb: 'icons/itunes4.png',
+        chromeBg: 'linear-gradient(180deg, #e4e5e7 0%, #b3b5b9 100%)',
+        canvasBg: '#ffffff',
+        accent: '#2d73d6',
+      },
+      {
+        id: 'modern',
+        name: 'Modern Liquid Glass',
+        sub: 'Translucent Dock • Spatial',
+        thumb: null,
+        chromeBg: 'linear-gradient(135deg, #272732 0%, #15151c 100%)',
+        canvasBg: '#0d0d10',
+        accent: '#fa243c',
+      },
+    ];
+
+    baseThemes.forEach((bt) => {
+      const isActive = !activePreset && curTheme === bt.id;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `theme-preset-card${isActive ? ' active' : ''}`;
+      card.setAttribute('data-theme-id', bt.id);
+      card.setAttribute('data-theme-kind', 'base');
+      const thumbHtml = bt.thumb
+        ? `<img src="${escapeHtml(bt.thumb)}" alt="${escapeHtml(bt.name)}" />`
+        : `<span class="theme-modern-orb" aria-hidden="true">♫</span>`;
+      card.innerHTML = `
+        <div class="theme-preset-thumb ${bt.id === 'modern' ? 'is-modern' : 'is-itunes'}">${thumbHtml}</div>
+        <div class="theme-preset-name">${escapeHtml(bt.name)}</div>
+        <div class="theme-preset-sub">${escapeHtml(bt.sub)}</div>
+        <div class="theme-preset-swatches" aria-hidden="true">
+          <span style="background:${escapeHtml(bt.chromeBg)}"></span>
+          <span style="background:${escapeHtml(bt.canvasBg)}"></span>
+          <span style="background:${escapeHtml(bt.accent)}"></span>
+        </div>
+      `;
+      card.onclick = async () => {
+        state.store.settings.wmpSkin = null;
+        await setThemePreset(bt.id);
+        renderThemesGrid();
+        renderColorThemesGrid();
+        toast(`Theme: ${bt.name}`);
+      };
+      tGrid.appendChild(card);
+    });
+
+    WMP_SKINS.forEach((sk) => {
+      const isActive = activePreset === sk.id;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `theme-preset-card${isActive ? ' active' : ''}`;
+      card.setAttribute('data-theme-id', sk.id);
+      card.setAttribute('data-theme-kind', 'preset');
+      card.innerHTML = `
+        <div class="theme-preset-thumb"><img src="${escapeHtml(sk.thumb)}" alt="${escapeHtml(sk.name)}" /></div>
+        <div class="theme-preset-name">${escapeHtml(sk.name)}</div>
+        <div class="theme-preset-sub">${escapeHtml(sk.sub)}</div>
+        <div class="theme-preset-swatches" aria-hidden="true">
+          <span style="background:${escapeHtml(sk.chromeBg)}"></span>
+          <span style="background:${escapeHtml(sk.canvasBg)}"></span>
+          <span style="background:${escapeHtml(sk.accent)}"></span>
+        </div>
+      `;
+      card.onclick = async () => {
+        state.store.settings.wmpSkin = sk.id;
+        state.store.settings.colorTheme = null;
+        state.store.settings.darkMode = !!sk.dark;
+        applyThemeState();
+        await invoke('update_settings', { settings: state.store.settings });
+        root.querySelector('#set-custom-gradient-bar')?.classList.add('hidden');
+        renderThemesGrid();
+        renderColorThemesGrid();
+        toast(`Theme: ${sk.name}`);
+      };
+      tGrid.appendChild(card);
+    });
+  };
+
+  // Color Themes Swatch Grid
+  const renderColorThemesGrid = () => {
+    const gridEl = root.querySelector('#set-color-themes-grid');
+    if (!gridEl) return;
+    const activeId = state.store.settings?.colorTheme || '';
+    gridEl.innerHTML = '';
+
+    // First tile: Custom Color Theme Palette
+    const customBtn = document.createElement('button');
+    customBtn.type = 'button';
+    customBtn.className = `color-swatch-btn custom-palette-btn${activeId === 'custom' ? ' active' : ''}`;
+    customBtn.title = 'Custom Gradient Theme';
+    customBtn.innerHTML = `
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10a2.5 2.5 0 0 0 2.5-2.5c0-.61-.23-1.21-.64-1.67-.08-.09-.13-.21-.13-.33 0-.28.22-.5.5-.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9zM6.5 13a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>
+    `;
+    customBtn.onclick = () => {
+      root.querySelector('#set-custom-gradient-bar')?.classList.toggle('hidden');
     };
-  });
+    gridEl.appendChild(customBtn);
+
+    DISCORD_COLOR_THEMES.forEach((th) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `color-swatch-btn${activeId === th.id ? ' active' : ''}`;
+      btn.title = th.name;
+      btn.style.background = `linear-gradient(${th.angle}deg, ${th.c1} 0%, ${th.c2} 100%)`;
+      if (activeId === th.id) {
+        btn.innerHTML = `<span class="color-swatch-check">✓</span>`;
+      }
+      btn.onclick = async () => {
+        state.store.settings.wmpSkin = null;
+        state.store.settings.colorTheme = th.id;
+        state.store.settings.darkMode = !!th.dark;
+        applyThemeState();
+        await invoke('update_settings', { settings: state.store.settings });
+        root.querySelector('#set-custom-gradient-bar')?.classList.add('hidden');
+        renderColorThemesGrid();
+        renderThemesGrid();
+        toast(`Color theme: ${th.name}`);
+      };
+      gridEl.appendChild(btn);
+    });
+  };
+  renderThemesGrid();
+  renderColorThemesGrid();
+
+  root.querySelector('#set-reset-color-theme').onclick = async () => {
+    state.store.settings.colorTheme = null;
+    applyThemeState();
+    await invoke('update_settings', { settings: state.store.settings });
+    root.querySelector('#set-custom-gradient-bar')?.classList.add('hidden');
+    renderColorThemesGrid();
+    toast('Restored default theme colors');
+  };
+
+  root.querySelector('#set-apply-custom-grad').onclick = async () => {
+    const startColor = root.querySelector('#set-grad-c1')?.value || '#3a298a';
+    const endColor = root.querySelector('#set-grad-c2')?.value || '#ba6937';
+    const angle = Number(root.querySelector('#set-grad-angle')?.value) || 135;
+    const avgLum = (rgbLuminance(parseHexRgb(startColor)) + rgbLuminance(parseHexRgb(endColor))) / 2;
+    state.store.settings.wmpSkin = null;
+    state.store.settings.customColorTheme = { startColor, endColor, angle };
+    state.store.settings.colorTheme = 'custom';
+    state.store.settings.darkMode = avgLum <= 0.58;
+    applyThemeState();
+    await invoke('update_settings', { settings: state.store.settings });
+    renderThemesGrid();
+    renderColorThemesGrid();
+    toast('Applied custom gradient theme');
+  };
+
+  // Custom Fonts controls
+  const renderFontsSection = () => {
+    const curSettings = state.store.settings || {};
+    const customFonts = Array.isArray(curSettings.customFonts) ? curSettings.customFonts : [];
+    const uiSel = root.querySelector('#set-ui-font-select');
+    const lyrSel = root.querySelector('#set-lyrics-font-select');
+    const builtInPresets = [
+      'SF Pro Display',
+      'Helvetica Neue',
+      'Lucida Grande',
+      'Inter',
+      'Segoe UI',
+      'JetBrains Mono',
+      'Georgia',
+    ];
+
+    const populateSelect = (sel, activeVal, defaultLabel) => {
+      if (!sel) return;
+      sel.innerHTML = '';
+      const defOpt = document.createElement('option');
+      defOpt.value = '';
+      defOpt.textContent = defaultLabel;
+      sel.appendChild(defOpt);
+
+      if (customFonts.length) {
+        const grpCustom = document.createElement('optgroup');
+        grpCustom.label = 'Imported Custom Fonts';
+        customFonts.forEach((f) => {
+          const opt = document.createElement('option');
+          opt.value = `custom:${f.id}`;
+          opt.textContent = `${f.name} (.${f.format})`;
+          grpCustom.appendChild(opt);
+        });
+        sel.appendChild(grpCustom);
+      }
+
+      const grpPreset = document.createElement('optgroup');
+      grpPreset.label = 'System / Built-in Presets';
+      builtInPresets.forEach((name) => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        grpPreset.appendChild(opt);
+      });
+      if (activeVal && !activeVal.startsWith('custom:') && !builtInPresets.includes(activeVal)) {
+        const customNameOpt = document.createElement('option');
+        customNameOpt.value = activeVal;
+        customNameOpt.textContent = `${activeVal} (Custom)`;
+        grpPreset.appendChild(customNameOpt);
+      }
+      sel.appendChild(grpPreset);
+      sel.value = activeVal || '';
+    };
+
+    populateSelect(uiSel, curSettings.activeUiFont || '', 'Theme Default (iTunes / Modern)');
+    populateSelect(lyrSel, curSettings.activeLyricsFont || '', 'Theme Default (Helvetica Neue)');
+
+    const listEl = root.querySelector('#settings-custom-fonts');
+    if (listEl) {
+      listEl.innerHTML = '';
+      if (!customFonts.length) {
+        const hint = document.createElement('div');
+        hint.className = 'help-text';
+        hint.textContent = 'No custom font files imported yet.';
+        listEl.appendChild(hint);
+      } else {
+        customFonts.forEach((f) => {
+          const refVal = `custom:${f.id}`;
+          const isUi = curSettings.activeUiFont === refVal;
+          const isLyr = curSettings.activeLyricsFont === refVal;
+          const row = document.createElement('div');
+          row.className = 'font-chip-row';
+          row.innerHTML = `
+            <div class="font-chip-meta">
+              <div class="font-chip-name">${escapeHtml(f.name)} <span class="pill-tag" style="margin-left:6px;">.${escapeHtml(f.format.toUpperCase())}</span></div>
+              <div class="font-chip-sample" style="font-family:'${escapeHtml(getCustomFontCssName(f.id))}', sans-serif;">The quick brown fox • 0123456789 • Now Playing</div>
+            </div>
+            <div class="font-chip-actions">
+              <button type="button" class="pill-btn tiny ${isUi ? 'primary' : 'subtle'}" data-font-act="ui">${isUi ? '✓ UI Font' : 'Use for UI'}</button>
+              <button type="button" class="pill-btn tiny ${isLyr ? 'primary' : 'subtle'}" data-font-act="lyrics">${isLyr ? '✓ Lyrics' : 'Use for Lyrics'}</button>
+              <button type="button" class="pill-btn tiny subtle" data-font-act="delete">Remove</button>
+            </div>
+          `;
+          row.querySelector('[data-font-act="ui"]').onclick = async () => {
+            state.store.settings.activeUiFont = isUi ? null : refVal;
+            applyThemeState();
+            await invoke('update_settings', { settings: state.store.settings });
+            renderFontsSection();
+            toast(state.store.settings.activeUiFont ? `UI font set to ${f.name}` : 'Restored default UI font');
+          };
+          row.querySelector('[data-font-act="lyrics"]').onclick = async () => {
+            state.store.settings.activeLyricsFont = isLyr ? null : refVal;
+            applyThemeState();
+            await invoke('update_settings', { settings: state.store.settings });
+            renderFontsSection();
+            toast(state.store.settings.activeLyricsFont ? `Lyrics font set to ${f.name}` : 'Restored default lyrics font');
+          };
+          row.querySelector('[data-font-act="delete"]').onclick = async () => {
+            state.store.settings = await invoke('delete_custom_font', { fontId: f.id });
+            applyThemeState();
+            renderFontsSection();
+            toast(`Removed font "${f.name}"`);
+          };
+          listEl.appendChild(row);
+        });
+      }
+    }
+  };
+
+  renderFontsSection();
+
+  root.querySelector('#set-ui-font-select').onchange = async (e) => {
+    state.store.settings.activeUiFont = e.target.value || null;
+    applyThemeState();
+    await invoke('update_settings', { settings: state.store.settings });
+    renderFontsSection();
+  };
+  root.querySelector('#set-lyrics-font-select').onchange = async (e) => {
+    state.store.settings.activeLyricsFont = e.target.value || null;
+    applyThemeState();
+    await invoke('update_settings', { settings: state.store.settings });
+    renderFontsSection();
+  };
+  root.querySelector('#set-apply-system-ui').onclick = async () => {
+    const val = root.querySelector('#set-system-font-input').value.trim();
+    state.store.settings.activeUiFont = val || null;
+    applyThemeState();
+    await invoke('update_settings', { settings: state.store.settings });
+    renderFontsSection();
+    toast(val ? `UI font set to "${val}"` : 'Restored default UI font');
+  };
+  root.querySelector('#set-apply-system-lyrics').onclick = async () => {
+    const val = root.querySelector('#set-system-font-input').value.trim();
+    state.store.settings.activeLyricsFont = val || null;
+    applyThemeState();
+    await invoke('update_settings', { settings: state.store.settings });
+    renderFontsSection();
+    toast(val ? `Lyrics font set to "${val}"` : 'Restored default lyrics font');
+  };
+  root.querySelector('#set-reset-fonts').onclick = async () => {
+    state.store.settings.activeUiFont = null;
+    state.store.settings.activeLyricsFont = null;
+    const inp = root.querySelector('#set-system-font-input');
+    if (inp) inp.value = '';
+    applyThemeState();
+    await invoke('update_settings', { settings: state.store.settings });
+    renderFontsSection();
+    toast('Reset UI and Lyrics fonts to Theme Default');
+  };
+  root.querySelector('#set-import-font').onclick = async () => {
+    try {
+      const picked = await window.__TAURI__.dialog.open({
+        multiple: false,
+        title: 'Import Custom Font File',
+        filters: [{ name: 'Font Files', extensions: ['ttf', 'otf', 'woff2', 'woff'] }],
+      });
+      if (!picked || Array.isArray(picked)) return;
+      const updated = await invoke('import_custom_font', {
+        filePath: picked,
+        displayName: null,
+      });
+      const newest = updated.customFonts?.[0];
+      if (newest) {
+        updated.activeUiFont = `custom:${newest.id}`;
+        state.store.settings = await invoke('update_settings', { settings: updated });
+      } else {
+        state.store.settings = updated;
+      }
+      applyThemeState();
+      renderFontsSection();
+      toast(newest ? `Imported & applied font "${newest.name}"` : 'Font imported');
+    } catch (e) {
+      toast(`Could not import font: ${e}`);
+    }
+  };
 }
 
 // ============================================================================
@@ -3648,6 +5067,7 @@ window.addEventListener('keydown', (e) => {
     closeCoverModal();
     closeLoginModal();
     infoModalCtrl.close();
+    closeShareModal();
     if (isSheetOpen) closeFullscreenSheet();
     else if (isWindowVisualizerOpen) setWindowVisualizer(false);
   }
@@ -3661,16 +5081,24 @@ document.getElementById('fs-next').onclick = playNext;
 document.getElementById('btn-prev').onclick = playPrev;
 document.getElementById('fs-prev').onclick = playPrev;
 
-document.getElementById('btn-shuffle').onclick = (e) => {
+function toggleShuffleState() {
   state.shuffle = !state.shuffle;
-  e.currentTarget.classList.toggle('active', state.shuffle);
+  document.getElementById('btn-shuffle')?.classList.toggle('active', state.shuffle);
   document.getElementById('it-btn-shuffle')?.classList.toggle('active', state.shuffle);
-};
-document.getElementById('btn-repeat').onclick = (e) => {
+  document.getElementById('fs-shuffle')?.classList.toggle('active', state.shuffle);
+}
+
+function toggleRepeatState() {
   state.repeat = !state.repeat;
-  e.currentTarget.classList.toggle('active', state.repeat);
+  document.getElementById('btn-repeat')?.classList.toggle('active', state.repeat);
   document.getElementById('it-btn-repeat')?.classList.toggle('active', state.repeat);
-};
+  document.getElementById('fs-repeat')?.classList.toggle('active', state.repeat);
+}
+
+document.getElementById('btn-shuffle').onclick = toggleShuffleState;
+document.getElementById('btn-repeat').onclick = toggleRepeatState;
+document.getElementById('fs-shuffle')?.addEventListener('click', toggleShuffleState);
+document.getElementById('fs-repeat')?.addEventListener('click', toggleRepeatState);
 
 // Classic iTunes Chrome Controls & Dark Mode Toggles
 const bindClick = (id, fn) => {
@@ -3693,6 +5121,9 @@ bindClick('it-viz-close', () => setWindowVisualizer(false));
 bindClick('it-viz-fs', () => openFullscreenSheet(null, 'visualizer'));
 bindClick('btn-mini-player', () => toggleMiniPlayer());
 bindClick('it-btn-mini', () => toggleMiniPlayer());
+bindClick('btn-automix', () => toggleAutomix());
+bindClick('it-btn-automix', () => toggleAutomix());
+bindClick('fs-btn-automix', () => toggleAutomix());
 
 document.querySelectorAll('#itunes-subbar .it-scope-tab').forEach((btn) => {
   btn.onclick = () => navigate(btn.dataset.view);
@@ -3805,7 +5236,12 @@ function setupAppleWebBridgeListener() {
       state.usingMusicKit = false;
       state.isPlaying = false;
       updatePlayButtons();
-      toast(`Apple Music Web playback notice (${p.err.replace('PLAYBACK_ERROR:', '')})`);
+      const errDetail = p.err.replace('PLAYBACK_ERROR:', '');
+      if (state.currentTrack && !state.currentTrack.audioPath) {
+        playCatalogPreviewFallback(state.currentTrack, state.playGeneration, errDetail);
+      } else {
+        toast(`Apple Music Web playback notice (${errDetail})`);
+      }
       return;
     }
 
@@ -3823,9 +5259,31 @@ function setupAppleWebBridgeListener() {
       updatePlaybackProgressUI(time, dur);
       syncLyricsHighlight(time);
 
+      // AutoMix pre-staging & cross-transition for MusicKit Web tracks
+      const cfgFade = Math.max(3, Math.min(12, Number(state.store.settings?.automixSeconds || 6)));
+      const effectiveFade = dur > 10 ? Math.min(cfgFade, Math.max(2.5, dur * 0.35)) : cfgFade;
+      if (
+        state.store.settings?.automixEnabled &&
+        !state.repeat &&
+        !state.automixRunning &&
+        !state.automixMkStarted &&
+        !state.appleWebEnding &&
+        state.queue.length > 1 &&
+        dur > 10 &&
+        time > 2
+      ) {
+        const rem = dur - time;
+        if (rem <= effectiveFade + 12 && rem > effectiveFade) {
+          prestageAutomixNext();
+        } else if (rem <= effectiveFade && rem > 0.35) {
+          state.automixMkStarted = true;
+          triggerAutomixTransition(effectiveFade);
+        }
+      }
+
       // Auto-advance when MusicKit track finishes (5 = ended, 10 = completed)
       const reachedEnd = state.appleWebStartedSec > 3 && !p.isPlaying && (p.state === 0 || p.state === 5 || p.state === 10 || (dur > 5 && time >= dur - 0.8));
-      if (reachedEnd && !state.appleWebEnding) {
+      if (reachedEnd && !state.appleWebEnding && !state.automixRunning) {
         state.appleWebEnding = true;
         if (state.repeat) {
           invoke('apple_web_control', { action: 'seek', value: 0 }).then(() =>
@@ -4085,6 +5543,13 @@ document.getElementById('ctx-copy').onclick = () => {
   toast('Copied song info');
 };
 
+document.getElementById('ctx-share').onclick = () => {
+  if (!ctxState) return;
+  const { track } = ctxState;
+  closeSongContextMenu();
+  openShareModal(track);
+};
+
 document.getElementById('ctx-delete').onclick = async () => {
   if (!ctxState) return;
   const { track } = ctxState;
@@ -4242,6 +5707,12 @@ document.getElementById('im-customize-cover').onclick = () => {
   infoModalCtrl.close();
   openCoverModal(t, 'track');
 };
+document.getElementById('im-share').onclick = (e) => {
+  if (!activeInfoTrack) return;
+  const t = activeInfoTrack;
+  infoModalCtrl.close();
+  openShareModal(t, e.currentTarget);
+};
 document.getElementById('im-copy-meta').onclick = () => {
   if (!activeInfoTrack) return;
   const m = activeInfoMeta || activeInfoTrack;
@@ -4258,6 +5729,12 @@ document.getElementById('btn-np-fav').onclick = async () => {
   toast(isNowFav ? `Favorited "${state.currentTrack.title}"` : `Removed "${state.currentTrack.title}" from Favorites`);
 };
 
+document.getElementById('btn-np-share')?.addEventListener('click', (e) => {
+  const t = state.currentTrack || state.store.tracks?.[0] || state.charts?.[0];
+  if (!t) return toast('Play or select a track first');
+  openShareModal(t, e.currentTarget);
+});
+
 const npAnimateBtn = document.getElementById('btn-np-animate');
 if (npAnimateBtn) {
   npAnimateBtn.onclick = (e) => {
@@ -4267,11 +5744,190 @@ if (npAnimateBtn) {
   };
 }
 
+// ============================================================================
+// Apple Share Sheet Modal
+// ============================================================================
+let activeShareState = null;
+
+function buildFallbackShareUrl(item) {
+  const sf = (state.store.session?.storefront || 'us').trim() || 'us';
+  const kind = item.kind || 'song';
+  const cid = (item.remoteId || '').trim();
+  if (cid && !cid.startsWith('i.') && !cid.startsWith('l.')) {
+    return `https://music.apple.com/${encodeURIComponent(sf)}/${kind}/${encodeURIComponent(cid)}`;
+  }
+  const term = kind === 'artist'
+    ? (item.artist || item.title || '')
+    : `${item.artist || ''} ${item.title || ''}`.trim();
+  return `https://music.apple.com/${encodeURIComponent(sf)}/search?term=${encodeURIComponent(term)}`;
+}
+
+function getShareLyricSnippet(target) {
+  if (!target || target.kind !== 'song') return '';
+  if (state.currentTrack?.id === target.rawTrack?.id && Array.isArray(state.lyricsLines) && state.lyricsLines.length) {
+    const idx = Math.max(0, state.activeLyricIdx >= 0 ? state.activeLyricIdx : 0);
+    const slice = state.lyricsLines.slice(idx, idx + 3).map((l) => l.text).filter(Boolean);
+    if (slice.length) return slice.join('\n');
+  }
+  return '';
+}
+
+function closeShareModal() {
+  shareModalCtrl.close();
+}
+
+async function openShareModal(input, triggerEl = null) {
+  if (!input) return;
+  const kind = input.kind || 'song';
+  const title = input.title || 'Unknown Title';
+  const artist = input.artist || 'Unknown Artist';
+  const album = input.album || '';
+  const remoteId = input.remoteId || null;
+  const artworkUrl = input.artworkUrl || input.cover || window.motionCovers?.getStaticArt?.(input) || '';
+  const initialUrl = buildFallbackShareUrl({ kind, remoteId, title, artist });
+
+  const reqToken = {};
+  activeShareState = {
+    reqToken,
+    kind,
+    title,
+    artist,
+    album,
+    remoteId,
+    artworkUrl,
+    url: initialUrl,
+    rawTrack: kind === 'song' ? input : null,
+  };
+
+  document.getElementById('sm-heading').textContent =
+    kind === 'album' ? 'Share Album' : kind === 'artist' ? 'Share Artist' : 'Share Song';
+  document.getElementById('sm-kind-pill').textContent =
+    input.sourceType === 'cloud_upload' || input.audioPath ? 'LOCAL / UNRELEASED' : kind.toUpperCase();
+  document.getElementById('sm-title').textContent = title;
+  document.getElementById('sm-artist').textContent =
+    kind === 'artist' ? 'Artist' : album && kind === 'song' ? `${artist} • ${album}` : artist;
+
+  const coverSlot = document.getElementById('sm-cover-slot');
+  coverSlot.classList.toggle('is-round', kind === 'artist');
+  coverSlot.innerHTML = artworkUrl
+    ? `<img src="${escapeHtml(artworkUrl)}" alt="" />`
+    : `<span style="font-size:22px;opacity:0.6;">♫</span>`;
+
+  const urlInput = document.getElementById('sm-url-input');
+  urlInput.value = initialUrl;
+
+  const copyLinkBtn = document.getElementById('sm-copy-link');
+  copyLinkBtn.textContent = 'Copy Link';
+
+  const snippet = getShareLyricSnippet(activeShareState);
+  document.getElementById('sm-copy-lyrics').classList.toggle('hidden', !snippet);
+  document.getElementById('sm-share-native').classList.toggle('hidden', typeof navigator.share !== 'function');
+
+  shareModalCtrl.open(triggerEl);
+
+  try {
+    const resolved = await invoke('resolve_share_link', {
+      kind,
+      remoteId,
+      title,
+      artist,
+      album: album || null,
+      artworkUrl: artworkUrl && artworkUrl.startsWith('http') ? artworkUrl : null,
+    });
+    if (!activeShareState || activeShareState.reqToken !== reqToken) return;
+    if (resolved?.url) {
+      activeShareState.url = resolved.url;
+      urlInput.value = resolved.url;
+    }
+    if (!artworkUrl && resolved?.artworkUrl) {
+      activeShareState.artworkUrl = resolved.artworkUrl;
+      coverSlot.innerHTML = `<img src="${escapeHtml(resolved.artworkUrl)}" alt="" />`;
+    }
+  } catch (_) {}
+}
+
+function getShareHeadline() {
+  if (!activeShareState) return '';
+  const { kind, title, artist } = activeShareState;
+  if (kind === 'artist') return `Check out ${title} on Apple Music`;
+  if (kind === 'album') return `Listening to "${title}" by ${artist}`;
+  return `Listening to "${title}" by ${artist}`;
+}
+
+document.getElementById('sm-close')?.addEventListener('click', closeShareModal);
+document.getElementById('sm-done')?.addEventListener('click', closeShareModal);
+document.getElementById('share-modal')?.addEventListener('pointerdown', (e) => {
+  if (e.target.id === 'share-modal') closeShareModal();
+});
+document.getElementById('sm-copy-link')?.addEventListener('click', async () => {
+  if (!activeShareState?.url) return;
+  try {
+    await navigator.clipboard.writeText(activeShareState.url);
+    const btn = document.getElementById('sm-copy-link');
+    btn.textContent = '✓ Copied';
+    setTimeout(() => { btn.textContent = 'Copy Link'; }, 1600);
+    toast('Copied Apple Music link');
+  } catch (e) {
+    toast(`Copy failed: ${e}`);
+  }
+});
+document.getElementById('sm-copy-card')?.addEventListener('click', async () => {
+  if (!activeShareState) return;
+  const text = `${getShareHeadline()}\n${activeShareState.url}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied share text & link');
+  } catch (e) {
+    toast(`Copy failed: ${e}`);
+  }
+});
+document.getElementById('sm-copy-lyrics')?.addEventListener('click', async () => {
+  if (!activeShareState) return;
+  const snippet = getShareLyricSnippet(activeShareState);
+  if (!snippet) return;
+  const text = `"${snippet}"\n— ${activeShareState.title}, ${activeShareState.artist}\n${activeShareState.url}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied lyric quote');
+  } catch (e) {
+    toast(`Copy failed: ${e}`);
+  }
+});
+document.getElementById('sm-open-web')?.addEventListener('click', () => {
+  if (!activeShareState?.url) return;
+  invoke('open_external_url', { url: activeShareState.url }).catch((e) => toast(`Could not open browser: ${e}`));
+});
+document.getElementById('sm-share-x')?.addEventListener('click', () => {
+  if (!activeShareState?.url) return;
+  const xUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(getShareHeadline())}&url=${encodeURIComponent(activeShareState.url)}`;
+  invoke('open_external_url', { url: xUrl }).catch((e) => toast(`Could not open X: ${e}`));
+});
+document.getElementById('sm-share-wa')?.addEventListener('click', () => {
+  if (!activeShareState?.url) return;
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(`${getShareHeadline()} ${activeShareState.url}`)}`;
+  invoke('open_external_url', { url: waUrl }).catch((e) => toast(`Could not open WhatsApp: ${e}`));
+});
+document.getElementById('sm-share-native')?.addEventListener('click', async () => {
+  if (!activeShareState || typeof navigator.share !== 'function') return;
+  try {
+    await navigator.share({
+      title: activeShareState.title,
+      text: getShareHeadline(),
+      url: activeShareState.url,
+    });
+  } catch (_) {}
+});
+
 // Physical Sheet controls
 document.getElementById('mini-cover-slot').onclick = () => openFullscreenSheet();
 document.getElementById('btn-fullscreen').onclick = () => openFullscreenSheet();
 document.getElementById('btn-open-lyrics').onclick = () => openFullscreenSheet();
 document.getElementById('fs-btn-close').onclick = () => closeFullscreenSheet();
+document.getElementById('fs-btn-share')?.addEventListener('click', (e) => {
+  const t = state.currentTrack || state.store.tracks?.[0] || state.charts?.[0];
+  if (!t) return toast('Play or select a track first');
+  openShareModal(t, e.currentTarget);
+});
 document.getElementById('fs-btn-customize').onclick = (e) => {
   if (state.currentTrack) openCoverModal(state.currentTrack, 'album', null, e.currentTarget);
 };
@@ -4637,7 +6293,7 @@ document.getElementById('lm-sync-cloud').onclick = async () => {
   }
 };
 
-if (/Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '')) {
+if (IS_MAC_PLATFORM) {
   document.body.classList.add('platform-mac');
   const kbdEl = document.querySelector('.search-box kbd');
   if (kbdEl) kbdEl.textContent = '⌘K';

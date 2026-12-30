@@ -621,6 +621,23 @@ fn update_settings(
 }
 
 #[tauri::command]
+fn import_custom_font(
+    state: State<'_, AppState>,
+    file_path: String,
+    display_name: Option<String>,
+) -> Result<AppSettings, String> {
+    state.import_font_file(&file_path, display_name.as_deref())
+}
+
+#[tauri::command]
+fn delete_custom_font(
+    state: State<'_, AppState>,
+    font_id: String,
+) -> Result<AppSettings, String> {
+    state.remove_custom_font(&font_id)
+}
+
+#[tauri::command]
 fn get_musickit_dev_token() -> &'static str {
     apple_api::DEV_TOKEN
 }
@@ -833,6 +850,14 @@ async fn resolve_full_stream(
 }
 
 #[tauri::command]
+async fn resolve_local_file_stream(
+    stream_engine: State<'_, Arc<StreamEngine>>,
+    file_path: String,
+) -> Result<ResolvedStream, String> {
+    stream_engine.register_local_file(&file_path).await
+}
+
+#[tauri::command]
 async fn resolve_cloud_upload_stream(
     state: State<'_, AppState>,
     stream_engine: State<'_, Arc<StreamEngine>>,
@@ -1035,9 +1060,17 @@ async fn ensure_apple_web_window(
             let attachedMk = false;
             let configuredMk = false;
 
-            // WebView2 EME compatibility shim: if strict Widevine/PlayReady request fails
-            // (e.g. PlayReady rejects Widevine's "SW_SECURE_CRYPTO" robustness or persistentState),
-            // retry with relaxed capabilities for audio streaming so MusicKit enables full playback.
+            // WebView2 & WKWebView EME compatibility shim:
+            // - On Windows WebView2: if strict Widevine/PlayReady request fails, retry with relaxed capabilities.
+            // - On macOS WKWebView: support FairPlay Streaming (com.apple.fps* with sinf/skd) and WebKitMediaKeys.
+            if (typeof window.WebKitMediaKeys === 'function') {{
+                try {{
+                    if (window.WebKitMediaKeys.isTypeSupported('com.apple.fps.1_0', 'video/mp4') ||
+                        window.WebKitMediaKeys.isTypeSupported('com.apple.fps.1_0', 'audio/mp4')) {{
+                        window.__amDrmKey = window.__amDrmKey || 'com.apple.fps.1_0:webkit';
+                    }}
+                }} catch (_) {{}}
+            }}
             if (navigator && typeof navigator.requestMediaKeySystemAccess === 'function' && !window.__amEmeWrapped) {{
                 window.__amEmeWrapped = true;
                 const origReqMksa = navigator.requestMediaKeySystemAccess.bind(navigator);
@@ -1049,30 +1082,34 @@ async fn ensure_apple_web_window(
                         return acc;
                     }} catch (firstErr) {{
                         const base = Array.isArray(configs) && configs[0] ? configs[0] : {{}};
-                        const isPlayReady = String(keySystem || '').indexOf('playready') !== -1;
+                        const ksLow = String(keySystem || '').toLowerCase();
+                        const isPlayReady = ksLow.indexOf('playready') !== -1;
+                        const isFairPlay = ksLow.indexOf('com.apple.fps') !== -1;
                         const cleanCaps = (caps) => Array.isArray(caps)
                             ? caps.map((c) => {{
                                 const copy = Object.assign({{}}, c);
-                                if (isPlayReady && copy.robustness === 'SW_SECURE_CRYPTO') {{
+                                if ((isPlayReady && copy.robustness === 'SW_SECURE_CRYPTO') || isFairPlay) {{
                                     delete copy.robustness;
                                 }}
                                 return copy;
                             }})
                             : undefined;
+                        const defaultInitTypes = isFairPlay ? ['sinf', 'skd', 'cenc'] : ['keyids', 'cenc'];
                         const candidates = [
                             [Object.assign({{}}, base, {{
                                 persistentState: 'optional',
+                                distinctiveIdentifier: 'optional',
                                 videoCapabilities: cleanCaps(base.videoCapabilities),
                                 audioCapabilities: cleanCaps(base.audioCapabilities),
                             }})],
                             [{{
-                                initDataTypes: base.initDataTypes || ['keyids', 'cenc'],
+                                initDataTypes: base.initDataTypes || defaultInitTypes,
                                 distinctiveIdentifier: 'optional',
-                                persistentState: 'required',
+                                persistentState: isFairPlay ? 'optional' : 'required',
                                 audioCapabilities: [{{ contentType: 'audio/mp4;codecs="mp4a.40.2"' }}],
                             }}],
                             [{{
-                                initDataTypes: base.initDataTypes || ['keyids', 'cenc'],
+                                initDataTypes: base.initDataTypes || defaultInitTypes,
                                 distinctiveIdentifier: 'optional',
                                 persistentState: 'optional',
                                 audioCapabilities: [{{ contentType: 'audio/mp4;codecs="mp4a.40.2"' }}],
@@ -1237,7 +1274,7 @@ async fn ensure_apple_web_window(
                         + '/songs?filter[equivalents]=' + encodeURIComponent(cid);
                     const r = await fetch(url, {{
                         headers: {{
-                            'Authorization': 'Bearer ' + DEV_TOKEN,
+                            'Authorization': 'Bearer ' + DEV_TOK,
                             'Music-User-Token': ACTIVE_TOK,
                         }},
                     }});
@@ -1258,7 +1295,7 @@ async fn ensure_apple_web_window(
                         + '/search?types=songs&limit=5&term=' + encodeURIComponent(term);
                     const r = await fetch(url, {{
                         headers: {{
-                            'Authorization': 'Bearer ' + DEV_TOKEN,
+                            'Authorization': 'Bearer ' + DEV_TOK,
                             'Music-User-Token': ACTIVE_TOK,
                         }},
                     }});
@@ -1342,10 +1379,17 @@ async fn ensure_apple_web_window(
                 pushState();
             }}
 
-            setInterval(() => {{
-                initEngineInstance();
-                pushState();
-            }}, 250);
+            let pollTimer = null;
+            function schedulePoll() {{
+                const mk = window.MusicKit && window.MusicKit.getInstance ? (() => {{ try {{ return window.MusicKit.getInstance(); }} catch (_) {{ return null; }} }})() : null;
+                const delay = (mk && mk.isPlaying) ? 380 : 2000;
+                pollTimer = setTimeout(() => {{
+                    initEngineInstance();
+                    pushState();
+                    schedulePoll();
+                }}, delay);
+            }}
+            schedulePoll();
 
             window.__amWebPlay = async function(opts) {{
                 window.__amLastErr = null;
@@ -1472,7 +1516,8 @@ async fn ensure_apple_web_window(
                         window.__amLastErr = 'MK_SCRIPT_ERR:Failed to load musickit.js';
                         pushState();
                     }};
-                    (document.head || document.documentElement).appendChild(s);
+                    const headEl = document.head || document.getElementsByTagName('head')[0] || document.documentElement;
+                    headEl.appendChild(s);
                 }}
                 pushState();
             }}
@@ -1488,11 +1533,13 @@ async fn ensure_apple_web_window(
     );
 
     let app_handle = app.clone();
-    let win = WebviewWindowBuilder::new(app, "apple-music-web", WebviewUrl::External(url))
+    #[allow(unused_mut)]
+    let mut builder = WebviewWindowBuilder::new(app, "apple-music-web", WebviewUrl::External(url))
         .title("Apple Music Web Audio Engine (Replay Sign-In)")
         .inner_size(1160.0, 760.0)
         .visible(show)
-        .additional_browser_args("--autoplay-policy=no-user-gesture-required")
+        .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
+        .additional_browser_args(SHARED_BROWSER_ARGS)
         .initialization_script(&helper_script)
         .on_document_title_changed(move |_window, title| {
             if let Some(json_str) = title.strip_prefix("__AM_BRIDGE__:") {
@@ -1511,9 +1558,12 @@ async fn ensure_apple_web_window(
                     let _ = app_handle.emit("apple-web-state", val);
                 }
             }
-        })
-        .build()
-        .map_err(|e| e.to_string())?;
+        });
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15");
+    }
+    let win = builder.build().map_err(|e| e.to_string())?;
 
     let win_clone = win.clone();
     win.on_window_event(move |ev| {
@@ -1525,6 +1575,8 @@ async fn ensure_apple_web_window(
 
     Ok(())
 }
+
+const SHARED_BROWSER_ARGS: &str = "--autoplay-policy=no-user-gesture-required";
 
 #[tauri::command]
 async fn apple_web_init(
@@ -1635,12 +1687,13 @@ async fn open_apple_login_window(app: AppHandle, state: State<'_, AppState>) -> 
     let ls_tok_holder: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let ls_tok_for_title = Arc::clone(&ls_tok_holder);
 
-    let win = WebviewWindowBuilder::new(&app, "apple-music-login", WebviewUrl::External(url))
+    #[allow(unused_mut)]
+    let mut login_builder = WebviewWindowBuilder::new(&app, "apple-music-login", WebviewUrl::External(url))
         .title("Sign in to Apple Music")
         .inner_size(980.0, 740.0)
         .center()
         .visible(true)
-        .additional_browser_args("--autoplay-policy=no-user-gesture-required")
+        .additional_browser_args(SHARED_BROWSER_ARGS)
         .initialization_script(login_watcher_script)
         .on_document_title_changed(move |_w, title| {
             if let Some(tok) = title.strip_prefix("__AM_LOGIN_TOK__:") {
@@ -1651,9 +1704,12 @@ async fn open_apple_login_window(app: AppHandle, state: State<'_, AppState>) -> 
                     }
                 }
             }
-        })
-        .build()
-        .map_err(|e| e.to_string())?;
+        });
+    #[cfg(target_os = "macos")]
+    {
+        login_builder = login_builder.user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15");
+    }
+    let win = login_builder.build().map_err(|e| e.to_string())?;
 
     let app_handle = app.clone();
     let http_client = state.http.clone();
@@ -1731,6 +1787,168 @@ async fn open_apple_login_window(app: AppHandle, state: State<'_, AppState>) -> 
     Ok(())
 }
 
+fn launch_system_uri(uri: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", uri])
+            .creation_flags(0x08000000)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(uri)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(uri)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ShareLinkInfo {
+    url: String,
+    artwork_url: Option<String>,
+    resolved_catalog: bool,
+}
+
+#[tauri::command]
+async fn resolve_share_link(
+    state: State<'_, AppState>,
+    rpc: State<'_, DiscordRpcManager>,
+    kind: String,
+    remote_id: Option<String>,
+    title: Option<String>,
+    artist: Option<String>,
+    album: Option<String>,
+    artwork_url: Option<String>,
+) -> Result<ShareLinkInfo, String> {
+    let sf = {
+        let guard = state.store.lock().map_err(|e| e.to_string())?;
+        if guard.session.storefront.trim().is_empty() {
+            "us".to_string()
+        } else {
+            guard.session.storefront.clone()
+        }
+    };
+
+    let clean_id = remote_id
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty() && !s.starts_with("i.") && !s.starts_with("l."));
+    let title_s = title.as_deref().unwrap_or("").trim();
+    let artist_s = artist.as_deref().unwrap_or("").trim();
+    let album_s = album.as_deref().unwrap_or("").trim();
+
+    if kind == "album" || kind == "artist" {
+        let entity = if kind == "album" { "album" } else { "musicArtist" };
+        let url_field = if kind == "album" { "collectionViewUrl" } else { "artistLinkUrl" };
+        let fallback_url = if let Some(cid) = clean_id {
+            format!("https://music.apple.com/{}/{}/{}", sf, kind, cid)
+        } else {
+            let q = if kind == "album" {
+                format!("{} {}", artist_s, title_s)
+            } else {
+                artist_s.to_string()
+            };
+            format!(
+                "https://music.apple.com/{}/search?term={}",
+                sf,
+                urlencoding::encode(q.trim())
+            )
+        };
+
+        let query_url = if let Some(cid) = clean_id {
+            format!(
+                "https://itunes.apple.com/lookup?id={}&country={}",
+                urlencoding::encode(cid),
+                sf
+            )
+        } else {
+            let term = if kind == "album" {
+                format!("{} {}", artist_s, if title_s.is_empty() { album_s } else { title_s })
+            } else {
+                artist_s.to_string()
+            };
+            format!(
+                "https://itunes.apple.com/search?term={}&country={}&entity={}&limit=1",
+                urlencoding::encode(term.trim()),
+                sf,
+                entity
+            )
+        };
+
+        if let Ok(resp) = state.http.get(&query_url).send().await {
+            if let Ok(val) = resp.json::<serde_json::Value>().await {
+                if let Some(it) = val.pointer("/results/0") {
+                    if let Some(found_url) = it.get(url_field).and_then(|v| v.as_str()) {
+                        let art = it
+                            .get("artworkUrl100")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.replace("100x100bb", "600x600bb"))
+                            .or(artwork_url);
+                        return Ok(ShareLinkInfo {
+                            url: found_url.to_string(),
+                            artwork_url: art,
+                            resolved_catalog: true,
+                        });
+                    }
+                }
+            }
+        }
+
+        return Ok(ShareLinkInfo {
+            url: fallback_url,
+            artwork_url,
+            resolved_catalog: clean_id.is_some(),
+        });
+    }
+
+    let entry = rpc
+        .resolve_apple_links(
+            &state.http,
+            &sf,
+            remote_id.as_deref(),
+            artist_s,
+            title_s,
+            artwork_url.as_deref(),
+        )
+        .await;
+    let url = entry.song_url.unwrap_or_else(|| {
+        let q = format!("{} {}", artist_s, title_s);
+        format!(
+            "https://music.apple.com/{}/search?term={}",
+            sf,
+            urlencoding::encode(q.trim())
+        )
+    });
+    let resolved_catalog = !url.contains("/search?term=");
+    Ok(ShareLinkInfo {
+        url,
+        artwork_url: entry.artwork_url.or(artwork_url),
+        resolved_catalog,
+    })
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
+        return Err("External URL must start with http:// or https://".to_string());
+    }
+    launch_system_uri(trimmed)
+}
+
 #[tauri::command]
 fn open_in_apple_music_app(
     state: State<'_, AppState>,
@@ -1756,23 +1974,7 @@ fn open_in_apple_music_app(
             urlencoding::encode(q.trim())
         )
     };
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", &uri])
-            .creation_flags(0x08000000)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .arg(&uri)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    launch_system_uri(&uri)
 }
 
 #[tauri::command]
@@ -1804,19 +2006,24 @@ async fn update_discord_presence(
     rpc: State<'_, DiscordRpcManager>,
     mut presence: DiscordPresenceInput,
 ) -> Result<(), String> {
-    let (enabled, client_id, sf) = {
+    let (enabled, show_unreleased, display_mode, client_id, sf) = {
         let guard = state.store.lock().map_err(|e| e.to_string())?;
         (
             guard.settings.discord_rpc_enabled,
+            guard.settings.discord_show_unreleased,
+            guard.settings.discord_display_mode.clone(),
             guard.settings.discord_client_id.clone(),
             guard.session.storefront.clone(),
         )
     };
-    if !enabled {
+    if !enabled || (presence.is_unreleased && !show_unreleased) {
         return rpc.clear(&client_id).await;
     }
     if presence.storefront.is_none() && !sf.trim().is_empty() {
         presence.storefront = Some(sf);
+    }
+    if presence.display_mode.is_none() && !display_mode.trim().is_empty() {
+        presence.display_mode = Some(display_mode);
     }
     let _ = rpc.update(&state.http, &client_id, presence).await;
     Ok(())
@@ -1983,6 +2190,8 @@ pub fn run() {
             add_track_to_playlist,
             update_session,
             update_settings,
+            import_custom_font,
+            delete_custom_font,
             get_musickit_dev_token,
             login_with_token,
             logout_apple,
@@ -1994,6 +2203,7 @@ pub fn run() {
             get_apple_recent_played,
             get_apple_favorites_tracks,
             resolve_full_stream,
+            resolve_local_file_stream,
             resolve_cloud_upload_stream,
             invalidate_stream,
             prefetch_streams,
@@ -2001,6 +2211,8 @@ pub fn run() {
             apple_web_play,
             apple_web_control,
             open_in_apple_music_app,
+            resolve_share_link,
+            open_external_url,
             open_apple_music_web,
             open_apple_login_window,
             update_discord_presence,

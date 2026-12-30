@@ -1,6 +1,6 @@
 use crate::models::{
-    AiLyricsCacheEntry, AnimatedCoverRule, AppSettings, AppleSession, PersistedStore, Playlist,
-    Track,
+    AiLyricsCacheEntry, AnimatedCoverRule, AppSettings, AppleSession, CustomFontEntry,
+    PersistedStore, Playlist, Track,
 };
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -15,6 +15,7 @@ pub struct AppState {
     pub covers_dir: PathBuf,
     pub cache_art_dir: PathBuf,
     pub uploads_dir: PathBuf,
+    pub fonts_dir: PathBuf,
     pub lyrics_cache_path: PathBuf,
     pub lyrics_cache: Mutex<HashMap<String, AiLyricsCacheEntry>>,
     pub http: reqwest::Client,
@@ -26,10 +27,12 @@ impl AppState {
         let covers_dir = app_data_dir.join("covers");
         let cache_art_dir = app_data_dir.join("cache_art");
         let uploads_dir = app_data_dir.join("uploads");
+        let fonts_dir = app_data_dir.join("fonts");
         let lyrics_cache_path = app_data_dir.join("lyrics_cache.json");
         fs::create_dir_all(&covers_dir).map_err(|e| e.to_string())?;
         fs::create_dir_all(&cache_art_dir).map_err(|e| e.to_string())?;
         fs::create_dir_all(&uploads_dir).map_err(|e| e.to_string())?;
+        fs::create_dir_all(&fonts_dir).map_err(|e| e.to_string())?;
 
         let lyrics_cache: HashMap<String, AiLyricsCacheEntry> = if lyrics_cache_path.exists() {
             let raw = fs::read_to_string(&lyrics_cache_path).unwrap_or_default();
@@ -70,6 +73,7 @@ impl AppState {
             covers_dir,
             cache_art_dir,
             uploads_dir,
+            fonts_dir,
             lyrics_cache_path,
             lyrics_cache: Mutex::new(lyrics_cache),
             http,
@@ -338,6 +342,111 @@ impl AppState {
         self.save()?;
         Ok(remaining)
     }
+
+    pub fn import_font_file(
+        &self,
+        source_path: &str,
+        custom_name: Option<&str>,
+    ) -> Result<AppSettings, String> {
+        let src = Path::new(source_path);
+        if !src.exists() {
+            return Err(format!("Font file does not exist: {}", source_path));
+        }
+
+        let ext = src
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|s| s.trim().trim_start_matches('.').to_lowercase())
+            .unwrap_or_default();
+        let format = match ext.as_str() {
+            "ttf" => "ttf",
+            "otf" => "otf",
+            "woff2" => "woff2",
+            "woff" => "woff",
+            _ => return Err(format!("Unsupported font format: .{} (use TTF, OTF, WOFF, or WOFF2)", ext)),
+        };
+
+        let raw_stem = src
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Custom Font");
+        let display_name = custom_name
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| {
+                raw_stem
+                    .replace(['_', '-'], " ")
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            });
+        let display_name = if display_name.is_empty() {
+            "Custom Font".to_string()
+        } else {
+            display_name
+        };
+
+        let mut hasher = Sha256::new();
+        hasher.update(display_name.as_bytes());
+        hasher.update(now_unix().to_le_bytes());
+        let hash = hex::encode(hasher.finalize());
+        let id = format!("font-{}", &hash[..12]);
+        let dest = self.fonts_dir.join(format!("{}.{}", &hash[..12], format));
+        fs::copy(src, &dest).map_err(|e| format!("Failed to copy font file: {}", e))?;
+
+        let entry = CustomFontEntry {
+            id: id.clone(),
+            name: display_name,
+            file_path: dest.to_string_lossy().to_string(),
+            format: format.to_string(),
+            added_at: now_unix(),
+        };
+
+        let updated = {
+            let mut guard = self.store.lock().map_err(|e| e.to_string())?;
+            guard.settings.custom_fonts.retain(|f| f.name.to_lowercase() != entry.name.to_lowercase());
+            guard.settings.custom_fonts.insert(0, entry);
+            guard.settings.clone()
+        };
+        self.save()?;
+        Ok(updated)
+    }
+
+    pub fn remove_custom_font(&self, font_id: &str) -> Result<AppSettings, String> {
+        let (updated, removed_path) = {
+            let mut guard = self.store.lock().map_err(|e| e.to_string())?;
+            let removed = guard
+                .settings
+                .custom_fonts
+                .iter()
+                .find(|f| f.id == font_id)
+                .cloned();
+            guard.settings.custom_fonts.retain(|f| f.id != font_id);
+            if let Some(ref f) = removed {
+                let family_ref = format!("custom:{}", f.id);
+                if guard.settings.active_ui_font.as_deref() == Some(family_ref.as_str())
+                    || guard.settings.active_ui_font.as_deref() == Some(f.name.as_str())
+                {
+                    guard.settings.active_ui_font = None;
+                }
+                if guard.settings.active_lyrics_font.as_deref() == Some(family_ref.as_str())
+                    || guard.settings.active_lyrics_font.as_deref() == Some(f.name.as_str())
+                {
+                    guard.settings.active_lyrics_font = None;
+                }
+            }
+            (guard.settings.clone(), removed.map(|f| f.file_path))
+        };
+        if let Some(path_str) = removed_path {
+            let p = Path::new(&path_str);
+            if p.starts_with(&self.fonts_dir) && p.exists() {
+                let _ = fs::remove_file(p);
+            }
+        }
+        self.save()?;
+        Ok(updated)
+    }
 }
 
 pub fn now_unix() -> u64 {
@@ -527,5 +636,35 @@ mod tests {
         assert_eq!(repair_utf8_mojibake("Put you in a PokÃƒÂ© Ball"), "Put you in a Poké Ball");
         assert_eq!(repair_utf8_mojibake("GURA ÃŽNCHISÄ‚"), "GURA ÎNCHISĂ");
         assert_eq!(repair_utf8_mojibake("Plain ASCII lyrics"), "Plain ASCII lyrics");
+    }
+
+    #[test]
+    fn test_custom_font_import_and_remove() {
+        let tmp = std::env::temp_dir().join(format!("am_rust_font_test_{}", uuid::Uuid::new_v4()));
+        let state = AppState::new(tmp.clone()).expect("create AppState");
+
+        let src_ttf = tmp.join("My_Cool-Font.ttf");
+        fs::write(&src_ttf, b"dummy-ttf-bytes").expect("write dummy ttf");
+
+        let settings = state
+            .import_font_file(&src_ttf.to_string_lossy(), None)
+            .expect("import custom font");
+        assert_eq!(settings.custom_fonts.len(), 1);
+        let font = settings.custom_fonts[0].clone();
+        assert_eq!(font.name, "My Cool Font");
+        assert_eq!(font.format, "ttf");
+        assert!(Path::new(&font.file_path).exists());
+
+        {
+            let mut guard = state.store.lock().unwrap();
+            guard.settings.active_ui_font = Some(format!("custom:{}", font.id));
+        }
+
+        let after_del = state.remove_custom_font(&font.id).expect("remove font");
+        assert!(after_del.custom_fonts.is_empty());
+        assert_eq!(after_del.active_ui_font, None);
+        assert!(!Path::new(&font.file_path).exists());
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

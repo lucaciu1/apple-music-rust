@@ -27,6 +27,10 @@ pub struct DiscordPresenceInput {
     pub duration_secs: f64,
     pub is_playing: bool,
     pub storefront: Option<String>,
+    #[serde(default)]
+    pub display_mode: Option<String>, // "app" | "artist" | "album" | "song"
+    #[serde(default)]
+    pub is_unreleased: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -100,8 +104,21 @@ impl DiscordRpcManager {
             .filter(|s| !s.trim().is_empty())
             .unwrap_or("us");
 
-        let resolved = self
-            .resolve_apple_links(
+        let resolved = if input.is_unreleased {
+            DiscordLinksCacheEntry {
+                song_url: None,
+                artist_url: None,
+                artwork_url: input
+                    .artwork_url
+                    .as_deref()
+                    .map(|u| u.trim())
+                    .filter(|u| {
+                        (u.starts_with("http://") || u.starts_with("https://")) && u.len() <= 300
+                    })
+                    .map(|u| u.to_string()),
+            }
+        } else {
+            self.resolve_apple_links(
                 http,
                 sf,
                 input.remote_id.as_deref(),
@@ -109,7 +126,8 @@ impl DiscordRpcManager {
                 &input.title,
                 input.artwork_url.as_deref(),
             )
-            .await;
+            .await
+        };
 
         let activity = build_activity_payload(&input, &resolved, now_unix_secs());
         let frame_json = json!({
@@ -122,10 +140,32 @@ impl DiscordRpcManager {
         });
 
         let mut guard = self.conn.lock().await;
-        Self::send_or_reconnect(&mut guard, cid, frame_json).await
+        match Self::send_or_reconnect(&mut guard, cid, frame_json).await {
+            Ok(()) => Ok(()),
+            Err(err) if resolved.artwork_url.is_some() || resolved.song_url.is_some() => {
+                // Retry once with clean asset-key fallback if Discord rejected a remote image/link URL
+                let fallback_act = build_activity_payload(
+                    &input,
+                    &DiscordLinksCacheEntry::default(),
+                    now_unix_secs(),
+                );
+                let fallback_frame = json!({
+                    "cmd": "SET_ACTIVITY",
+                    "args": {
+                        "pid": std::process::id(),
+                        "activity": fallback_act
+                    },
+                    "nonce": uuid::Uuid::new_v4().to_string()
+                });
+                Self::send_or_reconnect(&mut guard, cid, fallback_frame)
+                    .await
+                    .map_err(|_| err)
+            }
+            Err(err) => Err(err),
+        }
     }
 
-    async fn resolve_apple_links(
+    pub async fn resolve_apple_links(
         &self,
         http: &reqwest::Client,
         storefront: &str,
@@ -334,18 +374,31 @@ where
     pipe.write_all(&frame).await.map_err(|e| e.to_string())?;
     pipe.flush().await.map_err(|e| e.to_string())?;
 
-    // Drain reply frame with timeout so IPC buffer stays clear without ever blocking
-    let _ = tokio::time::timeout(Duration::from_millis(600), async {
+    // Read reply frame with timeout so IPC buffer stays clear and Discord payload errors are caught
+    let reply_res = tokio::time::timeout(Duration::from_millis(600), async {
         let mut hdr = [0u8; 8];
-        if pipe.read_exact(&mut hdr).await.is_ok() {
-            let len = u32::from_le_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]) as usize;
-            if len > 0 && len < 65_536 {
-                let mut body = vec![0u8; len];
-                let _ = pipe.read_exact(&mut body).await;
+        pipe.read_exact(&mut hdr).await.map_err(|e| e.to_string())?;
+        let len = u32::from_le_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]) as usize;
+        if len > 0 && len < 65_536 {
+            let mut body = vec![0u8; len];
+            pipe.read_exact(&mut body).await.map_err(|e| e.to_string())?;
+            if let Ok(val) = serde_json::from_slice::<Value>(&body) {
+                if val.get("evt").and_then(|v| v.as_str()) == Some("ERROR") {
+                    let msg = val
+                        .pointer("/data/message")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("Discord IPC returned ERROR");
+                    return Err(msg.to_string());
+                }
             }
         }
+        Ok::<(), String>(())
     })
     .await;
+
+    if let Ok(Err(ipc_err)) = reply_res {
+        return Err(ipc_err);
+    }
 
     Ok(())
 }
@@ -378,33 +431,83 @@ pub fn build_activity_payload(
     links: &DiscordLinksCacheEntry,
     now_secs: u64,
 ) -> Value {
-    let details = clamp_discord_str(&input.title, 127);
-    let state = clamp_discord_str(&input.artist, 127);
-    let large_text = clamp_discord_str(&input.album, 127);
+    let raw_artist = input.artist.trim();
+    let effective_artist = if input.is_unreleased
+        && (raw_artist.is_empty() || raw_artist.eq_ignore_ascii_case("Unknown Artist"))
+    {
+        "Unreleased"
+    } else if raw_artist.is_empty() {
+        "Unknown Artist"
+    } else {
+        raw_artist
+    };
+
+    let raw_album = input.album.trim();
+    let effective_album = if input.is_unreleased
+        && (raw_album.is_empty() || raw_album.eq_ignore_ascii_case("Unknown Album"))
+    {
+        "Unreleased"
+    } else if raw_album.is_empty() {
+        "Apple Music"
+    } else {
+        raw_album
+    };
+
+    let mode = input
+        .display_mode
+        .as_deref()
+        .unwrap_or("app")
+        .trim()
+        .to_lowercase();
+
+    let (status_display_type, details_raw, state_raw, large_text_raw) = match mode.as_str() {
+        "artist" => (1, input.title.as_str(), effective_artist, effective_album),
+        "album" => (1, input.title.as_str(), effective_album, effective_artist),
+        "song" => (2, input.title.as_str(), effective_artist, effective_album),
+        _ => (0, input.title.as_str(), effective_artist, effective_album),
+    };
+
+    let details = clamp_discord_str(details_raw, 127);
+    let state = clamp_discord_str(state_raw, 127);
+    let large_text = clamp_discord_str(large_text_raw, 127);
 
     let large_image = links
         .artwork_url
         .as_deref()
-        .filter(|u| u.starts_with("http://") || u.starts_with("https://"))
+        .map(|u| u.trim())
+        .filter(|u| (u.starts_with("http://") || u.starts_with("https://")) && u.len() <= 300)
         .unwrap_or(ASSET_APPLE_MUSIC);
 
-    let small_image = if input.is_playing {
-        ASSET_APPLE_MUSIC
+    let small_image = if !input.is_playing {
+        Some(ASSET_APPLE_PAUSE)
+    } else if large_image != ASSET_APPLE_MUSIC {
+        Some(ASSET_APPLE_MUSIC)
     } else {
-        ASSET_APPLE_PAUSE
+        None
     };
+    let small_text = if !input.is_playing {
+        "Paused"
+    } else if input.is_unreleased {
+        "Unreleased • Apple Music"
+    } else {
+        "Apple Music"
+    };
+
+    let mut assets = json!({
+        "large_image": large_image,
+        "large_text": large_text,
+    });
+    if let Some(si) = small_image {
+        assets["small_image"] = json!(si);
+        assets["small_text"] = json!(small_text);
+    }
 
     let mut activity = json!({
         "type": 2,
-        "status_display_type": 0,
+        "status_display_type": status_display_type,
         "details": details,
         "state": state,
-        "assets": {
-            "large_image": large_image,
-            "large_text": large_text,
-            "small_image": small_image,
-            "small_text": if input.is_playing { "Apple Music" } else { "Paused" }
-        }
+        "assets": assets
     });
 
     if input.is_playing && input.duration_secs > 1.0 {
@@ -418,13 +521,13 @@ pub fn build_activity_payload(
     }
 
     let mut buttons = Vec::new();
-    if let Some(ref su) = links.song_url {
+    if let Some(ref su) = links.song_url.as_deref().filter(|u| (u.starts_with("http://") || u.starts_with("https://")) && u.len() <= 512) {
         buttons.push(json!({
             "label": "Listen on Apple Music",
             "url": su
         }));
     }
-    if let Some(ref au) = links.artist_url {
+    if let Some(ref au) = links.artist_url.as_deref().filter(|u| (u.starts_with("http://") || u.starts_with("https://")) && u.len() <= 512) {
         buttons.push(json!({
             "label": "View Artist",
             "url": au
@@ -466,6 +569,8 @@ mod tests {
             duration_secs: 67.0,
             is_playing: true,
             storefront: Some("us".to_string()),
+            display_mode: Some("app".to_string()),
+            is_unreleased: false,
         };
         let links = DiscordLinksCacheEntry {
             song_url: Some("https://music.apple.com/us/song/1600000000".to_string()),
@@ -481,5 +586,43 @@ mod tests {
         assert_eq!(act["timestamps"]["end"], 1_700_000_159);
         assert_eq!(act["buttons"][0]["label"], "Listen on Apple Music");
         assert_eq!(act["buttons"][1]["label"], "View Artist");
+
+        let artist_act = build_activity_payload(
+            &DiscordPresenceInput {
+                display_mode: Some("artist".to_string()),
+                ..input.clone()
+            },
+            &links,
+            1_700_000_100,
+        );
+        assert_eq!(artist_act["status_display_type"], 1);
+        assert_eq!(artist_act["state"], "PinkPantheress");
+
+        let long_blobstore_url = "https://store-033.blobstore.apple.com/sq-mq-us-033-000002/49/58/cd/4958cd3f-6e6a-c565-9598-489ef2d7423b/image?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261230T182628Z&X-Amz-SignedHeaders=host&X-Amz-Expires=86400&X-Amz-Credential=MKIAU0HKO2RBEAT0UMZS%2F20261230%2Fstore-033%2Fs3%2Faws4_request&X-Amz-Signature=c6fd9022143cecc6b5ee8d011d372d35b1f951681a07161b140627d679ed551f";
+        assert!(long_blobstore_url.len() > 300);
+
+        let album_unr = build_activity_payload(
+            &DiscordPresenceInput {
+                title: "dem0n time_no_tag".to_string(),
+                artist: "Unknown Artist".to_string(),
+                album: "Whole Lotta Red [V2] Era Leaks".to_string(),
+                artwork_url: Some(long_blobstore_url.to_string()),
+                display_mode: Some("album".to_string()),
+                is_unreleased: true,
+                ..input
+            },
+            &DiscordLinksCacheEntry {
+                song_url: None,
+                artist_url: None,
+                artwork_url: Some(long_blobstore_url.to_string()),
+            },
+            1_700_000_100,
+        );
+        assert_eq!(album_unr["status_display_type"], 1);
+        assert_eq!(album_unr["details"], "dem0n time_no_tag");
+        assert_eq!(album_unr["state"], "Whole Lotta Red [V2] Era Leaks");
+        assert_eq!(album_unr["assets"]["large_image"], ASSET_APPLE_MUSIC);
+        assert_eq!(album_unr["assets"]["large_text"], "Unreleased");
+        assert!(album_unr["assets"].get("small_image").is_none());
     }
 }

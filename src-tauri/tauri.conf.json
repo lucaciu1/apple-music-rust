@@ -19,6 +19,7 @@
         "decorations": false,
         "transparent": false,
         "backgroundColor": "#141416",
+        "backgroundThrottling": "disabled",
         "additionalBrowserArgs": "--autoplay-policy=no-user-gesture-required"
       }
     ],
@@ -35,6 +36,9 @@
     "icon": [
       "icons/icon.png",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "infoPlist": "Info.plist"
+    }
   }
 }

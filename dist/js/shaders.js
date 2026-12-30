@@ -1,18 +1,22 @@
 /**
  * Audio-Reactive & Procedural Animated Cover Shader Engine
- * Renders 60fps effects on top of static album art (Canvas2D + Web Audio FFT).
+ * Renders uncapped-FPS effects on top of static album art (Canvas2D + Web Audio FFT).
  */
 class CoverShaderEngine {
   constructor() {
     this.instances = new Map(); // canvas -> state
     this.visibleSet = new Set();
     this.rafId = null;
-    this.lastIdleDrawMs = 0;
+    this.lastFrameMs = 0;
+    this.lastDrawMs = 0;
     this.audioCtx = null;
     this.analyser = null;
     this.freqData = null;
     this.energy = { bass: 0.18, mid: 0.15, high: 0.12, pulse: 0.15 };
     this.isPlaying = false;
+    this.boundEls = new WeakSet();
+    this.connectedEls = new WeakSet();
+    this.deckList = [];
     this.visObserver = typeof IntersectionObserver !== 'undefined'
       ? new IntersectionObserver((entries) => {
           for (const e of entries) {
@@ -21,46 +25,61 @@ class CoverShaderEngine {
           }
         }, { rootMargin: '120px' })
       : null;
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.rafId !== null) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = null;
+        } else if (!document.hidden && this.instances.size > 0) {
+          this.ensureLoop();
+        }
+      });
+    }
   }
 
   bindAudioElement(audioEl) {
-    if (!audioEl || this.analyser) return;
+    if (!audioEl || this.boundEls.has(audioEl)) return;
+    this.boundEls.add(audioEl);
+    this.deckList.push(audioEl);
+
     const initCtx = () => {
-      if (this.audioCtx) {
-        if (this.audioCtx.state === 'suspended') {
-          this.audioCtx.resume().catch(() => {});
-        }
-        return;
-      }
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
-        this.audioCtx = new AudioCtx();
-        const src = this.audioCtx.createMediaElementSource(audioEl);
-        this.analyser = this.audioCtx.createAnalyser();
-        this.analyser.fftSize = 256;
-        this.analyser.smoothingTimeConstant = 0.78;
-        src.connect(this.analyser);
-        this.analyser.connect(this.audioCtx.destination);
-        this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+        if (!this.audioCtx) {
+          this.audioCtx = new AudioCtx();
+          this.analyser = this.audioCtx.createAnalyser();
+          this.analyser.fftSize = 256;
+          this.analyser.smoothingTimeConstant = 0.78;
+          this.analyser.connect(this.audioCtx.destination);
+          this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+        } else if (this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+        }
+        if (!this.connectedEls.has(audioEl) && audioEl.crossOrigin === 'anonymous') {
+          this.connectedEls.add(audioEl);
+          const src = this.audioCtx.createMediaElementSource(audioEl);
+          src.connect(this.analyser);
+        }
       } catch (e) {
         console.warn('[ShaderEngine] WebAudio bind fallback:', e);
       }
     };
 
+    const syncPlayingState = () => {
+      this.isPlaying = this.deckList.some((el) => el && !el.paused && !el.ended);
+    };
+
     audioEl.addEventListener('play', () => {
       this.isPlaying = true;
       initCtx();
+      this.ensureLoop();
     });
-    audioEl.addEventListener('pause', () => {
-      this.isPlaying = false;
-    });
-    audioEl.addEventListener('ended', () => {
-      this.isPlaying = false;
-    });
+    audioEl.addEventListener('pause', syncPlayingState);
+    audioEl.addEventListener('ended', syncPlayingState);
   }
 
-  updateEnergy(timeSec) {
+  updateEnergy(timeSec, dt = 0.016) {
     let bass = 0;
     let mid = 0;
     let high = 0;
@@ -90,9 +109,10 @@ class CoverShaderEngine {
       high = (0.5 + 0.5 * Math.sin(timeSec * rate * 1.4 + 2.2)) * amp * 0.7;
     }
 
-    this.energy.bass = this.energy.bass * 0.75 + bass * 0.25;
-    this.energy.mid = this.energy.mid * 0.75 + mid * 0.25;
-    this.energy.high = this.energy.high * 0.75 + high * 0.25;
+    const alpha = 1 - Math.pow(0.75, Math.min(0.05, Math.max(0.0005, dt)) * 60);
+    this.energy.bass += (bass - this.energy.bass) * alpha;
+    this.energy.mid += (mid - this.energy.mid) * alpha;
+    this.energy.high += (high - this.energy.high) * alpha;
     this.energy.pulse = this.energy.bass * 0.6 + this.energy.mid * 0.4;
   }
 
@@ -127,20 +147,25 @@ class CoverShaderEngine {
 
   ensureLoop() {
     if (this.rafId !== null) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     const tick = (nowMs) => {
-      if (this.instances.size === 0) {
+      if (this.instances.size === 0 || (typeof document !== 'undefined' && document.hidden)) {
         this.rafId = null;
         return;
       }
-      // Run at ~20fps when paused/idle to save CPU; full 60fps while playing
-      if (!this.isPlaying && (nowMs - this.lastIdleDrawMs) < 50) {
+      // Keep CPU/GPU light: ~30fps while playing, ~8fps when paused/idle
+      const minInterval = this.isPlaying ? 32 : 120;
+      if (this.lastDrawMs && (nowMs - this.lastDrawMs) < minInterval) {
         this.rafId = requestAnimationFrame(tick);
         return;
       }
-      this.lastIdleDrawMs = nowMs;
+      this.lastDrawMs = nowMs;
+
+      const dt = this.lastFrameMs ? Math.min(0.05, (nowMs - this.lastFrameMs) / 1000) : 0.032;
+      this.lastFrameMs = nowMs;
 
       const t = nowMs * 0.001;
-      this.updateEnergy(t);
+      this.updateEnergy(t, dt);
 
       for (const [canvas, st] of this.instances.entries()) {
         if (!canvas.isConnected) {
@@ -164,7 +189,7 @@ class CoverShaderEngine {
     const cssW = st.cachedWidth || canvas.clientWidth;
     if (cssW < 8) return;
     st.cachedWidth = cssW;
-    const targetSize = Math.min(480, Math.round(cssW * Math.min(window.devicePixelRatio || 1, 1.5)));
+    const targetSize = Math.min(280, Math.round(cssW * Math.min(window.devicePixelRatio || 1, 1.25)));
     if (canvas.width !== targetSize || canvas.height !== targetSize) {
       canvas.width = targetSize;
       canvas.height = targetSize;

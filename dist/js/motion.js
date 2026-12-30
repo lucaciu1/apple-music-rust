@@ -74,11 +74,19 @@ class MotionCoverManager {
           for (const e of entries) {
             const v = e.target;
             if (!v || !v.src) continue;
-            if (e.isIntersecting) v.play().catch(() => {});
+            if (e.isIntersecting && !document.hidden) v.play().catch(() => {});
             else v.pause();
           }
         }, { rootMargin: '140px' })
       : null;
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        document.querySelectorAll('video.cover-layer-video').forEach((v) => {
+          if (document.hidden) v.pause();
+          else if (v.isConnected && v.src) v.play().catch(() => {});
+        });
+      });
+    }
   }
 
   getStaticArt(item) {
@@ -141,6 +149,16 @@ class MotionCoverManager {
     return null;
   }
 
+  cleanupContainer(container) {
+    if (!container) return;
+    container.querySelectorAll('video').forEach((v) => this.destroyVideo(v));
+    if (window.coverShaderEngine) {
+      container.querySelectorAll('canvas.cover-layer-canvas').forEach((c) => {
+        window.coverShaderEngine.detach(c);
+      });
+    }
+  }
+
   destroyVideo(videoEl) {
     if (!videoEl) return;
     if (this.videoObserver) this.videoObserver.unobserve(videoEl);
@@ -169,7 +187,9 @@ class MotionCoverManager {
       const hls = new window.Hls({
         autoStartLoad: true,
         capLevelToPlayerSize: true,
-        maxBufferSize: 6 * 1000 * 1000,
+        maxBufferLength: 6,
+        maxMaxBufferLength: 10,
+        maxBufferSize: 3 * 1000 * 1000,
       });
       hls.loadSource(m3u8Url);
       hls.attachMedia(videoEl);
@@ -214,6 +234,7 @@ class MotionCoverManager {
       enableShader = true,
     } = options;
 
+    this.cleanupContainer(container);
     container.innerHTML = '';
     const frame = document.createElement('div');
     frame.className = `cover-frame${tall ? ' tall' : ''}`;

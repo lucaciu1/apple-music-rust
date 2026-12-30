@@ -245,7 +245,28 @@
    * Instant pointer-down press feedback with hysteresis & cancel-on-leave
    */
   function installPointerPressFeedback() {
-    const selector = '.pill-btn, .icon-btn, .nav-item, .play-circle-btn, .shader-chip, .segmented button, .fs-tab, .sidebar-action-btn';
+    const selector = [
+      '.pill-btn',
+      '.icon-btn',
+      '.nav-item',
+      '.play-circle-btn',
+      '.shader-chip',
+      '.segmented button',
+      '.fs-tab',
+      '.sidebar-action-btn',
+      '.win-btn',
+      '.it-bevel-btn',
+      '.it-scope-tab',
+      '.it-sub-pill',
+      '.mini-plus',
+      '.itunes-browse-btn',
+      '.cover-play-fab',
+      '.cover-edit-fab',
+      '.cover-add-fab',
+      '.it-viz-hud button',
+      '.color-swatch-btn',
+      '.wmp-skin-card',
+    ].join(', ');
     let pressedEl = null;
 
     document.addEventListener('pointerdown', (e) => {

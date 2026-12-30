@@ -74,6 +74,24 @@ impl Default for AppleSession {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CustomFontEntry {
+    pub id: String,
+    pub name: String,
+    pub file_path: String,
+    pub format: String,
+    pub added_at: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomColorTheme {
+    pub start_color: String,
+    pub end_color: String,
+    pub angle: u16,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AppSettings {
     pub music_folders: Vec<String>,
     pub default_shader_preset: String,
@@ -88,6 +106,10 @@ pub struct AppSettings {
     pub discord_rpc_enabled: bool,
     #[serde(default = "default_discord_client_id")]
     pub discord_client_id: String,
+    #[serde(default = "default_discord_display_mode")]
+    pub discord_display_mode: String,
+    #[serde(default = "default_true")]
+    pub discord_show_unreleased: bool,
     #[serde(default)]
     pub ai_lyrics_auto: bool,
     #[serde(default = "default_ai_device")]
@@ -98,6 +120,22 @@ pub struct AppSettings {
     pub sync_uploads_to_apple_cloud: bool,
     #[serde(default)]
     pub auto_tenor_covers: bool,
+    #[serde(default)]
+    pub custom_fonts: Vec<CustomFontEntry>,
+    #[serde(default)]
+    pub active_ui_font: Option<String>,
+    #[serde(default)]
+    pub active_lyrics_font: Option<String>,
+    #[serde(default)]
+    pub color_theme: Option<String>,
+    #[serde(default)]
+    pub custom_color_theme: Option<CustomColorTheme>,
+    #[serde(default)]
+    pub automix_enabled: bool,
+    #[serde(default = "default_automix_seconds")]
+    pub automix_seconds: u8,
+    #[serde(default)]
+    pub wmp_skin: Option<String>,
 }
 
 fn default_ai_device() -> String {
@@ -120,6 +158,14 @@ fn default_discord_client_id() -> String {
     "1066220978406953012".to_string()
 }
 
+fn default_discord_display_mode() -> String {
+    "app".to_string()
+}
+
+fn default_automix_seconds() -> u8 {
+    6
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -132,11 +178,21 @@ impl Default for AppSettings {
             dark_mode: false,
             discord_rpc_enabled: true,
             discord_client_id: default_discord_client_id(),
+            discord_display_mode: default_discord_display_mode(),
+            discord_show_unreleased: true,
             ai_lyrics_auto: false,
             ai_lyrics_device: default_ai_device(),
             ai_lyrics_model: default_ai_model(),
             sync_uploads_to_apple_cloud: true,
             auto_tenor_covers: false,
+            custom_fonts: Vec::new(),
+            active_ui_font: None,
+            active_lyrics_font: None,
+            color_theme: None,
+            custom_color_theme: None,
+            automix_enabled: false,
+            automix_seconds: default_automix_seconds(),
+            wmp_skin: None,
         }
     }
 }

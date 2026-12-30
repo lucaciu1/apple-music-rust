@@ -290,34 +290,38 @@ class ITunes4Visualizer {
     }
   }
 
-  stepFeedback(w, h, tSec, modeId) {
+  stepFeedback(w, h, tSec, dt, modeId) {
     const ctx = this.fbCtx;
+    const frameScale = Math.min(3, Math.max(0.05, dt * 60));
     // Snapshot current frame to display canvas temporarily? No: scale-copy onto self via canvas element!
-    const zoomBase = this.reducedMotion ? 1.004 : (1.022 + this.smoothBass * 0.032 + this.beatPulse * 0.02);
+    const zoomBase = Math.pow(
+      this.reducedMotion ? 1.004 : (1.022 + this.smoothBass * 0.032 + this.beatPulse * 0.02),
+      frameScale
+    );
     let rot = 0;
     let dx = 0;
     let dy = 0;
 
     if (!this.reducedMotion) {
       if (modeId === 'mandala') {
-        rot = Math.sin(tSec * 0.37) * 0.022;
+        rot = Math.sin(tSec * 0.37) * 0.022 * frameScale;
       } else if (modeId === 'vortex') {
-        rot = 0.018 * Math.sin(tSec * 0.25) + 0.012;
+        rot = (0.018 * Math.sin(tSec * 0.25) + 0.012) * frameScale;
       } else if (modeId === 'ribbons') {
-        dx = Math.sin(tSec * 0.9) * 1.4;
-        dy = Math.cos(tSec * 0.7) * 1.4;
-        rot = Math.sin(tSec * 0.45) * 0.008;
+        dx = Math.sin(tSec * 0.9) * 1.4 * frameScale;
+        dy = Math.cos(tSec * 0.7) * 1.4 * frameScale;
+        rot = Math.sin(tSec * 0.45) * 0.008 * frameScale;
       } else if (modeId === 'corona') {
-        rot = Math.cos(tSec * 0.3) * 0.011;
+        rot = Math.cos(tSec * 0.3) * 0.011 * frameScale;
       } else {
-        dx = Math.cos(tSec * 0.6) * 2.0;
-        rot = -0.006;
+        dx = Math.cos(tSec * 0.6) * 2.0 * frameScale;
+        rot = -0.006 * frameScale;
       }
     }
 
     ctx.save();
     ctx.globalCompositeOperation = 'copy';
-    ctx.globalAlpha = 0.92;
+    ctx.globalAlpha = Math.pow(0.92, frameScale);
     ctx.translate(w / 2 + dx, h / 2 + dy);
     ctx.rotate(rot);
     ctx.scale(zoomBase, zoomBase);
@@ -325,9 +329,11 @@ class ITunes4Visualizer {
     ctx.restore();
 
     // Gentle dark decay veil so highlights glow against deep black without clipping white
+    const baseVeil = this.reducedMotion ? 0.14 : 0.085;
+    const veilAlpha = 1 - Math.pow(1 - baseVeil, frameScale);
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = `rgba(0, 0, 0, ${this.reducedMotion ? 0.14 : 0.085})`;
+    ctx.fillStyle = `rgba(0, 0, 0, ${veilAlpha.toFixed(4)})`;
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
@@ -504,12 +510,13 @@ class ITunes4Visualizer {
       }
     }
 
+    const drag = Math.pow(0.985, Math.min(3, Math.max(0.05, dt * 60)));
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vx *= 0.985;
-      p.vy *= 0.985;
+      p.vx *= drag;
+      p.vy *= drag;
       p.life -= dt * 0.85;
       if (p.life <= 0 || p.x < -20 || p.x > w + 20 || p.y < -20 || p.y > h + 20) {
         this.particles.splice(i, 1);
@@ -559,6 +566,11 @@ class ITunes4Visualizer {
       this.rafId = null;
       return;
     }
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.lastFrameMs = 0;
+      this.rafId = requestAnimationFrame((ts) => this.loop(ts));
+      return;
+    }
 
     const host = this.activeHost;
     const canvas = host.canvas;
@@ -595,7 +607,7 @@ class ITunes4Visualizer {
       }
 
       this.sampleAudio(tSec, dt);
-      this.stepFeedback(this.fbW, this.fbH, tSec, this.modes[this.modeIdx].id);
+      this.stepFeedback(this.fbW, this.fbH, tSec, dt, this.modes[this.modeIdx].id);
       this.drawFrame(this.fbW, this.fbH, tSec, dt);
 
       const outCtx = canvas.getContext('2d', { alpha: false });
