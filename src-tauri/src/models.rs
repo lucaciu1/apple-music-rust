@@ -136,6 +136,8 @@ pub struct AppSettings {
     pub automix_seconds: u8,
     #[serde(default)]
     pub wmp_skin: Option<String>,
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
 }
 
 fn default_ai_device() -> String {
@@ -193,6 +195,7 @@ impl Default for AppSettings {
             automix_enabled: false,
             automix_seconds: default_automix_seconds(),
             wmp_skin: None,
+            auto_check_updates: true,
         }
     }
 }

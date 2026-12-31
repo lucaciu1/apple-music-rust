@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Optional existing tag to attach built binaries to (e.g. v0.1.2)'
+        description: 'Optional existing tag to attach built binaries to (e.g. v0.1.4)'
         required: false
         default: ''
 
@@ -16,8 +16,12 @@ permissions:
 
 jobs:
   build-macos:
-    name: macOS Universal (.dmg / .app)
+    name: macOS Universal (.dmg / .app.tar.gz)
     runs-on: macos-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      signed: ${{ steps.meta.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -35,6 +39,29 @@ jobs:
         uses: taiki-e/install-action@cargo-binstall
         with:
           tool: tauri-cli
+
+      - name: Resolve release metadata & signing state
+        id: meta
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          if [ -z "$TAG" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          if [ -n "$TAG" ]; then
+            VERSION="${TAG#v}"
+          else
+            VERSION=$(python3 -c "import json; print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY is unset; building unsigned macOS bundle (updater artifacts disabled)."
+          fi
 
       - name: Generate macOS .icns icon from OG iTunes 4 icon
         run: |
@@ -56,34 +83,74 @@ jobs:
 
       - name: Build Universal macOS App & DMG
         working-directory: src-tauri
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          cargo tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"active":true,"icon":["icons/icon.png","icons/icon.icns"]}}'
+          BUILD_VERSION="${{ steps.meta.outputs.version }}" \
+          CREATE_UPDATER="${{ steps.meta.outputs.signed }}" \
+          CFG_PATH="$RUNNER_TEMP/tauri-macos-ci.json" \
+          python3 - <<'PY'
+          import json, os
+          cfg = {
+              "version": os.environ["BUILD_VERSION"],
+              "bundle": {
+                  "active": True,
+                  "createUpdaterArtifacts": os.environ["CREATE_UPDATER"] == "true",
+                  "icon": ["icons/icon.png", "icons/icon.icns"],
+              },
+          }
+          with open(os.environ["CFG_PATH"], "w", encoding="utf-8") as f:
+              json.dump(cfg, f)
+          PY
+          cargo tauri build --target universal-apple-darwin --bundles app,dmg --config "$RUNNER_TEMP/tauri-macos-ci.json"
 
       - name: Package macOS artifacts
         run: |
-          mkdir -p release-macos
+          mkdir -p release-macos updater-macos
           cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg release-macos/apple-music-rust-macos-universal.dmg
-          tar -czf release-macos/apple-music-rust-macos-universal.app.tar.gz -C src-tauri/target/universal-apple-darwin/release/bundle/macos "Apple Music.app"
+          if [ "${{ steps.meta.outputs.signed }}" = "true" ]; then
+            # Copy Tauri-signed .app.tar.gz untouched (re-tarring would invalidate .sig)
+            TAR_FILE=$(find src-tauri/target/universal-apple-darwin/release/bundle/macos -maxdepth 1 -name '*.app.tar.gz' | head -n 1)
+            SIG_FILE="${TAR_FILE}.sig"
+            if [ -z "$TAR_FILE" ] || [ ! -f "$TAR_FILE" ] || [ ! -f "$SIG_FILE" ]; then
+              echo "::error::Expected Tauri updater archive and .sig in bundle/macos"
+              ls -la src-tauri/target/universal-apple-darwin/release/bundle/macos
+              exit 1
+            fi
+            cp "$TAR_FILE" release-macos/apple-music-rust-macos-universal.app.tar.gz
+            cp "$SIG_FILE" updater-macos/macos.sig
+          else
+            tar -czf release-macos/apple-music-rust-macos-universal.app.tar.gz -C src-tauri/target/universal-apple-darwin/release/bundle/macos "Apple Music.app"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: apple-music-rust-macos
           path: release-macos/*
 
+      - uses: actions/upload-artifact@v4
+        if: steps.meta.outputs.signed == 'true'
+        with:
+          name: updater-sig-macos
+          path: updater-macos/macos.sig
+
       - name: Attach macOS binaries to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        if: steps.meta.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${{ inputs.release_tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          fi
+          TAG="${{ steps.meta.outputs.tag }}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes || true
           gh release upload "$TAG" release-macos/apple-music-rust-macos-universal.dmg release-macos/apple-music-rust-macos-universal.app.tar.gz --clobber
 
   build-windows:
-    name: Windows (x64)
+    name: Windows x64 (NSIS Installer + Portable)
     runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      signed: ${{ steps.meta.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -95,18 +162,77 @@ jobs:
         with:
           workspaces: src-tauri
 
+      - name: Install Tauri CLI
+        uses: taiki-e/install-action@cargo-binstall
+        with:
+          tool: tauri-cli
+
+      - name: Resolve release metadata & signing state
+        id: meta
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          $tag = "${{ inputs.release_tag }}"
+          if (-not $tag -and "${{ github.ref }}".StartsWith("refs/tags/v")) {
+            $tag = "${{ github.ref_name }}"
+          }
+          if ($tag) {
+            $version = $tag.TrimStart('v')
+          } else {
+            $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+            $version = $conf.version
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          if (-not [string]::IsNullOrEmpty($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "signed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Host "::warning::TAURI_SIGNING_PRIVATE_KEY is unset; building unsigned Windows NSIS installer (updater artifacts disabled)."
+          }
+
       - name: Run Rust unit tests
         working-directory: src-tauri
         run: cargo test
 
-      - name: Build Release Executable
+      - name: Build Windows NSIS Installer
         working-directory: src-tauri
-        run: cargo build --release
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $createUpdater = ("${{ steps.meta.outputs.signed }}" -eq "true")
+          $cfg = @{
+            version = "${{ steps.meta.outputs.version }}"
+            bundle = @{
+              active = $true
+              createUpdaterArtifacts = $createUpdater
+            }
+          } | ConvertTo-Json -Depth 4
+          $cfgPath = Join-Path $env:RUNNER_TEMP "tauri-windows-ci.json"
+          $cfg | Set-Content -Path $cfgPath -Encoding utf8
+          cargo tauri build --bundles nsis --config $cfgPath
 
       - name: Package Windows artifacts
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path release-windows | Out-Null
+          New-Item -ItemType Directory -Force -Path release-windows, updater-windows | Out-Null
+          $nsis = Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $nsis) {
+            Write-Error "Expected NSIS *-setup.exe installer in src-tauri/target/release/bundle/nsis"
+            exit 1
+          }
+          Copy-Item $nsis.FullName release-windows/apple-music-rust-windows-x64-setup.exe
+          if ("${{ steps.meta.outputs.signed }}" -eq "true") {
+            $sigPath = "$($nsis.FullName).sig"
+            if (-not (Test-Path $sigPath)) {
+              Write-Error "Expected NSIS signature file at $sigPath"
+              exit 1
+            }
+            Copy-Item $sigPath updater-windows/windows.sig
+          }
           Copy-Item src-tauri/target/release/apple-music-rust.exe release-windows/apple-music-rust.exe
           Copy-Item README.md release-windows/README.md
           Copy-Item LICENSE release-windows/LICENSE
@@ -118,11 +244,88 @@ jobs:
           name: apple-music-rust-windows
           path: release-windows/*
 
+      - uses: actions/upload-artifact@v4
+        if: steps.meta.outputs.signed == 'true'
+        with:
+          name: updater-sig-windows
+          path: updater-windows/windows.sig
+
       - name: Attach Windows binaries to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        if: steps.meta.outputs.tag != ''
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "${{ inputs.release_tag }}"
-          if (-not $tag) { $tag = "${{ github.ref_name }}" }
-          gh release upload "$tag" release-windows/apple-music-rust-windows-x64.zip release-windows/apple-music-rust.exe --clobber
+          $tag = "${{ steps.meta.outputs.tag }}"
+          gh release view "$tag" *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create "$tag" --title "$tag" --generate-notes 2>$null
+            $global:LASTEXITCODE = 0
+          }
+          gh release upload "$tag" release-windows/apple-music-rust-windows-x64-setup.exe release-windows/apple-music-rust-windows-x64.zip release-windows/apple-music-rust.exe --clobber
+
+  publish-updater-manifest:
+    name: Publish Tauri Updater Manifest (latest.json)
+    runs-on: ubuntu-latest
+    needs: [build-macos, build-windows]
+    if: needs.build-macos.outputs.tag != '' && needs.build-macos.outputs.signed == 'true' && needs.build-windows.outputs.signed == 'true'
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: updater-sig-macos
+          path: sigs
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: updater-sig-windows
+          path: sigs
+
+      - name: Generate & Upload latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build-macos.outputs.tag }}
+          VERSION: ${{ needs.build-macos.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes
+          NOTES=$(gh release view "$TAG" --json body --jq '.body // ""' 2>/dev/null || echo "")
+          RELEASE_NOTES="$NOTES" python3 - <<'PY'
+          import datetime, json, os
+          from pathlib import Path
+
+          tag = os.environ["TAG"]
+          version = os.environ["VERSION"]
+          repo = os.environ["REPO"]
+          notes = os.environ.get("RELEASE_NOTES", "").strip() or f"Apple Music Rust {tag}"
+          mac_sig = Path("sigs/macos.sig").read_text(encoding="utf-8").strip()
+          win_sig = Path("sigs/windows.sig").read_text(encoding="utf-8").strip()
+          base = f"https://github.com/{repo}/releases/download/{tag}"
+
+          manifest = {
+              "version": version,
+              "notes": notes,
+              "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": {
+                  "darwin-aarch64": {
+                      "signature": mac_sig,
+                      "url": f"{base}/apple-music-rust-macos-universal.app.tar.gz",
+                  },
+                  "darwin-x86_64": {
+                      "signature": mac_sig,
+                      "url": f"{base}/apple-music-rust-macos-universal.app.tar.gz",
+                  },
+                  "windows-x86_64": {
+                      "signature": win_sig,
+                      "url": f"{base}/apple-music-rust-windows-x64-setup.exe",
+                  },
+              },
+          }
+          Path("latest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          PY
+          cat latest.json
+          gh release upload "$TAG" latest.json --clobber
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater-latest-json
+          path: latest.json

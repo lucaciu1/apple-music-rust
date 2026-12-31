@@ -16,7 +16,21 @@ const state = {
       audioReactiveCovers: true,
       theme: localStorage.getItem('am_theme') || 'itunes',
       darkMode: localStorage.getItem('am_dark_mode') === 'true',
+      autoCheckUpdates: true,
     },
+  },
+  appVersion: '',
+  updater: {
+    status: 'idle', // 'idle' | 'checking' | 'up_to_date' | 'available' | 'downloading' | 'installing' | 'installed' | 'not_configured' | 'error'
+    available: false,
+    version: null,
+    date: null,
+    body: '',
+    percent: 0,
+    downloaded: 0,
+    total: null,
+    message: '',
+    needsRelaunch: false,
   },
   charts: [],
   applePlaylists: [],
@@ -349,6 +363,7 @@ const coverModalCtrl = createModalController('cover-modal', 'cover-modal-card');
 const loginModalCtrl = createModalController('login-modal', 'login-modal-card');
 const infoModalCtrl = createModalController('info-modal', 'info-modal-card');
 const shareModalCtrl = createModalController('share-modal', 'share-modal-card');
+const updateModalCtrl = createModalController('update-modal', 'update-modal-card');
 
 // ============================================================================
 // Utilities & Toast
@@ -1336,17 +1351,29 @@ async function bootstrap() {
   setupAppleWebBridgeListener();
   setupDragDropUploads();
   setupAiLyricsListener();
+  setupUpdaterListener();
   try {
     state.store = await invoke('get_bootstrap_state');
   } catch (e) {
     console.error('Bootstrap failed:', e);
     toast('Failed to load saved library state');
   }
+  try {
+    state.appVersion = await invoke('get_app_version');
+  } catch (_) {}
 
   applyThemeState();
   updateAccountUI();
   refreshSidebarBadges();
   renderCurrentView();
+  syncUpdaterUI();
+
+  // Delayed silent startup update check (never interrupts playback)
+  if (state.store.settings?.autoCheckUpdates !== false) {
+    setTimeout(() => {
+      checkForUpdates({ silent: true });
+    }, 4000);
+  }
 
   // Warm up hidden Apple Music Web Audio Engine when signed in (for Replay-tracked playback)
   if (state.store.session?.hasMusickitAuth) {
@@ -1408,12 +1435,17 @@ async function playTrack(track, queueList = null, playOpts = {}) {
   audioDeckA.pause();
   audioDeckB.pause();
   if (state.usingMusicKit) {
-    invoke('apple_web_control', { action: 'stop' }).catch(() => {});
+    await invoke('apple_web_control', { action: 'stop' }).catch(() => {});
+    if (gen !== state.playGeneration) return;
   }
   state.usingMusicKit = false;
   state.appleWebStartedSec = 0;
   state.appleWebEnding = false;
   state.automixMkStarted = false;
+  if (state.appleWebStallTimer) {
+    clearTimeout(state.appleWebStallTimer);
+    state.appleWebStallTimer = null;
+  }
 
   // 1. Local file playback
   if (track.audioPath) {
@@ -1525,6 +1557,12 @@ async function playTrack(track, queueList = null, playOpts = {}) {
         if (state.appleWebReady) {
           state.usingMusicKit = true;
           state.isPlaying = true;
+          state.appleWebLastTime = 0;
+          state.appleWebStartedSec = 0;
+          if (state.appleWebStallTimer) {
+            clearTimeout(state.appleWebStallTimer);
+            state.appleWebStallTimer = null;
+          }
           window.coverShaderEngine.isPlaying = true;
           updatePlayButtons();
           const startVol = typeof playOpts.initialVolume === 'number' ? playOpts.initialVolume : currentVolume;
@@ -1540,6 +1578,24 @@ async function playTrack(track, queueList = null, playOpts = {}) {
             rampMusicKitVolume(startVol, currentVolume, playOpts.rampInSec);
           }
           document.getElementById('np-artist').textContent = `${track.artist} — ${track.album} (Apple Music)`;
+          state.appleWebStallTimer = setTimeout(() => {
+            state.appleWebStallTimer = null;
+            if (
+              gen === state.playGeneration &&
+              state.usingMusicKit &&
+              state.isPlaying &&
+              (state.appleWebLastTime || 0) < 0.25 &&
+              state.currentTrack &&
+              !state.currentTrack.audioPath
+            ) {
+              console.warn('[Apple Music stall watchdog] Playback stayed at 0:00 for 10s, falling back to preview');
+              invoke('apple_web_control', { action: 'stop' }).catch(() => {});
+              state.usingMusicKit = false;
+              state.isPlaying = false;
+              updatePlayButtons();
+              playCatalogPreviewFallback(state.currentTrack, gen, 'Playback stalled at 0:00');
+            }
+          }, 10000);
           played = true;
         }
       } catch (webErr) {
@@ -1782,7 +1838,12 @@ function playNext() {
 }
 
 function playPrev() {
-  if (audioEl.currentTime > 3) {
+  if (state.usingMusicKit) {
+    if ((state.appleWebLastTime || 0) > 3) {
+      invoke('apple_web_control', { action: 'seek', value: 0 }).catch(() => {});
+      return;
+    }
+  } else if (audioEl.currentTime > 3) {
     audioEl.currentTime = 0;
     return;
   }
@@ -4308,6 +4369,23 @@ function renderSettingsView(root) {
         </div>
       </div>
     </div>
+    <br/>
+    <div class="settings-panel">
+      <div class="update-settings-row">
+        <div>
+          <h3>Software Updates</h3>
+          <p id="set-update-status" style="font-size:13px;color:var(--text-secondary);margin-top:2px;">Installed version: v${escapeHtml(state.appVersion || '0.1.4')}</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="set-check-updates" type="button" class="pill-btn primary">Check for Updates</button>
+          <button id="set-open-update-modal" type="button" class="pill-btn accent-outline ${state.updater.available || state.updater.needsRelaunch ? '' : 'hidden'}">${state.updater.needsRelaunch ? 'Restart to Apply' : 'View Update'}</button>
+        </div>
+      </div>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;">
+        <input id="set-auto-check-updates" type="checkbox" ${s.autoCheckUpdates !== false ? 'checked' : ''} />
+        Automatically check for updates on launch (macOS &amp; Windows)
+      </label>
+    </div>
   `;
 
   const fWrap = root.querySelector('#settings-folders');
@@ -4413,6 +4491,28 @@ function renderSettingsView(root) {
   root.querySelector('#set-dark-mode').onchange = async (e) => {
     await setDarkMode(e.target.checked);
   };
+  const setAutoUpd = root.querySelector('#set-auto-check-updates');
+  if (setAutoUpd) {
+    setAutoUpd.onchange = async (e) => {
+      state.store.settings.autoCheckUpdates = e.target.checked;
+      await invoke('update_settings', { settings: state.store.settings });
+    };
+  }
+  const setCheckUpdBtn = root.querySelector('#set-check-updates');
+  if (setCheckUpdBtn) {
+    setCheckUpdBtn.onclick = (e) => checkForUpdates({ silent: false, openModalOnResult: true, triggerEl: e.currentTarget });
+  }
+  const setOpenUpdBtn = root.querySelector('#set-open-update-modal');
+  if (setOpenUpdBtn) {
+    setOpenUpdBtn.onclick = (e) => {
+      if (state.updater.needsRelaunch) {
+        relaunchForUpdate();
+      } else {
+        openUpdateModal(e.currentTarget);
+      }
+    };
+  }
+  syncUpdaterUI();
 
   const renderThemesGrid = () => {
     const tGrid = root.querySelector('#set-themes-grid');
@@ -5068,6 +5168,7 @@ window.addEventListener('keydown', (e) => {
     closeLoginModal();
     infoModalCtrl.close();
     closeShareModal();
+    closeUpdateModal();
     if (isSheetOpen) closeFullscreenSheet();
     else if (isWindowVisualizerOpen) setWindowVisualizer(false);
   }
@@ -5233,6 +5334,10 @@ function setupAppleWebBridgeListener() {
     }
 
     if (p.err && p.err.startsWith('PLAYBACK_ERROR:') && state.usingMusicKit) {
+      if (state.appleWebStallTimer) {
+        clearTimeout(state.appleWebStallTimer);
+        state.appleWebStallTimer = null;
+      }
       state.usingMusicKit = false;
       state.isPlaying = false;
       updatePlayButtons();
@@ -5250,6 +5355,10 @@ function setupAppleWebBridgeListener() {
       const time = Number(p.time || 0);
       state.appleWebLastTime = time;
       state.appleWebDuration = dur;
+      if (time >= 0.25 && state.appleWebStallTimer) {
+        clearTimeout(state.appleWebStallTimer);
+        state.appleWebStallTimer = null;
+      }
       if (dur > 5 && state.currentTrack) state.currentTrack.duration = Math.round(dur);
       if (time > state.appleWebStartedSec) state.appleWebStartedSec = time;
 
@@ -6298,5 +6407,282 @@ if (IS_MAC_PLATFORM) {
   const kbdEl = document.querySelector('.search-box kbd');
   if (kbdEl) kbdEl.textContent = '⌘K';
 }
+
+// ============================================================================
+// Auto-Updater (Tauri v2 macOS Universal + Windows NSIS)
+// ============================================================================
+function fmtUpdateBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1) return `${mb.toFixed(1)} MB`;
+  return `${Math.round(bytes / 1024)} KB`;
+}
+
+function setupUpdaterListener() {
+  if (!window.__TAURI__?.event?.listen) return;
+  window.__TAURI__.event.listen('am-update-progress', (ev) => {
+    const p = ev?.payload || {};
+    if (p.stage === 'downloading') {
+      state.updater.status = 'downloading';
+      state.updater.downloaded = Number(p.downloaded || 0);
+      state.updater.total = p.total != null ? Number(p.total) : null;
+      state.updater.percent = p.percent != null ? Number(p.percent) : state.updater.percent;
+      state.updater.message = p.message || 'Downloading update...';
+    } else if (p.stage === 'installing') {
+      state.updater.status = 'installing';
+      state.updater.percent = 100;
+      state.updater.message = p.message || 'Verifying signature & installing update...';
+    } else if (p.stage === 'installed') {
+      state.updater.status = 'installed';
+      state.updater.percent = 100;
+      state.updater.needsRelaunch = true;
+      state.updater.message = p.message || 'Update installed. Restart to apply.';
+    } else if (p.stage === 'error') {
+      state.updater.status = 'error';
+      state.updater.message = p.message || 'Update failed.';
+    }
+    syncUpdaterUI();
+  });
+}
+
+function syncUpdaterUI() {
+  const u = state.updater;
+  const curVer = state.appVersion || '0.1.4';
+
+  // Titlebar pill (only visible when update available, installing, or ready to restart)
+  const pillBtn = document.getElementById('btn-update-pill');
+  const pillLbl = document.getElementById('update-pill-label');
+  if (pillBtn && pillLbl) {
+    const showPill = u.available || u.status === 'downloading' || u.status === 'installing' || u.needsRelaunch;
+    pillBtn.classList.toggle('hidden', !showPill);
+    if (u.needsRelaunch) {
+      pillLbl.textContent = 'Restart to Update';
+    } else if (u.status === 'downloading') {
+      pillLbl.textContent = `Updating ${u.percent || 0}%`;
+    } else if (u.status === 'installing') {
+      pillLbl.textContent = 'Installing...';
+    } else if (u.version) {
+      pillLbl.textContent = `Update v${u.version}`;
+    } else {
+      pillLbl.textContent = 'Update';
+    }
+  }
+
+  // Settings card status line & buttons
+  const setStatus = document.getElementById('set-update-status');
+  if (setStatus) {
+    if (u.status === 'checking') {
+      setStatus.textContent = `Installed v${curVer} — Checking for updates...`;
+    } else if (u.needsRelaunch) {
+      setStatus.textContent = `Update v${u.version || ''} installed — Restart required to finish updating`;
+    } else if (u.status === 'downloading') {
+      setStatus.textContent = u.message || `Downloading v${u.version || ''} (${u.percent || 0}%)...`;
+    } else if (u.status === 'installing') {
+      setStatus.textContent = u.message || 'Installing update...';
+    } else if (u.available && u.version) {
+      setStatus.textContent = `Installed v${curVer} — Update v${u.version} is available!`;
+    } else if (u.status === 'up_to_date') {
+      setStatus.textContent = `Installed v${curVer} — You're up to date`;
+    } else if (u.status === 'not_configured') {
+      setStatus.textContent = `Installed v${curVer} — Updater signing key not configured in this build`;
+    } else if (u.status === 'error') {
+      setStatus.textContent = `Installed v${curVer} — ${u.message || 'Update check failed'}`;
+    } else {
+      setStatus.textContent = `Installed version: v${curVer}`;
+    }
+  }
+  const setCheckBtn = document.getElementById('set-check-updates');
+  if (setCheckBtn) {
+    setCheckBtn.disabled = u.status === 'checking' || u.status === 'downloading' || u.status === 'installing';
+    setCheckBtn.textContent = u.status === 'checking' ? 'Checking...' : 'Check for Updates';
+  }
+  const setOpenBtn = document.getElementById('set-open-update-modal');
+  if (setOpenBtn) {
+    setOpenBtn.classList.toggle('hidden', !(u.available || u.needsRelaunch));
+    setOpenBtn.textContent = u.needsRelaunch ? 'Restart to Apply' : `Install v${u.version || ''}`;
+  }
+
+  // Update modal fields
+  const statusEl = document.getElementById('um-status-text');
+  const verPill = document.getElementById('um-version-pill');
+  const notesWrap = document.getElementById('um-notes-wrap');
+  const notesEl = document.getElementById('um-notes');
+  const progWrap = document.getElementById('um-progress-wrap');
+  const progLabel = document.getElementById('um-progress-label');
+  const progPct = document.getElementById('um-progress-pct');
+  const progFill = document.getElementById('um-progress-fill');
+  const hintEl = document.getElementById('um-platform-hint');
+  const checkBtn = document.getElementById('um-check-btn');
+  const laterBtn = document.getElementById('um-later-btn');
+  const installBtn = document.getElementById('um-install-btn');
+  const restartBtn = document.getElementById('um-restart-btn');
+  if (!statusEl) return;
+
+  verPill.textContent = u.available && u.version ? `v${curVer} → v${u.version}` : `v${curVer}`;
+
+  if (u.status === 'checking') {
+    statusEl.textContent = 'Checking GitHub Releases for updates...';
+  } else if (u.needsRelaunch) {
+    statusEl.textContent = `v${u.version || ''} has been installed. Restart Apple Music to use the new version.`;
+  } else if (u.status === 'downloading') {
+    statusEl.textContent = u.message || `Downloading v${u.version || ''}...`;
+  } else if (u.status === 'installing') {
+    statusEl.textContent = u.message || 'Verifying signature & installing update...';
+  } else if (u.available && u.version) {
+    statusEl.textContent = `Version ${u.version} is ready to download and install.`;
+  } else if (u.status === 'up_to_date') {
+    statusEl.textContent = `Apple Music Rust v${curVer} is up to date.`;
+  } else if (u.status === 'not_configured') {
+    statusEl.textContent = 'Auto-updater signing key is not configured in this build yet.';
+  } else if (u.status === 'error') {
+    statusEl.textContent = u.message || 'Could not check for updates.';
+  } else {
+    statusEl.textContent = `Current version: v${curVer}`;
+  }
+
+  const hasNotes = Boolean(u.available && u.body && u.body.trim());
+  notesWrap.classList.toggle('hidden', !hasNotes);
+  if (hasNotes) notesEl.textContent = u.body.trim();
+
+  const showProgress = u.status === 'downloading' || u.status === 'installing' || u.status === 'installed';
+  progWrap.classList.toggle('hidden', !showProgress);
+  if (showProgress) {
+    const pct = Math.max(0, Math.min(100, Number(u.percent || 0)));
+    progFill.style.width = `${pct}%`;
+    progPct.textContent = `${pct}%`;
+    if (u.status === 'downloading' && u.downloaded > 0) {
+      const dlText = u.total ? `${fmtUpdateBytes(u.downloaded)} / ${fmtUpdateBytes(u.total)}` : fmtUpdateBytes(u.downloaded);
+      progLabel.textContent = `Downloading (${dlText})...`;
+    } else {
+      progLabel.textContent = u.message || (u.status === 'installed' ? 'Installed' : 'Installing...');
+    }
+  }
+
+  if (u.available && !u.needsRelaunch) {
+    hintEl.classList.remove('hidden');
+    hintEl.textContent = IS_MAC_PLATFORM
+      ? 'macOS: The app bundle will be replaced in-place (ensure Apple Music.app is in /Applications), then you can restart with one click.'
+      : 'Windows: The NSIS updater will launch automatically and restart Apple Music when finished.';
+  } else {
+    hintEl.classList.add('hidden');
+  }
+
+  const busy = u.status === 'checking' || u.status === 'downloading' || u.status === 'installing';
+  checkBtn.disabled = busy;
+  laterBtn.textContent = u.available || u.needsRelaunch ? 'Later' : 'Close';
+  installBtn.classList.toggle('hidden', !u.available || u.needsRelaunch);
+  installBtn.disabled = busy;
+  installBtn.textContent = u.status === 'downloading'
+    ? `Downloading ${u.percent || 0}%...`
+    : u.status === 'installing'
+      ? 'Installing...'
+      : `Download & Install v${u.version || ''}`;
+  restartBtn.classList.toggle('hidden', !u.needsRelaunch);
+}
+
+function openUpdateModal(triggerEl = null) {
+  syncUpdaterUI();
+  updateModalCtrl.open(triggerEl);
+}
+
+function closeUpdateModal() {
+  updateModalCtrl.close();
+}
+
+async function checkForUpdates({ silent = false, openModalOnResult = false, triggerEl = null } = {}) {
+  if (state.updater.status === 'checking' || state.updater.status === 'downloading' || state.updater.status === 'installing') {
+    if (openModalOnResult) openUpdateModal(triggerEl);
+    return;
+  }
+  state.updater.status = 'checking';
+  state.updater.message = '';
+  syncUpdaterUI();
+  if (openModalOnResult) openUpdateModal(triggerEl);
+
+  try {
+    const res = await invoke('check_for_update');
+    if (res?.currentVersion) state.appVersion = res.currentVersion;
+    if (res?.notConfigured) {
+      state.updater.status = 'not_configured';
+      state.updater.available = false;
+      state.updater.version = null;
+      syncUpdaterUI();
+      if (!silent) toast('Auto-updater signing key is not configured in this build yet.');
+      return;
+    }
+    if (res?.available && res?.version) {
+      state.updater.status = 'available';
+      state.updater.available = true;
+      state.updater.version = res.version;
+      state.updater.date = res.date || null;
+      state.updater.body = res.body || '';
+      state.updater.needsRelaunch = false;
+      syncUpdaterUI();
+      if (silent) {
+        toast(`Update v${res.version} available — click Update in the titlebar`);
+      }
+    } else {
+      state.updater.status = 'up_to_date';
+      state.updater.available = false;
+      state.updater.version = null;
+      state.updater.body = '';
+      syncUpdaterUI();
+      if (!silent) toast(`You're up to date (v${state.appVersion || '0.1.4'})`);
+    }
+  } catch (e) {
+    state.updater.status = 'error';
+    state.updater.message = String(e);
+    syncUpdaterUI();
+    if (!silent) toast(`Update check failed: ${e}`);
+  }
+}
+
+async function installPendingUpdate() {
+  if (state.updater.status === 'downloading' || state.updater.status === 'installing') return;
+  state.updater.status = 'downloading';
+  state.updater.percent = 0;
+  state.updater.downloaded = 0;
+  state.updater.total = null;
+  state.updater.message = `Starting download for v${state.updater.version || ''}...`;
+  syncUpdaterUI();
+
+  try {
+    const res = await invoke('download_and_install_update');
+    if (res?.installed) {
+      state.updater.status = 'installed';
+      state.updater.percent = 100;
+      state.updater.needsRelaunch = Boolean(res.needsRelaunch);
+      state.updater.message = res.needsRelaunch
+        ? `Update v${res.version} installed! Click Restart Now to apply.`
+        : `Installer launched — Apple Music will restart automatically.`;
+      syncUpdaterUI();
+      toast(res.needsRelaunch ? `Update v${res.version} installed — click Restart Now` : 'Launching installer...');
+    }
+  } catch (e) {
+    state.updater.status = 'error';
+    state.updater.message = String(e);
+    syncUpdaterUI();
+    toast(`Update install failed: ${e}`);
+  }
+}
+
+async function relaunchForUpdate() {
+  try {
+    toast('Restarting Apple Music...');
+    await invoke('relaunch_app');
+  } catch (e) {
+    toast(`Restart failed: ${e}`);
+  }
+}
+
+document.getElementById('update-modal')?.addEventListener('pointerdown', (e) => {
+  if (e.target.id === 'update-modal') closeUpdateModal();
+});
+document.getElementById('btn-update-pill')?.addEventListener('click', (e) => openUpdateModal(e.currentTarget));
+document.getElementById('um-close')?.addEventListener('click', closeUpdateModal);
+document.getElementById('um-later-btn')?.addEventListener('click', closeUpdateModal);
+document.getElementById('um-check-btn')?.addEventListener('click', () => checkForUpdates({ silent: false }));
+document.getElementById('um-install-btn')?.addEventListener('click', installPendingUpdate);
+document.getElementById('um-restart-btn')?.addEventListener('click', relaunchForUpdate);
 
 bootstrap();

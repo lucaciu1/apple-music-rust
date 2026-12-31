@@ -3,8 +3,11 @@ mod apple_api;
 mod db;
 mod discord_rpc;
 mod library;
+#[cfg(target_os = "macos")]
+mod macos_player;
 mod models;
 mod stream;
+mod updater;
 
 use ai_lyrics::AiLyricsManager;
 use db::{now_unix, AppState};
@@ -665,6 +668,10 @@ async fn login_with_token(
         has_musickit_auth: true,
     };
     let saved = state.update_session(session)?;
+    #[cfg(target_os = "macos")]
+    if let Some(mp) = app.try_state::<macos_player::MacosPlayerManager>() {
+        mp.emit_status(true);
+    }
     if let Some(w) = app.get_webview_window("apple-music-web") {
         let t_js = serde_json::to_string(&clean_tok).unwrap_or_else(|_| "\"\"".to_string());
         let sf_js = serde_json::to_string(&storefront).unwrap_or_else(|_| "\"us\"".to_string());
@@ -674,7 +681,7 @@ async fn login_with_token(
 }
 
 #[tauri::command]
-fn logout_apple(state: State<'_, AppState>) -> Result<AppleSession, String> {
+fn logout_apple(app: AppHandle, state: State<'_, AppState>) -> Result<AppleSession, String> {
     let (user_name, storefront) = {
         let guard = state.store.lock().map_err(|e| e.to_string())?;
         (
@@ -682,6 +689,13 @@ fn logout_apple(state: State<'_, AppState>) -> Result<AppleSession, String> {
             guard.session.storefront.clone(),
         )
     };
+    #[cfg(target_os = "macos")]
+    if let Some(mp) = app.try_state::<macos_player::MacosPlayerManager>() {
+        mp.stop();
+        mp.emit_status(false);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = &app;
     state.update_session(AppleSession {
         music_user_token: None,
         user_name,
@@ -1419,8 +1433,8 @@ async fn ensure_apple_web_window(
                     await refreshSubStatus(mk);
                 }}
 
-                const cid = opts && opts.catalogId ? String(opts.catalogId).trim() : '';
-                const lid = opts && opts.libraryId ? String(opts.libraryId).replace(/^am-/, '').trim() : '';
+                const cid = opts && opts.catalogId ? String(opts.catalogId).replace(/^(?:am-|cat-)/, '').trim() : '';
+                const lid = opts && opts.libraryId ? String(opts.libraryId).replace(/^(?:am-|cat-)/, '').trim() : '';
                 const sf = (opts && opts.storefront ? String(opts.storefront) : ACTIVE_SF).trim().toLowerCase() || 'us';
                 const seq = (window.__amPlaySeq || 0) + 1;
                 window.__amPlaySeq = seq;
@@ -1439,10 +1453,21 @@ async fn ensure_apple_web_window(
                 }};
 
                 try {{
+                    let queued = false;
                     if (cid && !cid.startsWith('i.') && !cid.startsWith('l.')) {{
                         await mk.setQueue({{ song: cid }});
-                    }} else if (lid) {{
+                        queued = true;
+                    }} else if (lid && (lid.startsWith('i.') || lid.startsWith('l.'))) {{
                         await mk.setQueue({{ librarySong: lid }});
+                        queued = true;
+                    }} else if (lid) {{
+                        await mk.setQueue({{ song: lid }});
+                        queued = true;
+                    }}
+                    if (!queued || !mk.queue || !Array.isArray(mk.queue.items) || mk.queue.items.length === 0) {{
+                        window.__amLastErr = 'PLAYBACK_ERROR:CONTENT_UNAVAILABLE';
+                        pushState();
+                        return;
                     }}
                     if (opts && typeof opts.volume === 'number') {{
                         mk.volume = Math.max(0, Math.min(1, opts.volume));
@@ -1584,7 +1609,31 @@ async fn apple_web_init(
     state: State<'_, AppState>,
     show: Option<bool>,
 ) -> Result<(), String> {
-    ensure_apple_web_window(&app, &state, show.unwrap_or(false)).await
+    #[cfg(target_os = "macos")]
+    {
+        if show != Some(true) {
+            let has_auth = state
+                .store
+                .lock()
+                .map(|g| {
+                    g.session
+                        .music_user_token
+                        .as_deref()
+                        .map(|t| t.trim().len() >= 20)
+                        .unwrap_or(false)
+                })
+                .unwrap_or(false);
+            if let Some(mp) = app.try_state::<macos_player::MacosPlayerManager>() {
+                mp.emit_status(has_auth);
+            }
+            return Ok(());
+        }
+        return ensure_apple_web_window(&app, &state, true).await;
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        ensure_apple_web_window(&app, &state, show.unwrap_or(false)).await
+    }
 }
 
 #[tauri::command]
@@ -1597,28 +1646,58 @@ async fn apple_web_play(
     artist: Option<String>,
     volume: Option<f64>,
 ) -> Result<(), String> {
-    ensure_apple_web_window(&app, &state, false).await?;
-    let w = app
-        .get_webview_window("apple-music-web")
-        .ok_or("Apple Music Web engine unavailable")?;
-    let (user_token, storefront) = {
-        let guard = state.store.lock().map_err(|e| e.to_string())?;
-        (
-            guard.session.music_user_token.clone(),
-            guard.session.storefront.clone(),
-        )
-    };
-    let payload = serde_json::json!({
-        "catalogId": catalog_id,
-        "libraryId": library_id,
-        "title": title,
-        "artist": artist,
-        "volume": volume.unwrap_or(0.85),
-        "userToken": user_token,
-        "storefront": storefront,
-    });
-    let js = format!("window.__amWebPlay && window.__amWebPlay({});", payload);
-    w.eval(&js).map_err(|e| e.to_string())
+    #[cfg(target_os = "macos")]
+    {
+        let (user_token, storefront) = {
+            let guard = state.store.lock().map_err(|e| e.to_string())?;
+            (
+                guard.session.music_user_token.clone(),
+                if guard.session.storefront.trim().is_empty() {
+                    "us".to_string()
+                } else {
+                    guard.session.storefront.clone()
+                },
+            )
+        };
+        let mp = app
+            .try_state::<macos_player::MacosPlayerManager>()
+            .ok_or("macOS native Apple Music player unavailable")?;
+        return mp.play(
+            state.http.clone(),
+            user_token,
+            storefront,
+            catalog_id,
+            library_id,
+            title,
+            artist,
+            volume.unwrap_or(0.85),
+        );
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        ensure_apple_web_window(&app, &state, false).await?;
+        let w = app
+            .get_webview_window("apple-music-web")
+            .ok_or("Apple Music Web engine unavailable")?;
+        let (user_token, storefront) = {
+            let guard = state.store.lock().map_err(|e| e.to_string())?;
+            (
+                guard.session.music_user_token.clone(),
+                guard.session.storefront.clone(),
+            )
+        };
+        let payload = serde_json::json!({
+            "catalogId": catalog_id,
+            "libraryId": library_id,
+            "title": title,
+            "artist": artist,
+            "volume": volume.unwrap_or(0.85),
+            "userToken": user_token,
+            "storefront": storefront,
+        });
+        let js = format!("window.__amWebPlay && window.__amWebPlay({});", payload);
+        w.eval(&js).map_err(|e| e.to_string())
+    }
 }
 
 #[tauri::command]
@@ -1627,25 +1706,48 @@ async fn apple_web_control(
     action: String,
     value: Option<f64>,
 ) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window("apple-music-web") {
+    #[cfg(target_os = "macos")]
+    {
         if action == "show" {
-            let _ = w.show();
-            let _ = w.set_focus();
+            if let Some(w) = app.get_webview_window("apple-music-web") {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
             return Ok(());
         }
         if action == "hide" {
-            let _ = w.hide();
+            if let Some(w) = app.get_webview_window("apple-music-web") {
+                let _ = w.hide();
+            }
             return Ok(());
         }
-        let act_json = serde_json::to_string(&action).unwrap_or_else(|_| "\"\"".to_string());
-        let val_json = serde_json::to_string(&value).unwrap_or_else(|_| "null".to_string());
-        let js = format!(
-            "window.__amWebControl && window.__amWebControl({}, {});",
-            act_json, val_json
-        );
-        w.eval(&js).map_err(|e| e.to_string())?;
+        if let Some(mp) = app.try_state::<macos_player::MacosPlayerManager>() {
+            mp.control(&action, value);
+        }
+        return Ok(());
     }
-    Ok(())
+    #[cfg(not(target_os = "macos"))]
+    {
+        if let Some(w) = app.get_webview_window("apple-music-web") {
+            if action == "show" {
+                let _ = w.show();
+                let _ = w.set_focus();
+                return Ok(());
+            }
+            if action == "hide" {
+                let _ = w.hide();
+                return Ok(());
+            }
+            let act_json = serde_json::to_string(&action).unwrap_or_else(|_| "\"\"".to_string());
+            let val_json = serde_json::to_string(&value).unwrap_or_else(|_| "null".to_string());
+            let js = format!(
+                "window.__amWebControl && window.__amWebControl({}, {});",
+                act_json, val_json
+            );
+            w.eval(&js).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
 }
 
 #[tauri::command]
@@ -1769,6 +1871,10 @@ async fn open_apple_login_window(app: AppHandle, state: State<'_, AppState>) -> 
                         has_musickit_auth: true,
                     };
                     if let Ok(saved) = st.update_session(new_sess) {
+                        #[cfg(target_os = "macos")]
+                        if let Some(mp) = app_handle.try_state::<macos_player::MacosPlayerManager>() {
+                            mp.emit_status(true);
+                        }
                         if let Some(w) = app_handle.get_webview_window("apple-music-web") {
                             let t_js = serde_json::to_string(&tok).unwrap_or_else(|_| "\"\"".to_string());
                             let sf_js = serde_json::to_string(&storefront).unwrap_or_else(|_| "\"us\"".to_string());
@@ -2097,6 +2203,10 @@ fn set_fullscreen_mode(app: AppHandle, enabled: bool) -> Result<bool, String> {
 
 #[tauri::command]
 fn window_close(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    if let Some(mp) = app.try_state::<macos_player::MacosPlayerManager>() {
+        mp.stop();
+    }
     if let Some(w) = app.get_webview_window("apple-music-web") {
         let _ = w.destroy();
     }
@@ -2112,11 +2222,35 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
             let app_data_dir = app
                 .path()
                 .app_data_dir()
                 .map_err(|e| e.to_string())?;
             let state = AppState::new(app_data_dir.clone())?;
+            #[cfg(target_os = "macos")]
+            {
+                let diag_dir = app
+                    .path()
+                    .app_local_data_dir()
+                    .unwrap_or_else(|_| app_data_dir.clone());
+                let initial_auth = state
+                    .store
+                    .lock()
+                    .map(|g| {
+                        g.session
+                            .music_user_token
+                            .as_deref()
+                            .map(|t| t.trim().len() >= 20)
+                            .unwrap_or(false)
+                    })
+                    .unwrap_or(false);
+                let mac_player =
+                    macos_player::MacosPlayerManager::new(app.handle().clone(), diag_dir, initial_auth);
+                app.manage(mac_player);
+            }
             let ai_mgr = AiLyricsManager::new(&app_data_dir)?;
             let stream_engine = Arc::new(StreamEngine::start(app_data_dir)?);
             let discord_rpc = DiscordRpcManager::new();
@@ -2125,11 +2259,16 @@ pub fn run() {
             app.manage(stream_engine);
             app.manage(discord_rpc);
             app.manage(MiniPlayerState(Mutex::new(None)));
+            app.manage(updater::PendingUpdate::new());
             if let Some(main_win) = app.get_webview_window("main") {
                 let h = app.handle().clone();
                 main_win.on_window_event(move |ev| {
                     match ev {
                         tauri::WindowEvent::CloseRequested { .. } => {
+                            #[cfg(target_os = "macos")]
+                            if let Some(mp) = h.try_state::<macos_player::MacosPlayerManager>() {
+                                mp.stop();
+                            }
                             if let Some(w) = h.get_webview_window("apple-music-web") {
                                 let _ = w.destroy();
                             }
@@ -2222,6 +2361,10 @@ pub fn run() {
             set_mini_player_mode,
             set_fullscreen_mode,
             window_close,
+            updater::get_app_version,
+            updater::check_for_update,
+            updater::download_and_install_update,
+            updater::relaunch_app,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Apple Music Rust");

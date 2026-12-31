@@ -1,12 +1,13 @@
 [package]
 name = "apple-music-rust"
-version = "0.1.0"
+version = "0.1.4"
 description = "Apple Music remake in Rust with native animated covers, HLS motion artwork, audio-reactive shaders, local library, and MusicKit Web"
 authors = ["lucaciu"]
 edition = "2021"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+cc = "1"
 
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset"] }
@@ -22,3 +23,9 @@ sha2 = "0.10"
 hex = "0.4"
 urlencoding = "2"
 uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+base64 = "0.22"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
