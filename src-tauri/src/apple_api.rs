@@ -564,6 +564,427 @@ pub async fn resolve_cloud_upload_url(
     Ok((url, dur, name))
 }
 
+#[cfg(target_os = "macos")]
+#[derive(Debug, Clone)]
+pub struct CatalogPlaybackInfo {
+    pub song_id: String,
+    pub stream_url: String,
+    pub cert_url: Option<String>,
+    pub license_url: Option<String>,
+    pub duration_sec: f64,
+    pub is_library: bool,
+    pub is_encrypted: bool,
+}
+
+#[cfg(target_os = "macos")]
+fn strip_track_prefixes(raw: &str) -> String {
+    let trimmed = raw.trim();
+    trimmed
+        .strip_prefix("am-")
+        .or_else(|| trimmed.strip_prefix("cat-"))
+        .unwrap_or(trimmed)
+        .trim()
+        .to_string()
+}
+
+#[cfg(target_os = "macos")]
+fn parse_cbcp_bitrate(flavor: &str) -> Option<u32> {
+    let low = flavor.to_ascii_lowercase();
+    let idx = low.find("cbcp")?;
+    let digits: String = low[idx + 4..]
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    if digits.is_empty() {
+        Some(0)
+    } else {
+        digits.parse::<u32>().ok()
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn select_fairplay_playback_asset(song: &Value, is_library: bool) -> Result<CatalogPlaybackInfo, String> {
+    let assets = song
+        .get("assets")
+        .and_then(|v| v.as_array())
+        .filter(|a| !a.is_empty())
+        .ok_or_else(|| "No playback assets returned by webPlayback".to_string())?;
+
+    // Prefer highest-bitrate FairPlay CBCS asset (e.g. "30:cbcp256" over "34:cbcp64"),
+    // then any .m3u8 asset, then first asset (unencrypted cloud upload).
+    let mut best_cbcp: Option<(u32, &Value)> = None;
+    let mut first_m3u8: Option<&Value> = None;
+
+    for asset in assets {
+        let Some(url) = asset.get("URL").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        if let Some(flavor) = asset.get("flavor").and_then(|v| v.as_str()) {
+            if let Some(kbps) = parse_cbcp_bitrate(flavor) {
+                if best_cbcp.map_or(true, |(cur, _)| kbps > cur) {
+                    best_cbcp = Some((kbps, asset));
+                }
+            }
+        }
+        if first_m3u8.is_none() && url.split('?').next().unwrap_or(url).ends_with(".m3u8") {
+            first_m3u8 = Some(asset);
+        }
+    }
+
+    let chosen = best_cbcp
+        .map(|(_, a)| a)
+        .or(first_m3u8)
+        .or_else(|| assets.first())
+        .ok_or_else(|| "No usable playback asset URL".to_string())?;
+
+    let stream_url = chosen
+        .get("URL")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "Missing asset URL".to_string())?
+        .to_string();
+
+    let cert_url = song
+        .get("hls-key-cert-url")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
+    let license_url = song
+        .get("hls-key-server-url")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
+
+    let song_id = song
+        .get("songId")
+        .and_then(|v| {
+            v.as_str()
+                .map(|s| s.to_string())
+                .or_else(|| v.as_i64().map(|n| n.to_string()))
+                .or_else(|| v.as_u64().map(|n| n.to_string()))
+        })
+        .unwrap_or_default();
+
+    let duration_sec = chosen
+        .pointer("/metadata/duration")
+        .and_then(|v| v.as_f64())
+        .map(|ms| ms / 1000.0)
+        .filter(|d| *d > 0.0)
+        .unwrap_or(0.0);
+
+    let is_hls = stream_url
+        .split('?')
+        .next()
+        .unwrap_or(&stream_url)
+        .ends_with(".m3u8");
+    let is_encrypted = is_hls && cert_url.is_some() && license_url.is_some();
+
+    Ok(CatalogPlaybackInfo {
+        song_id,
+        stream_url,
+        cert_url,
+        license_url,
+        duration_sec,
+        is_library,
+        is_encrypted,
+    })
+}
+
+#[cfg(target_os = "macos")]
+async fn post_web_playback_for_song(
+    client: &reqwest::Client,
+    body: &Value,
+    user_token: &str,
+    is_library: bool,
+) -> Result<CatalogPlaybackInfo, String> {
+    let resp = client
+        .post("https://play.itunes.apple.com/WebObjects/MZPlay.woa/wa/webPlayback")
+        .header("Authorization", format!("Bearer {}", DEV_TOKEN))
+        .header("music-user-token", user_token.trim())
+        .header("media-user-token", user_token.trim())
+        .header("Origin", "https://music.apple.com")
+        .header("Referer", "https://music.apple.com/")
+        .json(body)
+        .send()
+        .await
+        .map_err(|e| format!("webPlayback network error: {}", e))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("webPlayback HTTP {}", resp.status().as_u16()));
+    }
+
+    let data = resp.json::<Value>().await.map_err(|e| e.to_string())?;
+    let song = data
+        .pointer("/songList/0")
+        .ok_or_else(|| {
+            let msg = data
+                .get("failureType")
+                .or_else(|| data.get("customerMessage"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("CONTENT_UNAVAILABLE");
+            format!("webPlayback empty songList ({})", msg)
+        })?;
+
+    select_fairplay_playback_asset(song, is_library)
+}
+
+#[cfg(target_os = "macos")]
+async fn resolve_equivalent_song_id(
+    client: &reqwest::Client,
+    cid: &str,
+    storefront: &str,
+    user_token: &str,
+) -> Option<String> {
+    if cid.is_empty() || cid.starts_with("i.") || cid.starts_with("l.") {
+        return None;
+    }
+    let url = format!(
+        "https://amp-api.music.apple.com/v1/catalog/{}/songs?filter[equivalents]={}",
+        urlencoding::encode(storefront),
+        urlencoding::encode(cid)
+    );
+    let resp = client
+        .get(&url)
+        .header("Authorization", format!("Bearer {}", DEV_TOKEN))
+        .header("Music-User-Token", user_token.trim())
+        .header("Origin", "https://music.apple.com")
+        .header("Referer", "https://music.apple.com/")
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let data = resp.json::<Value>().await.ok()?;
+    let eq = data.pointer("/data/0/id").and_then(|v| v.as_str())?;
+    if !eq.is_empty() && eq != cid {
+        Some(eq.to_string())
+    } else {
+        None
+    }
+}
+
+#[cfg(target_os = "macos")]
+async fn search_storefront_song_id(
+    client: &reqwest::Client,
+    title: &str,
+    artist: &str,
+    storefront: &str,
+    user_token: &str,
+) -> Option<String> {
+    let term = format!("{} {}", artist.trim(), title.trim()).trim().to_string();
+    if term.is_empty() {
+        return None;
+    }
+    let url = format!(
+        "https://amp-api.music.apple.com/v1/catalog/{}/search?types=songs&limit=5&term={}",
+        urlencoding::encode(storefront),
+        urlencoding::encode(&term)
+    );
+    let resp = client
+        .get(&url)
+        .header("Authorization", format!("Bearer {}", DEV_TOKEN))
+        .header("Music-User-Token", user_token.trim())
+        .header("Origin", "https://music.apple.com")
+        .header("Referer", "https://music.apple.com/")
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let data = resp.json::<Value>().await.ok()?;
+    let arr = data.pointer("/results/songs/data").and_then(|v| v.as_array())?;
+    if arr.is_empty() {
+        return None;
+    }
+    let t_low = title.trim().to_lowercase();
+    let best = arr
+        .iter()
+        .find(|s| {
+            s.pointer("/attributes/name")
+                .and_then(|v| v.as_str())
+                .map(|n| n.trim().to_lowercase() == t_low)
+                .unwrap_or(false)
+        })
+        .or_else(|| arr.first())?;
+    best.get("id").and_then(|v| v.as_str()).map(|s| s.to_string())
+}
+
+#[cfg(target_os = "macos")]
+pub async fn resolve_catalog_playback(
+    client: &reqwest::Client,
+    user_token: &str,
+    storefront: &str,
+    catalog_id: Option<&str>,
+    library_id: Option<&str>,
+    title: Option<&str>,
+    artist: Option<&str>,
+) -> Result<CatalogPlaybackInfo, String> {
+    let tok = user_token.trim();
+    if tok.len() < 20 {
+        return Err("NOT_AUTHORIZED".to_string());
+    }
+    let sf = if storefront.trim().is_empty() {
+        "us"
+    } else {
+        storefront.trim()
+    };
+
+    let cid = catalog_id.map(strip_track_prefixes).unwrap_or_default();
+    let lid = library_id.map(strip_track_prefixes).unwrap_or_default();
+
+    let effective_cid = if !cid.is_empty() && !cid.starts_with("i.") && !cid.starts_with("l.") {
+        cid
+    } else if !lid.is_empty() && !lid.starts_with("i.") && !lid.starts_with("l.") {
+        lid.clone()
+    } else {
+        String::new()
+    };
+
+    let mut last_err = String::from("No playable Apple Music track ID");
+
+    if !effective_cid.is_empty() {
+        let body = serde_json::json!({ "salableAdamId": effective_cid });
+        match post_web_playback_for_song(client, &body, tok, false).await {
+            Ok(info) => return Ok(info),
+            Err(e) => last_err = e,
+        }
+    }
+
+    if lid.starts_with("i.") {
+        let body = serde_json::json!({ "universalLibraryId": lid });
+        match post_web_playback_for_song(client, &body, tok, true).await {
+            Ok(info) => return Ok(info),
+            Err(e) => last_err = e,
+        }
+    }
+
+    if !effective_cid.is_empty() {
+        if let Some(eq_id) = resolve_equivalent_song_id(client, &effective_cid, sf, tok).await {
+            let body = serde_json::json!({ "salableAdamId": eq_id });
+            match post_web_playback_for_song(client, &body, tok, false).await {
+                Ok(info) => return Ok(info),
+                Err(e) => last_err = e,
+            }
+        }
+    }
+
+    if title.is_some() || artist.is_some() {
+        if let Some(found_id) = search_storefront_song_id(
+            client,
+            title.unwrap_or_default(),
+            artist.unwrap_or_default(),
+            sf,
+            tok,
+        )
+        .await
+        {
+            if found_id != effective_cid {
+                let body = serde_json::json!({ "salableAdamId": found_id });
+                match post_web_playback_for_song(client, &body, tok, false).await {
+                    Ok(info) => return Ok(info),
+                    Err(e) => last_err = e,
+                }
+            }
+        }
+    }
+
+    Err(last_err)
+}
+
+#[cfg(target_os = "macos")]
+pub async fn fetch_fairplay_cert(client: &reqwest::Client, cert_url: &str) -> Result<Vec<u8>, String> {
+    let resp = client
+        .get(cert_url)
+        .header("Origin", "https://music.apple.com")
+        .header("Referer", "https://music.apple.com/")
+        .send()
+        .await
+        .map_err(|e| format!("FairPlay cert fetch error: {}", e))?;
+    if !resp.status().is_success() {
+        return Err(format!("FairPlay cert HTTP {}", resp.status().as_u16()));
+    }
+    let bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| format!("FairPlay cert read error: {}", e))?;
+    if bytes.is_empty() || bytes.starts_with(b"<?xml") || bytes.starts_with(b"<!DOCTYPE") {
+        return Err("Invalid FairPlay certificate payload".to_string());
+    }
+    Ok(bytes.to_vec())
+}
+
+#[cfg(target_os = "macos")]
+pub async fn acquire_fairplay_license(
+    client: &reqwest::Client,
+    license_url: &str,
+    user_token: &str,
+    song_id: &str,
+    key_uri: &str,
+    spc_bytes: &[u8],
+    is_library: bool,
+) -> Result<Vec<u8>, String> {
+    use base64::Engine;
+    let challenge_b64 = base64::engine::general_purpose::STANDARD.encode(spc_bytes);
+    let body = serde_json::json!({
+        "challenge": challenge_b64,
+        "uri": key_uri,
+        "key-system": "com.apple.fps",
+        "adamId": song_id,
+        "isLibrary": is_library,
+        "user-initiated": true,
+    });
+
+    let resp = client
+        .post(license_url)
+        .header("Authorization", format!("Bearer {}", DEV_TOKEN))
+        .header("X-Apple-Music-User-Token", user_token.trim())
+        .header("Accept", "application/json")
+        .header("Content-Type", "application/json")
+        .header("Origin", "https://music.apple.com")
+        .header("Referer", "https://music.apple.com/")
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| format!("FairPlay license network error: {}", e))?;
+
+    let status_code = resp.status();
+    let json = resp
+        .json::<Value>()
+        .await
+        .map_err(|e| format!("FairPlay license JSON parse error ({}): {}", status_code.as_u16(), e))?;
+
+    let entry = json
+        .pointer("/streaming-response/streaming-keys/0")
+        .or_else(|| json.pointer("/license-responses/0"))
+        .unwrap_or(&json);
+
+    let fps_status = entry.get("status").and_then(|v| v.as_i64()).unwrap_or(0);
+    if !status_code.is_success() || fps_status != 0 {
+        let code = entry
+            .get("errorCode")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(fps_status);
+        return Err(format!(
+            "FairPlay license rejected (http={}, status={}, code={})",
+            status_code.as_u16(),
+            fps_status,
+            code
+        ));
+    }
+
+    let license_b64 = entry
+        .get("license")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "FairPlay license response missing 'license' field".to_string())?;
+
+    base64::engine::general_purpose::STANDARD
+        .decode(license_b64.trim())
+        .map_err(|e| format!("FairPlay CKC base64 decode error: {}", e))
+}
+
 pub async fn add_album_to_apple_library(
     client: &reqwest::Client,
     user_token: &str,

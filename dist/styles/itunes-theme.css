@@ -3573,16 +3573,16 @@ body.has-wmp-skin .toast {
   color: var(--text-primary);
   border-color: var(--border-glass);
 }
-body.has-wmp-skin .theme-preset-card {
+body.has-wmp-skin .theme-preset-card:not(.is-wmp-card) {
   background: var(--material-card);
   border-color: var(--border-glass);
   color: var(--text-primary);
 }
-body.has-wmp-skin .theme-preset-card:hover {
+body.has-wmp-skin .theme-preset-card:not(.is-wmp-card):hover {
   background: var(--material-card-hover);
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border-glass));
 }
-body.has-wmp-skin .theme-preset-card.active {
+body.has-wmp-skin .theme-preset-card:not(.is-wmp-card).active {
   background: color-mix(in srgb, var(--accent) 14%, var(--wmp-canvas-bg));
   border-color: var(--accent);
 }
@@ -3720,39 +3720,65 @@ body[data-wmp-skin="classic"] .pill-btn.subtle.active {
   border-bottom-color: #ffffff !important;
   color: #ffffff !important;
 }
-body.theme-itunes[data-wmp-skin="classic"] .transport-row {
+body.theme-itunes[data-wmp-skin="classic"] .transport-row,
+body.theme-modern[data-wmp-skin="classic"] .transport-row {
   background: none !important;
+  border: none !important;
+  box-shadow: none !important;
   filter: none !important;
+  width: auto !important;
+  padding: 0 2px !important;
   gap: 4px !important;
 }
-body.theme-itunes[data-wmp-skin="classic"] .transport-btn:disabled {
+body.has-wmp-skin[data-wmp-skin="classic"] .transport-btn svg,
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause svg {
+  display: none !important;
+}
+body.has-wmp-skin[data-wmp-skin="classic"] .transport-btn:disabled {
   opacity: 0.45;
 }
-body.theme-itunes[data-wmp-skin="classic"] #btn-prev {
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause {
+  background-color: #d4d0c8 !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  border-radius: 0 !important;
+  border-top: 2px solid #ffffff !important;
+  border-left: 2px solid #ffffff !important;
+  border-right: 2px solid #404040 !important;
+  border-bottom: 2px solid #404040 !important;
+  box-shadow: none !important;
+  image-rendering: pixelated;
+}
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause:active {
+  border-top-color: #404040 !important;
+  border-left-color: #404040 !important;
+  border-right-color: #ffffff !important;
+  border-bottom-color: #ffffff !important;
+  transform: translate(1px, 1px) !important;
+}
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-prev {
   background-image: url("../icons/wmp/classic/prev_up.png") !important;
   background-size: 21px 21px !important;
-  background-position: center !important;
-  width: 24px !important;
-  height: 24px !important;
-  border-radius: 0 !important;
+  width: 28px !important;
+  height: 26px !important;
 }
-body.theme-itunes[data-wmp-skin="classic"] #btn-next {
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-next {
   background-image: url("../icons/wmp/classic/next_up.png") !important;
   background-size: 21px 21px !important;
-  background-position: center !important;
-  width: 24px !important;
-  height: 24px !important;
-  border-radius: 0 !important;
+  width: 28px !important;
+  height: 26px !important;
 }
-body.theme-itunes[data-wmp-skin="classic"] #btn-play-pause {
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause {
   background-image: url("../icons/wmp/classic/play_up.png") !important;
   background-size: 23px 23px !important;
-  background-position: center !important;
-  width: 26px !important;
-  height: 26px !important;
-  border-radius: 0 !important;
+  width: 32px !important;
+  height: 28px !important;
 }
-body.theme-itunes[data-wmp-skin="classic"] #btn-play-pause.is-playing {
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause.is-playing {
   background-image: url("../icons/wmp/classic/pause_up.png") !important;
 }
 
@@ -3779,6 +3805,667 @@ body.theme-modern[data-wmp-skin="wmp7"] .player-bar {
   background-image: linear-gradient(180deg, rgba(22, 26, 34, 0.74), rgba(14, 17, 23, 0.88)), url("../icons/wmp/wmp7/transport_bkg.png") !important;
   background-size: auto, auto 100% !important;
   background-repeat: repeat-x !important;
+}
+
+/* ============================================================================
+   Authentic Windows Media Player Buttons Across All 12 WMP Skins
+   (Replaces all leaked iTunes 4 sprites + generic flat Modern circles)
+   ============================================================================ */
+
+/* 1. WMP Window Controls (replace iTunes 4 brushed aluminum win-min/zoom/close PNGs) */
+body.theme-itunes.has-wmp-skin .win-btn {
+  background-image: none !important;
+  filter: none !important;
+  width: 21px;
+  height: 19px;
+  border-radius: 4px;
+  display: inline-grid;
+  place-items: center;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(0, 0, 0, 0.26) 100%) !important;
+  border: 1px solid color-mix(in srgb, var(--wmp-border) 78%, rgba(255, 255, 255, 0.35)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 1px 2px rgba(0, 0, 0, 0.34) !important;
+  color: var(--metal-text) !important;
+}
+body.theme-itunes.has-wmp-skin .win-btn .win-glyph {
+  display: block !important;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+body.theme-itunes.has-wmp-skin .win-btn:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, color-mix(in srgb, var(--accent) 32%, transparent) 100%) !important;
+  border-color: var(--accent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent) !important;
+}
+body.theme-itunes.has-wmp-skin .win-btn.win-close:hover {
+  background: linear-gradient(180deg, #ff5b5b 0%, #c81e1e 100%) !important;
+  border-color: #ff9c9c !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 8px rgba(232, 17, 35, 0.55) !important;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .win-btn,
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .win-btn {
+  border-radius: 0 !important;
+  background: #d4d0c8 !important;
+  color: #000000 !important;
+  border-top: 2px solid #ffffff !important;
+  border-left: 2px solid #ffffff !important;
+  border-right: 2px solid #404040 !important;
+  border-bottom: 2px solid #404040 !important;
+  box-shadow: none !important;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .win-btn:active,
+body.theme-modern.has-wmp-skin[data-wmp-skin="classic"] .win-btn:active {
+  border-top-color: #404040 !important;
+  border-left-color: #404040 !important;
+  border-right-color: #ffffff !important;
+  border-bottom-color: #ffffff !important;
+}
+
+/* 2. WMP Titlebar Action Pills (tactile glossy WMP bevels; preserves #btn-update-pill) */
+body.has-wmp-skin:not([data-wmp-skin="classic"]) .titlebar-actions .pill-btn.subtle,
+body.has-wmp-skin:not([data-wmp-skin="classic"]) .nav-arrows .icon-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(0, 0, 0, 0.22) 100%) !important;
+  border: 1px solid color-mix(in srgb, var(--wmp-border) 80%, rgba(255, 255, 255, 0.34)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+  color: var(--metal-text) !important;
+}
+body.has-wmp-skin:not([data-wmp-skin="classic"]) .titlebar-actions .pill-btn.subtle:hover,
+body.has-wmp-skin:not([data-wmp-skin="classic"]) .nav-arrows .icon-btn:hover:not(:disabled) {
+  border-color: var(--accent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56), 0 0 9px color-mix(in srgb, var(--accent) 42%, transparent) !important;
+}
+body.has-wmp-skin:not([data-wmp-skin="classic"]) .titlebar-actions #btn-update-pill {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 78%, #ffffff) 0%, var(--accent) 52%, color-mix(in srgb, var(--accent) 72%, #000000) 100%) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, #ffffff) !important;
+  color: var(--wmp-btn-ink, #ffffff) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent) !important;
+}
+body.has-wmp-skin[data-wmp-skin="classic"] .titlebar-actions #btn-update-pill {
+  border-radius: 0 !important;
+  background: #0a246a !important;
+  color: #ffffff !important;
+  border-top: 2px solid #a6caf0 !important;
+  border-left: 2px solid #a6caf0 !important;
+  border-right: 2px solid #041030 !important;
+  border-bottom: 2px solid #041030 !important;
+}
+
+/* 3. WMP Bottom Statusbar Buttons (replace iTunes 4 brushed aluminum sprite buttons) */
+body.theme-itunes.has-wmp-skin .it-bevel-btn.it-sprite-btn {
+  width: 30px;
+  height: 24px;
+  min-width: 30px;
+  border-radius: 5px;
+  filter: none !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.06) 49%, rgba(0, 0, 0, 0.24) 100%) !important;
+  border: 1px solid color-mix(in srgb, var(--wmp-border) 80%, rgba(255, 255, 255, 0.3)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+  color: var(--metal-text) !important;
+  font-size: 13px;
+  line-height: 1;
+}
+body.theme-itunes.has-wmp-skin .it-bevel-btn.it-sprite-btn:hover {
+  border-color: var(--accent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 8px color-mix(in srgb, var(--accent) 42%, transparent) !important;
+}
+body.theme-itunes.has-wmp-skin .it-bevel-btn.it-sprite-btn.active {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, #000000) 0%, color-mix(in srgb, var(--accent) 82%, #000000) 100%) !important;
+  border-color: var(--accent) !important;
+  color: var(--wmp-btn-ink, #ffffff) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent) !important;
+}
+body.theme-itunes.has-wmp-skin #it-btn-add-pl::before { content: '＋'; font-weight: 800; }
+body.theme-itunes.has-wmp-skin #it-btn-shuffle::before { content: '⇄'; font-weight: 800; }
+body.theme-itunes.has-wmp-skin #it-btn-repeat::before { content: '↻'; font-weight: 800; }
+body.theme-itunes.has-wmp-skin #it-btn-lyrics::before { content: '♫'; font-weight: 700; }
+body.theme-itunes.has-wmp-skin #it-btn-expand::before { content: '✦'; font-weight: 800; }
+
+/* Real WMP sprite overrides on statusbar where available (Toothy & Roundlet & Classic) */
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .it-bevel-btn.it-sprite-btn {
+  border-radius: 0 !important;
+  background: #d4d0c8 !important;
+  border-top: 2px solid #ffffff !important;
+  border-left: 2px solid #ffffff !important;
+  border-right: 2px solid #404040 !important;
+  border-bottom: 2px solid #404040 !important;
+  box-shadow: none !important;
+  color: #000000 !important;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .it-bevel-btn.it-sprite-btn.active {
+  background: #0a246a !important;
+  color: #ffffff !important;
+  border-top-color: #404040 !important;
+  border-left-color: #404040 !important;
+  border-right-color: #ffffff !important;
+  border-bottom-color: #ffffff !important;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] #it-btn-lyrics,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] #it-btn-expand {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 50% !important;
+  background-image: url("../icons/wmp/toothy/playcontrols_01_df.png") !important;
+  background-size: 280px 26px !important;
+  background-repeat: no-repeat !important;
+  border: 1px solid #000000 !important;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] #it-btn-lyrics { background-position: -222px 0 !important; }
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] #it-btn-expand { background-position: -254px 0 !important; }
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] #it-btn-lyrics::before,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] #it-btn-expand::before { content: none !important; }
+
+body.theme-itunes.has-wmp-skin[data-wmp-skin="roundlet"] #it-btn-expand {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 50% !important;
+  background-color: transparent !important;
+  background-image: url("../icons/wmp/roundlet/playcontrols_01_df.png") !important;
+  background-size: 160px 43px !important;
+  background-position: -134px 0 !important;
+  background-repeat: no-repeat !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="roundlet"] #it-btn-expand::before { content: none !important; }
+
+/* 4. WMP Studio / Browse Orb (replace iTunes 4 blue eyeball sprite) & Volume Slider */
+body.theme-itunes.has-wmp-skin .iris-sphere {
+  width: 36px;
+  height: 36px;
+  border-radius: 50% !important;
+  filter: none !important;
+  background: radial-gradient(circle at 32% 26%, #ffffff 0%, color-mix(in srgb, var(--accent) 72%, #ffffff) 26%, var(--accent) 68%, rgba(0, 0, 0, 0.72) 100%) !important;
+  border: 2px solid color-mix(in srgb, var(--wmp-border) 75%, rgba(255, 255, 255, 0.5)) !important;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.65), 0 2px 6px rgba(0, 0, 0, 0.45), 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent) !important;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .iris-sphere {
+  border-radius: 0 !important;
+  background: #d4d0c8 url("../icons/wmp/classic/icon_wmlogo.png") center / 30px 24px no-repeat !important;
+  border-top: 2px solid #ffffff !important;
+  border-left: 2px solid #ffffff !important;
+  border-right: 2px solid #404040 !important;
+  border-bottom: 2px solid #404040 !important;
+  box-shadow: none !important;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="optik"] .iris-sphere {
+  background: url("../icons/wmp/optik/j3_anim_black.png") center / 36px 36px no-repeat !important;
+  border-color: #6c92d9 !important;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="atomic"] .iris-sphere {
+  background: #060709 url("../icons/wmp/atomic/base.png") center / 32px 34px no-repeat !important;
+  border-color: #8cff3b !important;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="wmp7"] .iris-sphere {
+  background: url("../icons/wmp/wmp7/play_btn_up.png") center / 36px 36px no-repeat !important;
+  border: none !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5) !important;
+}
+
+body.theme-itunes.has-wmp-skin .fluid-scrubber.vol .scrubber-track {
+  height: 6px !important;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.14)) !important;
+  border: 1px solid var(--wmp-border) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55) !important;
+}
+body.theme-itunes.has-wmp-skin .fluid-scrubber.vol .scrubber-fill {
+  display: block !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 65%, #ffffff), var(--accent)) !important;
+  border-radius: 999px !important;
+}
+body.theme-itunes.has-wmp-skin .fluid-scrubber.vol .scrubber-thumb {
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50% !important;
+  filter: none !important;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #d4dbe8 48%, #6c778c 100%) !important;
+  border: 1px solid rgba(0, 0, 0, 0.65) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5) !important;
+}
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .fluid-scrubber.vol .scrubber-track,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .fluid-scrubber.vol .scrubber-fill,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .fluid-scrubber.vol .scrubber-thumb {
+  border-radius: 0 !important;
+}
+
+/* 5. Shared WMP Transport Pod Reset (kills iTunes 4 player-well.png & circle sprites for ALL WMP skins) */
+body.theme-itunes.has-wmp-skin:not([data-wmp-skin="classic"]) .transport-row {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.16) 100%) !important;
+  border: 1px solid color-mix(in srgb, var(--wmp-border) 82%, rgba(255, 255, 255, 0.22)) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  filter: none !important;
+  width: auto !important;
+  min-width: 112px;
+  height: 40px !important;
+  padding: 0 7px !important;
+  gap: 5px !important;
+}
+body.has-wmp-skin:not([data-wmp-skin="classic"]) .transport-btn,
+body.has-wmp-skin:not([data-wmp-skin="classic"]) #btn-play-pause {
+  background-image: none;
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  transition: transform 90ms ease-out, filter 110ms ease, box-shadow 130ms ease;
+}
+body.has-wmp-skin:not([data-wmp-skin="classic"]) .transport-btn:hover:not(:disabled),
+body.has-wmp-skin:not([data-wmp-skin="classic"]) #btn-play-pause:hover {
+  filter: brightness(1.12);
+  transform: scale(1.06);
+}
+body.has-wmp-skin:not([data-wmp-skin="classic"]) .transport-btn:active:not(:disabled),
+body.has-wmp-skin:not([data-wmp-skin="classic"]) .transport-btn.is-pressed:not(:disabled),
+body.has-wmp-skin:not([data-wmp-skin="classic"]) #btn-play-pause:active,
+body.has-wmp-skin:not([data-wmp-skin="classic"]) #btn-play-pause.is-pressed {
+  transform: scale(0.92);
+  filter: brightness(0.92);
+}
+
+/* Re-enable SVG icons on CSS-sculpted WMP skins (so Play/Pause/Prev/Next glyphs render sharply inside WMP orbs) */
+body.theme-itunes.has-wmp-skin[data-wmp-skin="atomic"] .transport-btn svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="atomic"] #btn-play-pause svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="compact"] .transport-btn svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="compact"] #btn-play-pause svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="headspace"] .transport-btn svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="headspace"] #btn-play-pause svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="optik"] .transport-btn svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="optik"] #btn-play-pause svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="rusty"] .transport-btn svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="rusty"] #btn-play-pause svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="wmp7"] .transport-btn svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause.is-playing #icon-pause,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="miniplayer"] .transport-btn svg,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause:not(.is-playing) #icon-play,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause:not(.is-playing) #icon-play,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause.is-playing #icon-pause,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause.is-playing #icon-pause,
+body.theme-itunes.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause.is-playing #icon-pause {
+  display: block !important;
+}
+/* Respect inline display:none toggled by JS for #icon-play vs #icon-pause */
+body.theme-itunes.has-wmp-skin #btn-play-pause.is-playing #icon-play,
+body.theme-itunes.has-wmp-skin #btn-play-pause:not(.is-playing) #icon-pause {
+  display: none !important;
+}
+/* Hide Modern SVGs on pure-sprite WMP buttons so real PNG artwork isn't covered */
+body.theme-modern.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause:not(.is-playing) svg,
+body.theme-modern.has-wmp-skin[data-wmp-skin="bluesky"] .transport-btn svg,
+body.theme-modern.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause:not(.is-playing) svg,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] .transport-btn svg,
+body.theme-modern.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause:not(.is-playing) svg,
+body.theme-modern.has-wmp-skin[data-wmp-skin="radio"] .transport-btn svg,
+body.theme-modern.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause.is-playing svg,
+body.theme-modern.has-wmp-skin[data-wmp-skin="toothy"] .transport-btn svg,
+body.theme-modern.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause:not(.is-playing) svg,
+body.theme-modern.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause.is-playing svg {
+  display: none !important;
+}
+
+/* --- SKIN 2: WMP 7 Steel (Real sculpted 72x72 silver Play orb + brushed steel Prev/Next) --- */
+body.has-wmp-skin[data-wmp-skin="wmp7"] .transport-btn {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 32% 28%, #eef3fa 0%, #aeb9c9 46%, #5f6c80 82%, #313b4a 100%) !important;
+  border: 1px solid #161d28 !important;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.85), 0 2px 5px rgba(0, 0, 0, 0.55) !important;
+  color: #12213a !important;
+}
+body.has-wmp-skin[data-wmp-skin="wmp7"] .transport-btn:hover:not(:disabled) {
+  box-shadow: inset 0 1px 2px #ffffff, 0 0 10px rgba(25, 115, 230, 0.72) !important;
+  color: #0d4ea6 !important;
+}
+body.has-wmp-skin[data-wmp-skin="wmp7"] .transport-btn svg { width: 14px; height: 14px; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 50% !important;
+  background: url("../icons/wmp/wmp7/play_btn_up.png") center / 38px 38px no-repeat !important;
+  border: none !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(25, 115, 230, 0.35) !important;
+}
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause:hover {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.7), 0 0 14px rgba(59, 148, 255, 0.8) !important;
+}
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause.is-playing {
+  background: radial-gradient(circle at 32% 28%, #f8fbff 0%, #c6d0df 44%, #768499 82%, #3a4659 100%) !important;
+  border: 2px solid #2b6cd4 !important;
+  color: #0e3d8a !important;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.9), 0 0 12px rgba(25, 115, 230, 0.68) !important;
+}
+
+/* --- SKIN 3: WMP Bluesky (Real sapphire glossy oval sprite sheet bluesky/transh2.png) --- */
+body.has-wmp-skin[data-wmp-skin="bluesky"] .transport-row {
+  background: linear-gradient(180deg, #1b4ef0 0%, #081c74 100%) !important;
+  border-color: #5b8eff !important;
+  padding: 0 5px !important;
+  gap: 3px !important;
+}
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause {
+  background-image: url("../icons/wmp/bluesky/transh2.png") !important;
+  background-size: 175px 36px !important;
+  background-repeat: no-repeat !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(155, 196, 255, 0.55) !important;
+  box-shadow: 0 2px 6px rgba(2, 10, 46, 0.68), inset 0 1px 1px rgba(255, 255, 255, 0.45) !important;
+}
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-prev {
+  width: 31px !important;
+  height: 23px !important;
+  background-position: -95px -6px !important;
+}
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause {
+  width: 35px !important;
+  height: 26px !important;
+  background-position: -5px -6px !important;
+}
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-next {
+  width: 31px !important;
+  height: 23px !important;
+  background-position: -138px -6px !important;
+}
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause.is-playing {
+  background-image: radial-gradient(ellipse at 36% 24%, #82b8ff 0%, #1b54f5 44%, #061875 88%) !important;
+  background-size: auto !important;
+  background-position: center !important;
+  color: #eef5ff !important;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.65), 0 0 12px rgba(74, 144, 255, 0.8) !important;
+}
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause.is-playing svg {
+  width: 15px;
+  height: 15px;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7));
+}
+
+/* --- SKIN 4: WMP Roundlet (Real mirrored chrome sphere sprite sheet roundlet/playcontrols_01_df.png) --- */
+body.has-wmp-skin[data-wmp-skin="roundlet"] .transport-row {
+  background: linear-gradient(180deg, #dde3ec 0%, #aeb6c4 100%) !important;
+  border-color: #7d8694 !important;
+  box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.85), 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+}
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause {
+  background-color: transparent !important;
+  background-image: url("../icons/wmp/roundlet/playcontrols_01_df.png") !important;
+  background-size: 216px 57px !important;
+  background-repeat: no-repeat !important;
+  border: none !important;
+  border-radius: 50% !important;
+  box-shadow: none !important;
+}
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-prev {
+  width: 29px !important;
+  height: 29px !important;
+  background-position: -36px -14px !important;
+}
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause {
+  width: 35px !important;
+  height: 35px !important;
+  background-position: -69px -22px !important;
+}
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-next {
+  width: 29px !important;
+  height: 29px !important;
+  background-position: -150px -14px !important;
+}
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause.is-playing {
+  background-image: radial-gradient(circle at 34% 24%, #ffffff 0%, #dbe6f5 32%, #8e97a3 68%, #4d535c 100%) !important;
+  background-size: auto !important;
+  background-position: center !important;
+  border: 1px solid #4c535e !important;
+  color: #10151c !important;
+  box-shadow: inset 0 2px 3px #ffffff, 0 2px 5px rgba(0, 0, 0, 0.45), 0 0 10px rgba(25, 140, 255, 0.5) !important;
+}
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause.is-playing svg { width: 15px; height: 15px; }
+
+/* --- SKIN 5: WMP Radio (Real scalloped turquoise boombox sprites radio/transport_buttons_default.png) --- */
+body.has-wmp-skin[data-wmp-skin="radio"] .transport-row {
+  background: linear-gradient(180deg, #5e1108 0%, #3a0904 100%) !important;
+  border-color: #d68c32 !important;
+}
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause.is-playing {
+  background-image: url("../icons/wmp/radio/transport_buttons_default.png") !important;
+  background-size: 150px 33px !important;
+  background-repeat: no-repeat !important;
+  border-radius: 50% !important;
+  border: 2px solid #0e8aa6 !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6), 0 0 8px rgba(30, 200, 232, 0.45) !important;
+}
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-prev {
+  width: 28px !important;
+  height: 28px !important;
+  background-position: -3px -3px !important;
+}
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-next {
+  width: 28px !important;
+  height: 28px !important;
+  background-position: -43px -3px !important;
+}
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 34% 28%, #a6f7ff 0%, #24c6e8 48%, #0a7a96 90%) !important;
+  border: 2px solid #72eeff !important;
+  color: #163a42 !important;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.72), 0 2px 6px rgba(0, 0, 0, 0.58), 0 0 10px rgba(30, 200, 232, 0.55) !important;
+}
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause svg { width: 16px; height: 16px; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause.is-playing {
+  width: 30px !important;
+  height: 30px !important;
+  background-position: -119px -2px !important;
+}
+
+/* --- SKIN 6: WMP Toothy (Real canary-on-black arcade sprites toothy/playcontrols_01_df.png) --- */
+body.has-wmp-skin[data-wmp-skin="toothy"] .transport-row {
+  background: #00ccff !important;
+  border: 2px solid #000000 !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 2px 6px rgba(0, 0, 0, 0.5) !important;
+}
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause {
+  background-image: url("../icons/wmp/toothy/playcontrols_01_df.png") !important;
+  background-size: 345px 32px !important;
+  background-repeat: no-repeat !important;
+  border-radius: 50% !important;
+  border: 1px solid #000000 !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55) !important;
+}
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-prev {
+  width: 30px !important;
+  height: 30px !important;
+  background-position: -81px -1px !important;
+}
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause {
+  width: 32px !important;
+  height: 32px !important;
+  background-position: -117px -1px !important;
+}
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-next {
+  width: 30px !important;
+  height: 30px !important;
+  background-position: -195px -1px !important;
+}
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause.is-playing {
+  background-image: none !important;
+  background-color: #000000 !important;
+  border: 2px solid #fff44f !important;
+  color: #fff44f !important;
+  box-shadow: 0 0 10px rgba(255, 244, 79, 0.65) !important;
+}
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause.is-playing svg { width: 16px; height: 16px; }
+
+/* --- SKIN 7: WMP Miniplayer (XP Periwinkle Capsule + real mini_play_pause_btn_up.png) --- */
+body.has-wmp-skin[data-wmp-skin="miniplayer"] .transport-row {
+  background: linear-gradient(180deg, #6282c8 0%, #8aa7e0 100%) !important;
+  border: 1px solid #3a5594 !important;
+  box-shadow: inset 0 2px 4px rgba(20, 38, 86, 0.45), 0 1px 0 rgba(255, 255, 255, 0.72) !important;
+}
+body.has-wmp-skin[data-wmp-skin="miniplayer"] .transport-btn {
+  width: 28px !important;
+  height: 24px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, #ffffff 0%, #e4ecfc 55%, #b5c7eb 100%) !important;
+  border: 1px solid #4864a3 !important;
+  color: #162e6b !important;
+  box-shadow: inset 0 1px 1px #ffffff, 0 2px 3px rgba(20, 36, 82, 0.42) !important;
+}
+body.has-wmp-skin[data-wmp-skin="miniplayer"] .transport-btn svg { width: 13px; height: 13px; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 34% 26%, #ffffff 0%, #eef4ff 48%, #b2c5ec 86%, #6885c9 100%) !important;
+  border: 2px solid #4666b0 !important;
+  color: #0f2c75 !important;
+  box-shadow: inset 0 2px 3px #ffffff, 0 2px 6px rgba(18, 36, 82, 0.5) !important;
+}
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause svg { width: 16px; height: 16px; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause.is-playing {
+  background: url("../icons/wmp/miniplayer/mini_play_pause_btn_up.png") center / 32px 36px no-repeat !important;
+  border: none !important;
+  box-shadow: 0 2px 6px rgba(18, 36, 82, 0.52) !important;
+}
+
+/* --- SKIN 8: WMP Atomic (Obsidian Orb + White Chrome Orbital Ring + Neon Green LED) --- */
+body.has-wmp-skin[data-wmp-skin="atomic"] .transport-btn {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 28%, #343a44 0%, #101318 65%, #040507 100%) !important;
+  border: 1.5px solid #d6e4cf !important;
+  color: #8cff3b !important;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35), 0 0 6px rgba(140, 255, 59, 0.25) !important;
+}
+body.has-wmp-skin[data-wmp-skin="atomic"] .transport-btn svg { width: 14px; height: 14px; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-play-pause {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 32% 26%, #2f3a28 0%, #0b0f0a 58%, #020302 100%) !important;
+  border: 2px solid #ffffff !important;
+  color: #9dff4a !important;
+  box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.45), 0 0 12px rgba(140, 255, 59, 0.55), 0 2px 6px rgba(0, 0, 0, 0.7) !important;
+}
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-play-pause svg {
+  width: 17px;
+  height: 17px;
+  filter: drop-shadow(0 0 5px rgba(140, 255, 59, 0.9));
+}
+
+/* --- SKIN 9: WMP Compact (WMP 9 Brushed Gunmetal + Emerald LED Ring) --- */
+body.has-wmp-skin[data-wmp-skin="compact"] .transport-btn {
+  width: 28px !important;
+  height: 26px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, #747985 0%, #484c56 48%, #282b32 100%) !important;
+  border: 1px solid #16181d !important;
+  color: #e4f8ea !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.48), 0 2px 4px rgba(0, 0, 0, 0.55) !important;
+}
+body.has-wmp-skin[data-wmp-skin="compact"] .transport-btn svg { width: 14px; height: 14px; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-play-pause {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 34% 24%, #9aa1b0 0%, #525763 44%, #252830 85%) !important;
+  border: 2px solid #39d353 !important;
+  color: #6bff8f !important;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.55), 0 0 12px rgba(57, 211, 83, 0.45), 0 2px 6px rgba(0, 0, 0, 0.65) !important;
+}
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-play-pause svg {
+  width: 17px;
+  height: 17px;
+  filter: drop-shadow(0 0 4px rgba(57, 211, 83, 0.75));
+}
+
+/* --- SKIN 10: WMP Headspace (Cyber Matrix Bio-Olive Mechanical Pods + Lime Glow) --- */
+body.has-wmp-skin[data-wmp-skin="headspace"] .transport-btn {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+  background: linear-gradient(180deg, #324a20 0%, #17240e 52%, #0c1407 100%) !important;
+  border: 1px solid #598f2a !important;
+  color: #a9ff2b !important;
+  box-shadow: inset 0 1px 1px rgba(185, 255, 112, 0.35), 0 2px 4px rgba(0, 0, 0, 0.6) !important;
+}
+body.has-wmp-skin[data-wmp-skin="headspace"] .transport-btn svg { width: 14px; height: 14px; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-play-pause {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 10px !important;
+  background: radial-gradient(circle at 36% 24%, #4f7829 0%, #1c300f 58%, #0b1406 100%) !important;
+  border: 2px solid #a9ff2b !important;
+  color: #c8ff66 !important;
+  box-shadow: inset 0 2px 3px rgba(200, 255, 110, 0.4), 0 0 12px rgba(169, 255, 43, 0.55) !important;
+}
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-play-pause svg {
+  width: 17px;
+  height: 17px;
+  filter: drop-shadow(0 0 5px rgba(169, 255, 43, 0.9));
+}
+
+/* --- SKIN 11: WMP Optik (Spherical Iris-Glass Blue Domes) --- */
+body.has-wmp-skin[data-wmp-skin="optik"] .transport-btn {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 30% 24%, #dbe9ff 0%, #6d90c8 34%, #2d4269 74%, #131d33 100%) !important;
+  border: 1.5px solid #162238 !important;
+  color: #eef6ff !important;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.72), 0 2px 5px rgba(0, 0, 0, 0.55) !important;
+}
+body.has-wmp-skin[data-wmp-skin="optik"] .transport-btn svg { width: 14px; height: 14px; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-play-pause {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 30% 24%, #ffffff 0%, #8eb3eb 28%, #3c5c94 64%, #131e36 100%) !important;
+  border: 2px solid #96baf5 !important;
+  color: #ccff66 !important;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.8), 0 0 12px rgba(108, 146, 217, 0.65), 0 2px 6px rgba(0, 0, 0, 0.6) !important;
+}
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-play-pause svg {
+  width: 17px;
+  height: 17px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+}
+
+/* --- SKIN 12: WMP Rusty (Riveted Oxidized Iron Plates + Acid Green LED) --- */
+body.has-wmp-skin[data-wmp-skin="rusty"] .transport-btn {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 34% 28%, #8f5c42 0%, #523222 52%, #291810 100%) !important;
+  border: 1.5px solid #a87254 !important;
+  color: #ccff00 !important;
+  box-shadow: inset 0 1px 2px rgba(255, 210, 175, 0.35), 0 2px 5px rgba(0, 0, 0, 0.68) !important;
+}
+body.has-wmp-skin[data-wmp-skin="rusty"] .transport-btn svg { width: 14px; height: 14px; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-play-pause {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 34% 26%, #a66d4f 0%, #5c3726 48%, #26140c 90%) !important;
+  border: 2px solid #ccff00 !important;
+  color: #d9ff3b !important;
+  box-shadow: inset 0 2px 3px rgba(255, 200, 160, 0.38), 0 0 12px rgba(204, 255, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.72) !important;
+}
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-play-pause svg {
+  width: 17px;
+  height: 17px;
+  filter: drop-shadow(0 0 4px rgba(204, 255, 0, 0.85));
 }
 
 

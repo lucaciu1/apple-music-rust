@@ -56,6 +56,10 @@
 
         <div class="titlebar-right">
           <div class="titlebar-actions">
+            <button id="btn-update-pill" class="pill-btn primary hidden" title="Software Update Available" aria-label="Software Update Available">
+              <span>↑</span>
+              <span id="update-pill-label">Update</span>
+            </button>
             <button id="btn-mini-player" class="pill-btn subtle" title="Toggle Mini Player (Ctrl+M)" aria-label="Toggle Mini Player">
               <span id="mini-btn-icon">◱</span>
               <span id="mini-btn-label">Mini</span>
@@ -676,6 +680,50 @@
 
       <div class="modal-footer">
         <button id="sm-done" class="pill-btn subtle">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Anchored Software Update Modal -->
+  <div id="update-modal" class="modal-backdrop" aria-hidden="true">
+    <div id="update-modal-card" class="modal-card" style="width:min(520px, 94vw);">
+      <div class="modal-header">
+        <div>
+          <h2 id="um-heading">Software Update</h2>
+          <p id="um-sub" class="modal-sub">Keep Apple Music Rust up to date on macOS &amp; Windows</p>
+        </div>
+        <button id="um-close" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="update-modal-body">
+        <div id="um-status-banner" class="folder-chip">
+          <span id="um-status-text">Checking for updates...</span>
+          <span id="um-version-pill" class="pill-tag">v0.1.4</span>
+        </div>
+
+        <div id="um-notes-wrap" class="form-group hidden">
+          <label>Release Notes</label>
+          <div id="um-notes" class="update-notes-box"></div>
+        </div>
+
+        <div id="um-progress-wrap" class="update-progress-wrap hidden">
+          <div class="update-progress-meta">
+            <span id="um-progress-label">Downloading update...</span>
+            <span id="um-progress-pct">0%</span>
+          </div>
+          <div class="update-progress-bar">
+            <div id="um-progress-fill" class="update-progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <p id="um-platform-hint" class="help-text hidden"></p>
+      </div>
+
+      <div class="modal-footer">
+        <button id="um-check-btn" class="pill-btn subtle" style="margin-right:auto;">Check Again</button>
+        <button id="um-later-btn" class="pill-btn subtle">Later</button>
+        <button id="um-install-btn" class="pill-btn primary hidden">Download &amp; Install</button>
+        <button id="um-restart-btn" class="pill-btn primary hidden">Restart Now</button>
       </div>
     </div>
   </div>
