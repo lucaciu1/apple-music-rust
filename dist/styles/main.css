@@ -1365,6 +1365,331 @@ body.theme-modern.has-color-theme .player-bar {
   display: block;
 }
 
+/* Authentic Windows Media Player Theme Selector Cards */
+.theme-preset-card.is-wmp-card {
+  padding: 0 0 9px;
+  gap: 5px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--wmp-card-chrome);
+  border: 1px solid var(--wmp-card-border);
+  color: var(--wmp-card-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.36),
+    0 4px 12px rgba(0, 0, 0, 0.28);
+}
+.theme-preset-card.is-wmp-card:hover {
+  transform: translateY(-2px);
+  background: var(--wmp-card-chrome);
+  border-color: var(--wmp-card-accent);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 0 1px color-mix(in srgb, var(--wmp-card-accent) 65%, transparent),
+    0 10px 22px rgba(0, 0, 0, 0.34);
+}
+.theme-preset-card.is-wmp-card:active,
+.theme-preset-card.is-wmp-card.is-pressed {
+  transform: translateY(1px) scale(0.96);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.52);
+}
+.theme-preset-card.is-wmp-card.active {
+  background: var(--wmp-card-chrome);
+  border-color: var(--wmp-card-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 0 0 2px var(--wmp-card-accent),
+    0 0 18px color-mix(in srgb, var(--wmp-card-accent) 42%, transparent);
+}
+.theme-preset-card.is-wmp-card .theme-preset-name {
+  color: var(--wmp-card-ink);
+  padding: 0 8px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.38);
+}
+.theme-preset-card.is-wmp-card .theme-preset-sub {
+  color: var(--wmp-card-ink);
+  opacity: 0.78;
+  padding: 0 8px;
+  min-height: 2.1em;
+}
+.wmp-card-titlebar {
+  width: 100%;
+  height: 19px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(0, 0, 0, 0.22) 100%);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.32);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--wmp-card-ink);
+}
+.wmp-card-era {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.wmp-card-era::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--wmp-card-accent);
+  box-shadow: 0 0 6px var(--wmp-card-accent);
+}
+.wmp-card-winctrls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.wmp-card-winctrls i {
+  font-style: normal;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  display: grid;
+  place-items: center;
+  font-size: 7px;
+  line-height: 1;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(0, 0, 0, 0.22));
+  border: 1px solid rgba(0, 0, 0, 0.34);
+  color: var(--wmp-card-ink);
+}
+.theme-preset-card.is-wmp-card .wmp-card-stage {
+  width: calc(100% - 14px);
+  height: 62px;
+  margin-top: 2px;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--wmp-card-accent) 16%, var(--wmp-card-lcd)), var(--wmp-card-lcd) 78%);
+  border: 1px solid rgba(0, 0, 0, 0.52);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(255, 255, 255, 0.24);
+  padding: 4px;
+}
+.theme-preset-card.is-wmp-card .wmp-card-stage img {
+  max-width: 100%;
+  max-height: 52px;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  object-fit: contain;
+}
+.wmp-card-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 1px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.wmp-mini-btn {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(190, 200, 215, 0.25) 48%, rgba(0, 0, 0, 0.38) 100%);
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.65), 0 1px 2px rgba(0, 0, 0, 0.45);
+  position: relative;
+}
+.wmp-mini-prev,
+.wmp-mini-next {
+  width: 17px;
+  height: 17px;
+}
+.wmp-mini-prev::before {
+  content: '⏮';
+  font-size: 7px;
+  color: var(--wmp-card-ink);
+  line-height: 1;
+}
+.wmp-mini-next::before {
+  content: '⏭';
+  font-size: 7px;
+  color: var(--wmp-card-ink);
+  line-height: 1;
+}
+.wmp-mini-play {
+  width: 22px;
+  height: 22px;
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, color-mix(in srgb, var(--wmp-card-accent) 76%, #ffffff) 32%, var(--wmp-card-accent) 74%, rgba(0, 0, 0, 0.65) 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.78),
+    0 0 8px color-mix(in srgb, var(--wmp-card-accent) 55%, transparent),
+    0 1px 3px rgba(0, 0, 0, 0.55);
+}
+.wmp-mini-play::before {
+  content: '▶';
+  font-size: 8px;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  margin-left: 1px;
+  line-height: 1;
+}
+.wmp-mini-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-left: 2px;
+  background: var(--wmp-card-lcd-text);
+  box-shadow: 0 0 6px var(--wmp-card-lcd-text);
+  opacity: 0.75;
+}
+.theme-preset-card.is-wmp-card.active .wmp-mini-led {
+  opacity: 1;
+  box-shadow: 0 0 8px var(--wmp-card-lcd-text), 0 0 2px #ffffff;
+}
+
+/* Skin-faithful WMP Theme Cards using Real WMP Button Sprites */
+.theme-preset-card.wmp-card-classic {
+  border-radius: 0 !important;
+  background: #d4d0c8 !important;
+  border-top: 2px solid #ffffff !important;
+  border-left: 2px solid #ffffff !important;
+  border-right: 2px solid #404040 !important;
+  border-bottom: 2px solid #404040 !important;
+  box-shadow: none !important;
+  color: #000000 !important;
+}
+.theme-preset-card.wmp-card-classic .wmp-card-titlebar {
+  background: linear-gradient(90deg, #0a246a 0%, #a6caf0 100%);
+  color: #ffffff;
+  border-bottom: 1px solid #404040;
+}
+.theme-preset-card.wmp-card-classic .wmp-card-winctrls i {
+  border-radius: 0;
+  background: #d4d0c8;
+  color: #000000;
+  border-top: 1px solid #ffffff;
+  border-left: 1px solid #ffffff;
+  border-right: 1px solid #404040;
+  border-bottom: 1px solid #404040;
+}
+.theme-preset-card.wmp-card-classic .wmp-card-stage {
+  border-radius: 0;
+  border-top: 2px solid #808080;
+  border-left: 2px solid #808080;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+}
+.theme-preset-card.wmp-card-classic .theme-preset-name,
+.theme-preset-card.wmp-card-classic .theme-preset-sub {
+  color: #000000;
+  text-shadow: none;
+}
+.theme-preset-card.wmp-card-classic .wmp-card-controls {
+  border-radius: 0;
+  background: #c8c4bc;
+  border-top: 1px solid #808080;
+  border-left: 1px solid #808080;
+  border-right: 1px solid #ffffff;
+  border-bottom: 1px solid #ffffff;
+  box-shadow: none;
+}
+.theme-preset-card.wmp-card-classic .wmp-mini-btn {
+  border-radius: 0;
+  background-color: #d4d0c8;
+  border-top: 1px solid #ffffff;
+  border-left: 1px solid #ffffff;
+  border-right: 1px solid #404040;
+  border-bottom: 1px solid #404040;
+  box-shadow: none;
+  background-position: center;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.theme-preset-card.wmp-card-classic .wmp-mini-prev {
+  background-image: url("../icons/wmp/classic/prev_up.png");
+  background-size: 14px 14px;
+}
+.theme-preset-card.wmp-card-classic .wmp-mini-play {
+  background-image: url("../icons/wmp/classic/play_up.png");
+  background-size: 16px 16px;
+}
+.theme-preset-card.wmp-card-classic .wmp-mini-next {
+  background-image: url("../icons/wmp/classic/next_up.png");
+  background-size: 14px 14px;
+}
+.theme-preset-card.wmp-card-classic .wmp-mini-btn::before { content: none; }
+
+.theme-preset-card.wmp-card-wmp7 .wmp-mini-play {
+  background: url("../icons/wmp/wmp7/play_btn_up.png") center / 22px 22px no-repeat;
+  border: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+.theme-preset-card.wmp-card-wmp7 .wmp-mini-play::before { content: none; }
+
+.theme-preset-card.wmp-card-bluesky .wmp-mini-prev,
+.theme-preset-card.wmp-card-bluesky .wmp-mini-play,
+.theme-preset-card.wmp-card-bluesky .wmp-mini-next {
+  background-image: url("../icons/wmp/bluesky/transh2.png");
+  background-size: 120px 24px;
+  background-repeat: no-repeat;
+  border-radius: 999px;
+}
+.theme-preset-card.wmp-card-bluesky .wmp-mini-prev { width: 22px; height: 16px; background-position: -65px -4px; }
+.theme-preset-card.wmp-card-bluesky .wmp-mini-play { width: 24px; height: 18px; background-position: -4px -4px; }
+.theme-preset-card.wmp-card-bluesky .wmp-mini-next { width: 22px; height: 16px; background-position: -94px -4px; }
+.theme-preset-card.wmp-card-bluesky .wmp-mini-btn::before { content: none; }
+
+.theme-preset-card.wmp-card-roundlet .theme-preset-name,
+.theme-preset-card.wmp-card-roundlet .theme-preset-sub,
+.theme-preset-card.wmp-card-miniplayer .theme-preset-name,
+.theme-preset-card.wmp-card-miniplayer .theme-preset-sub {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.theme-preset-card.wmp-card-roundlet .wmp-mini-prev,
+.theme-preset-card.wmp-card-roundlet .wmp-mini-play,
+.theme-preset-card.wmp-card-roundlet .wmp-mini-next {
+  background-image: url("../icons/wmp/roundlet/playcontrols_01_df.png");
+  background-size: 132px 35px;
+  background-repeat: no-repeat;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+}
+.theme-preset-card.wmp-card-roundlet .wmp-mini-prev { width: 18px; height: 18px; background-position: -22px -8px; }
+.theme-preset-card.wmp-card-roundlet .wmp-mini-play { width: 22px; height: 22px; background-position: -42px -13px; }
+.theme-preset-card.wmp-card-roundlet .wmp-mini-next { width: 18px; height: 18px; background-position: -92px -8px; }
+.theme-preset-card.wmp-card-roundlet .wmp-mini-btn::before { content: none; }
+
+.theme-preset-card.wmp-card-toothy .wmp-mini-prev,
+.theme-preset-card.wmp-card-toothy .wmp-mini-play,
+.theme-preset-card.wmp-card-toothy .wmp-mini-next {
+  background-image: url("../icons/wmp/toothy/playcontrols_01_df.png");
+  background-size: 215px 20px;
+  background-repeat: no-repeat;
+  border: 1px solid #000000;
+}
+.theme-preset-card.wmp-card-toothy .wmp-mini-prev { width: 19px; height: 19px; background-position: -50px 0; }
+.theme-preset-card.wmp-card-toothy .wmp-mini-play { width: 21px; height: 21px; background-position: -73px 0; }
+.theme-preset-card.wmp-card-toothy .wmp-mini-next { width: 19px; height: 19px; background-position: -121px 0; }
+.theme-preset-card.wmp-card-toothy .wmp-mini-btn::before { content: none; }
+
+.theme-preset-card.wmp-card-radio .wmp-mini-prev,
+.theme-preset-card.wmp-card-radio .wmp-mini-next {
+  background-image: url("../icons/wmp/radio/transport_buttons_default.png");
+  background-size: 84px 19px;
+  background-repeat: no-repeat;
+  border: 1px solid #0e7d94;
+}
+.theme-preset-card.wmp-card-radio .wmp-mini-prev { width: 18px; height: 18px; background-position: 0 0; }
+.theme-preset-card.wmp-card-radio .wmp-mini-next { width: 18px; height: 18px; background-position: -23px 0; }
+.theme-preset-card.wmp-card-radio .wmp-mini-prev::before,
+.theme-preset-card.wmp-card-radio .wmp-mini-next::before { content: none; }
+
+.theme-preset-card.wmp-card-miniplayer .wmp-mini-play {
+  background: url("../icons/wmp/miniplayer/mini_play_pause_btn_up.png") center / 20px 22px no-repeat;
+  border: none;
+  box-shadow: none;
+}
+.theme-preset-card.wmp-card-miniplayer .wmp-mini-play::before { content: none; }
+
 /* Detail Header */
 .detail-hero {
   display: flex; gap: 26px; align-items: flex-end; margin-bottom: 26px;

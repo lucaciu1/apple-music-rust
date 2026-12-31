@@ -4574,19 +4574,49 @@ function renderSettingsView(root) {
 
     WMP_SKINS.forEach((sk) => {
       const isActive = activePreset === sk.id;
+      const eraMap = {
+        classic: 'WMP 6.4',
+        wmp7: 'WMP 7',
+        compact: 'WMP 9',
+        miniplayer: 'WMP XP',
+        bluesky: 'WMP 7',
+        roundlet: 'WMP 7',
+        radio: 'WMP 7',
+        toothy: 'WMP 7',
+        atomic: 'WMP 7',
+        headspace: 'WMP 7',
+        optik: 'WMP 7',
+        rusty: 'WMP 7',
+      };
+      const era = eraMap[sk.id] || 'WMP';
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `theme-preset-card${isActive ? ' active' : ''}`;
+      card.className = `theme-preset-card is-wmp-card wmp-card-${sk.id}${isActive ? ' active' : ''}`;
       card.setAttribute('data-theme-id', sk.id);
       card.setAttribute('data-theme-kind', 'preset');
+      card.style.setProperty('--wmp-card-chrome', sk.chromeBg);
+      card.style.setProperty('--wmp-card-canvas', sk.canvasBg);
+      card.style.setProperty('--wmp-card-lcd', sk.lcdBg);
+      card.style.setProperty('--wmp-card-lcd-text', sk.lcdText);
+      card.style.setProperty('--wmp-card-border', sk.border);
+      card.style.setProperty('--wmp-card-accent', sk.accent);
+      card.style.setProperty('--wmp-card-ink', sk.metalText);
+      card.style.setProperty('--wmp-card-sub', sk.textSecondary);
       card.innerHTML = `
-        <div class="theme-preset-thumb"><img src="${escapeHtml(sk.thumb)}" alt="${escapeHtml(sk.name)}" /></div>
+        <div class="wmp-card-titlebar" aria-hidden="true">
+          <span class="wmp-card-era">${escapeHtml(era)}</span>
+          <span class="wmp-card-winctrls"><i>_</i><i>□</i><i>×</i></span>
+        </div>
+        <div class="theme-preset-thumb wmp-card-stage">
+          <img src="${escapeHtml(sk.thumb)}" alt="${escapeHtml(sk.name)}" />
+        </div>
         <div class="theme-preset-name">${escapeHtml(sk.name)}</div>
         <div class="theme-preset-sub">${escapeHtml(sk.sub)}</div>
-        <div class="theme-preset-swatches" aria-hidden="true">
-          <span style="background:${escapeHtml(sk.chromeBg)}"></span>
-          <span style="background:${escapeHtml(sk.canvasBg)}"></span>
-          <span style="background:${escapeHtml(sk.accent)}"></span>
+        <div class="wmp-card-controls" aria-hidden="true">
+          <span class="wmp-mini-btn wmp-mini-prev"></span>
+          <span class="wmp-mini-btn wmp-mini-play"></span>
+          <span class="wmp-mini-btn wmp-mini-next"></span>
+          <span class="wmp-mini-led"></span>
         </div>
       `;
       card.onclick = async () => {
