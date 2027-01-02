@@ -1,6 +1,6 @@
-# Apple Music — Rust Edition (iTunes 4 + Modern Glass)
+# RustTunes — Unofficial Apple Music Client (iTunes 4 + Modern Glass)
 
-A fast cross-platform desktop music player built in **Rust + Tauri v2**, featuring an authentic **Classic iTunes 4** brushed-metal homage UI and a modern translucent glass theme, first-class **Animated Covers**, the **OG Visualizer (`Ctrl+T`)**, **Genius + LRCLIB Lyrics**, and local **OpenVINO AI Synced Lyrics**.
+A fast, unofficial cross-platform desktop client for Apple Music built in **Rust + Tauri v2**, featuring an authentic **Classic iTunes 4** brushed-metal homage UI, a modern translucent Liquid Glass theme, **12 Classic WMP Skins** with real extracted knobs, first-class **Animated Covers**, the **OG Visualizer (`Ctrl+T`)**, **AutoMix**, **Genius + LRCLIB Lyrics**, and local **OpenVINO AI Synced Lyrics**.
 
 > **Disclaimer**: Unofficial, non-commercial open-source desktop client created for personal use, UI preservation, and educational exploration. Not affiliated with or endorsed by Apple Inc. No copyrighted music, DRM bypasses, or credentials are distributed; streaming requires your own active Apple Music account. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
@@ -20,9 +20,9 @@ A fast cross-platform desktop music player built in **Rust + Tauri v2**, featuri
 
 ## Download (Windows & macOS)
 
-Grab the latest pre-built binaries from the **[Releases](https://github.com/lucaciu1/apple-music-rust/releases)** page:
-- **Windows 10/11 (x64)**: Download `apple-music-rust-windows-x64.zip` (or standalone `apple-music-rust.exe`) — uses WebView2 built into Windows.
-- **macOS (Apple Silicon M1–M4 & Intel Universal)**: Download the `.dmg` from Releases (built via GitHub Actions), drag **Apple Music.app** to Applications, and if macOS flags an unsigned developer binary run `xattr -cr "/Applications/Apple Music.app"` once.
+Grab the latest pre-built binaries from the **[Releases](https://github.com/lucaciu1/rusttunes/releases)** page:
+- **Windows 10/11 (x64)**: Download `rusttunes-windows-x64.zip` (or standalone `rusttunes.exe`) — uses WebView2 built into Windows.
+- **macOS (Apple Silicon M1–M4 & Intel Universal)**: Download the `.dmg` from Releases (built via GitHub Actions), drag **RustTunes.app** to Applications, and if macOS flags an unsigned developer binary run `xattr -cr "/Applications/RustTunes.app"` once.
 
 *(Optional dependencies: `ffmpeg` for audio conversion/AI lyrics decoding, and Python 3 with `openvino-genai`, `huggingface_hub`, and `numpy` for local AI lyrics sync — on macOS `brew install ffmpeg` + `pip3 install openvino-genai huggingface_hub numpy`.)*
 
@@ -77,7 +77,7 @@ If you prefer grabbing your token from Chrome/Edge/Brave:
 })();
 ```
 
-4. Back in **Apple Music Rust**, click **Sign In**, paste the token (`0.A...`), and click **Verify & Sign In**.
+4. Back in **RustTunes**, click **Sign In**, paste the token (`0.A...`), and click **Verify & Sign In**.
 
 ### Method 3: DevTools Network Header (Fallback)
 1. On **[https://music.apple.com](https://music.apple.com)**, open **F12 -> Network**.

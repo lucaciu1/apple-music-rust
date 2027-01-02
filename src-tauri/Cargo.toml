@@ -1,7 +1,7 @@
 [package]
-name = "apple-music-rust"
+name = "rusttunes"
 version = "0.1.0"
-description = "Apple Music remake in Rust with native animated covers, HLS motion artwork, audio-reactive shaders, local library, and MusicKit Web"
+description = "RustTunes — Unofficial cross-platform desktop client for Apple Music in Rust + Tauri v2"
 authors = ["lucaciu"]
 edition = "2021"
 

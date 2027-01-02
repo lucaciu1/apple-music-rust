@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Apple Music",
+  "productName": "RustTunes",
   "version": "0.1.0",
   "identifier": "com.lucaciu.applemusic.rust",
   "build": {
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Apple Music",
+        "title": "RustTunes",
         "width": 1360,
         "height": 880,
         "minWidth": 980,

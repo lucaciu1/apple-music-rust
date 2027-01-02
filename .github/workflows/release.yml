@@ -62,12 +62,12 @@ jobs:
       - name: Package macOS artifacts
         run: |
           mkdir -p release-macos
-          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg release-macos/apple-music-rust-macos-universal.dmg
-          tar -czf release-macos/apple-music-rust-macos-universal.app.tar.gz -C src-tauri/target/universal-apple-darwin/release/bundle/macos "Apple Music.app"
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg release-macos/rusttunes-macos-universal.dmg
+          tar -czf release-macos/rusttunes-macos-universal.app.tar.gz -C src-tauri/target/universal-apple-darwin/release/bundle/macos "RustTunes.app"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: apple-music-rust-macos
+          name: rusttunes-macos
           path: release-macos/*
 
       - name: Attach macOS binaries to GitHub Release
@@ -79,7 +79,7 @@ jobs:
           if [ -z "$TAG" ]; then
             TAG="${GITHUB_REF_NAME}"
           fi
-          gh release upload "$TAG" release-macos/apple-music-rust-macos-universal.dmg release-macos/apple-music-rust-macos-universal.app.tar.gz --clobber
+          gh release upload "$TAG" release-macos/rusttunes-macos-universal.dmg release-macos/rusttunes-macos-universal.app.tar.gz --clobber
 
   build-windows:
     name: Windows (x64)
@@ -107,15 +107,15 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release-windows | Out-Null
-          Copy-Item src-tauri/target/release/apple-music-rust.exe release-windows/apple-music-rust.exe
+          Copy-Item src-tauri/target/release/rusttunes.exe release-windows/rusttunes.exe
           Copy-Item README.md release-windows/README.md
           Copy-Item LICENSE release-windows/LICENSE
           Copy-Item NOTICE release-windows/NOTICE
-          Compress-Archive -Path release-windows/apple-music-rust.exe,release-windows/README.md,release-windows/LICENSE,release-windows/NOTICE -DestinationPath release-windows/apple-music-rust-windows-x64.zip -Force
+          Compress-Archive -Path release-windows/rusttunes.exe,release-windows/README.md,release-windows/LICENSE,release-windows/NOTICE -DestinationPath release-windows/rusttunes-windows-x64.zip -Force
 
       - uses: actions/upload-artifact@v4
         with:
-          name: apple-music-rust-windows
+          name: rusttunes-windows
           path: release-windows/*
 
       - name: Attach Windows binaries to GitHub Release
@@ -125,4 +125,4 @@ jobs:
         run: |
           $tag = "${{ inputs.release_tag }}"
           if (-not $tag) { $tag = "${{ github.ref_name }}" }
-          gh release upload "$tag" release-windows/apple-music-rust-windows-x64.zip release-windows/apple-music-rust.exe --clobber
+          gh release upload "$tag" release-windows/rusttunes-windows-x64.zip release-windows/rusttunes.exe --clobber

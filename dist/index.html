@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>iTunes — Rust Edition</title>
+  <title>RustTunes — iTunes 4 + Modern Glass</title>
   <link rel="icon" type="image/png" href="icons/itunes4.png" />
   <link rel="stylesheet" href="styles/main.css" />
   <link rel="stylesheet" href="styles/itunes-theme.css" />
@@ -27,7 +27,7 @@
           <div class="brand-pill" data-tauri-drag-region>
             <span class="brand-dot"></span>
             <img class="brand-itunes-icon" src="icons/itunes4.png" alt="" />
-            <span class="brand-text brand-modern">Music</span>
+            <span class="brand-text brand-modern">RustTunes</span>
             <span class="brand-text brand-itunes">iTunes</span>
             <span class="rust-badge">RUST</span>
           </div>
@@ -284,7 +284,7 @@
         <button id="it-btn-shuffle" class="it-bevel-btn it-sprite-btn" title="Shuffle" aria-label="Shuffle"></button>
         <button id="it-btn-repeat" class="it-bevel-btn it-sprite-btn" title="Repeat" aria-label="Repeat"></button>
       </div>
-      <div id="itunes-status-text" class="it-status-readout">iTunes — Rust Edition</div>
+      <div id="itunes-status-text" class="it-status-readout">RustTunes — iTunes 4</div>
       <div class="it-status-group">
         <button id="it-btn-automix" class="it-bevel-btn wide" title="Toggle AutoMix DJ Crossfade Transitions">∞ AutoMix</button>
         <button id="it-btn-replay" class="it-bevel-btn wide" title="Sign in / Connect Apple Music Web Player for Replay minutes">♫ Replay Web</button>
@@ -293,6 +293,143 @@
       </div>
     </div>
   </div>
+
+  <!-- Apple Music Floating MiniPlayer (Compact / Queue / Live Lyrics) -->
+  <section id="apple-mini-player" class="amp-mini" aria-hidden="true">
+    <div class="amp-ambient" aria-hidden="true">
+      <img id="amp-bg-img" class="amp-bg-img" alt="" />
+      <div class="amp-bg-scrim"></div>
+    </div>
+
+    <header class="amp-header" data-tauri-drag-region>
+      <div id="amp-cover-slot" class="amp-cover-slot" title="Expand to Full Window"></div>
+      <div class="amp-meta" data-tauri-drag-region>
+        <div class="amp-title-row" data-tauri-drag-region>
+          <span id="amp-title" class="amp-title">Nothing Playing</span>
+          <span id="amp-explicit" class="amp-explicit hidden">E</span>
+        </div>
+        <div id="amp-sub" class="amp-sub">Select a track</div>
+      </div>
+      <div class="amp-win-controls">
+        <button id="amp-win-min" class="amp-win-btn" title="Minimize" aria-label="Minimize">
+          <svg viewBox="0 0 12 12" width="11" height="11" stroke="currentColor" stroke-width="1.35" fill="none"><line x1="2" y1="6" x2="10" y2="6"/></svg>
+        </button>
+        <button id="amp-win-expand" class="amp-win-btn" title="Return to Full Window (Ctrl+M)" aria-label="Return to Full Window">
+          <svg viewBox="0 0 12 12" width="11" height="11" stroke="currentColor" stroke-width="1.35" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 2 10 2 10 5"/><polyline points="5 10 2 10 2 7"/><line x1="10" y1="2" x2="6.5" y2="5.5"/><line x1="2" y1="10" x2="5.5" y2="6.5"/></svg>
+        </button>
+        <button id="amp-win-close" class="amp-win-btn close" title="Close" aria-label="Close">
+          <svg viewBox="0 0 12 12" width="11" height="11" stroke="currentColor" stroke-width="1.35" fill="none" stroke-linecap="round"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="amp-drawer" class="amp-drawer hidden">
+      <!-- Queue & History View -->
+      <div id="amp-pane-queue" class="amp-pane hidden">
+        <div class="amp-segmented" role="tablist">
+          <button id="amp-seg-next" class="amp-seg-btn active" role="tab" aria-selected="true">Playing Next</button>
+          <button id="amp-seg-hist" class="amp-seg-btn" role="tab" aria-selected="false">History</button>
+        </div>
+
+        <div id="amp-q-next-wrap" class="amp-q-scroll">
+          <div class="amp-q-head">
+            <span class="amp-q-heading">Playing Next</span>
+            <div class="amp-q-head-actions">
+              <button id="amp-q-clear" class="amp-q-clear-btn">Clear</button>
+              <button id="amp-q-automix" class="amp-infinity-pill" title="Toggle AutoMix Crossfade" aria-label="AutoMix">∞</button>
+            </div>
+          </div>
+          <div id="amp-queue-list" class="amp-track-list"></div>
+
+          <div class="amp-autoplay-block">
+            <div class="amp-autoplay-head">
+              <div>
+                <div class="amp-autoplay-title"><span class="amp-inf-glyph">∞</span> AutoPlay</div>
+                <div class="amp-autoplay-sub">Similar music will keep playing</div>
+              </div>
+              <button id="amp-autoplay-toggle" class="amp-infinity-pill active" title="Toggle AutoPlay" aria-label="AutoPlay">∞</button>
+            </div>
+            <div id="amp-autoplay-list" class="amp-track-list"></div>
+          </div>
+        </div>
+
+        <div id="amp-q-hist-wrap" class="amp-q-scroll hidden">
+          <div class="amp-q-head">
+            <span class="amp-q-heading">Recently Played</span>
+          </div>
+          <div id="amp-history-list" class="amp-track-list"></div>
+        </div>
+      </div>
+
+      <!-- Synced Lyrics View -->
+      <div id="amp-pane-lyrics" class="amp-pane hidden">
+        <div id="amp-lyrics-scroll" class="amp-lyrics-scroll"></div>
+      </div>
+    </div>
+
+    <footer id="amp-footer" class="amp-footer">
+      <div class="amp-scrubber-row">
+        <span id="amp-time-cur" class="amp-time">0:00</span>
+        <div id="amp-seek-scrubber" class="fluid-scrubber amp-scrubber" role="slider" aria-label="Seek">
+          <div class="scrubber-track"><div class="scrubber-fill"></div></div>
+          <div class="scrubber-thumb"></div>
+        </div>
+        <span id="amp-time-rem" class="amp-time amp-time-rem">-0:00</span>
+      </div>
+
+      <div class="amp-controls-row">
+        <div class="amp-ctrl-left">
+          <button id="amp-btn-vol" class="amp-icon-btn" title="Volume" aria-label="Volume">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+          </button>
+          <button id="amp-btn-more" class="amp-icon-btn" title="More Actions" aria-label="More">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          </button>
+        </div>
+
+        <div class="amp-ctrl-center">
+          <button id="amp-btn-prev" class="amp-transport-btn" title="Previous" aria-label="Previous">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/></svg>
+          </button>
+          <button id="amp-btn-play" class="amp-transport-btn play" title="Play / Pause" aria-label="Play or Pause">
+            <svg id="amp-icon-play" viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="amp-icon-pause" viewBox="0 0 24 24" width="26" height="26" fill="currentColor" style="display:none;"><rect x="6" y="5" width="4.4" height="14" rx="1.2"/><rect x="13.6" y="5" width="4.4" height="14" rx="1.2"/></svg>
+          </button>
+          <button id="amp-btn-next" class="amp-transport-btn" title="Next" aria-label="Next">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
+          </button>
+        </div>
+
+        <div class="amp-ctrl-right">
+          <button id="amp-btn-lyrics" class="amp-icon-btn amp-mode-btn" title="Lyrics" aria-label="Lyrics">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9 10h.01M15 10h.01" stroke-width="2.6"/></svg>
+          </button>
+          <button id="amp-btn-queue" class="amp-icon-btn amp-mode-btn" title="Playing Next Queue" aria-label="Queue">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Volume Popover -->
+      <div id="amp-vol-popover" class="amp-popover amp-vol-popover hidden">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" opacity="0.72"><path d="M7 9v6h4l5 5V4l-5 5H7z"/></svg>
+        <div id="amp-vol-scrubber" class="fluid-scrubber vol amp-vol-scrubber" role="slider" aria-label="MiniPlayer Volume">
+          <div class="scrubber-track"><div class="scrubber-fill" style="width:85%"></div></div>
+          <div class="scrubber-thumb" style="left:85%"></div>
+        </div>
+      </div>
+
+      <!-- More Options Popover -->
+      <div id="amp-more-menu" class="amp-popover amp-more-menu hidden">
+        <button id="amp-m-fav" class="amp-menu-item">♥ Toggle Favorite</button>
+        <button id="amp-m-shuffle" class="amp-menu-item">⇄ Toggle Shuffle</button>
+        <button id="amp-m-repeat" class="amp-menu-item">↻ Toggle Repeat</button>
+        <button id="amp-m-automix" class="amp-menu-item">∞ Toggle AutoMix</button>
+        <div class="amp-menu-sep"></div>
+        <button id="amp-m-full" class="amp-menu-item">⤢ Open Full Window</button>
+      </div>
+    </footer>
+  </section>
 
   <!-- Sheet Dimming Scrim -->
   <div id="fs-scrim" class="sheet-scrim"></div>
@@ -676,6 +813,23 @@
 
       <div class="modal-footer">
         <button id="sm-done" class="pill-btn subtle">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog Modal -->
+  <div id="confirm-modal" class="modal-backdrop" aria-hidden="true">
+    <div id="confirm-modal-card" class="modal-card" style="width:min(420px, 92vw);">
+      <div class="modal-header">
+        <div>
+          <h2 id="cm-title">Confirm Action</h2>
+          <p id="cm-message" class="modal-sub">Are you sure?</p>
+        </div>
+        <button id="cm-close" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-footer" style="margin-top:16px;">
+        <button id="cm-cancel" type="button" class="pill-btn subtle">Cancel</button>
+        <button id="cm-confirm" type="button" class="pill-btn danger">Delete Album</button>
       </div>
     </div>
   </div>
