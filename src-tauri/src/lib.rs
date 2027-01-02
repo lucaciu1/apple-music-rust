@@ -1,9 +1,11 @@
 mod ai_lyrics;
 mod apple_api;
+mod audio_loopback;
 mod db;
 mod discord_rpc;
 mod library;
 mod models;
+mod spotify_api;
 mod stream;
 
 use ai_lyrics::AiLyricsManager;
@@ -12,7 +14,8 @@ use discord_rpc::{DiscordPresenceInput, DiscordRpcManager};
 use models::{
     AddAlbumResult, AlbumDetail, AnimatedCoverRule, AppSettings, AppleSession, ArtistDetail,
     CatalogAlbum, CatalogPlaylist, CatalogSearchResults, LyricsResult, MotionArtworkResult,
-    PersistedStore, Playlist, TenorGifItem, Track, TrackMetadata,
+    PersistedStore, Playlist, RemoveAlbumResult, SpotifySession, TenorGifItem, Track,
+    TrackMetadata,
 };
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
@@ -20,7 +23,7 @@ use std::sync::{Arc, Mutex};
 use stream::{ResolvedStream, StreamEngine};
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, Size, State, WebviewUrl, WebviewWindowBuilder};
 
-struct MiniPlayerState(Mutex<Option<(f64, f64, bool)>>);
+struct MiniSyncState(Mutex<Option<serde_json::Value>>);
 
 #[tauri::command]
 fn get_bootstrap_state(state: State<'_, AppState>) -> Result<PersistedStore, String> {
@@ -638,8 +641,8 @@ fn delete_custom_font(
 }
 
 #[tauri::command]
-fn get_musickit_dev_token() -> &'static str {
-    apple_api::DEV_TOKEN
+async fn get_musickit_dev_token(state: State<'_, AppState>) -> Result<String, String> {
+    Ok(apple_api::ensure_fresh_dev_token(&state.http).await)
 }
 
 #[tauri::command]
@@ -688,6 +691,348 @@ fn logout_apple(state: State<'_, AppState>) -> Result<AppleSession, String> {
         storefront,
         has_musickit_auth: false,
     })
+}
+
+async fn ensure_fresh_spotify_token(state: &AppState) -> Result<String, String> {
+    let sess = {
+        let guard = state.store.lock().map_err(|e| e.to_string())?;
+        guard.spotify_session.clone()
+    };
+    let tok = sess
+        .access_token
+        .clone()
+        .filter(|t| !t.trim().is_empty())
+        .ok_or_else(|| "Not signed in to Spotify".to_string())?;
+    let now = now_unix();
+    if sess.expires_at > 0 && now + 60 >= sess.expires_at {
+        if let Some(ref rt) = sess.refresh_token.filter(|r| !r.trim().is_empty()) {
+            if !sess.client_id.trim().is_empty() {
+                if let Ok(refreshed) =
+                    spotify_api::refresh_access_token(&state.http, &sess.client_id, rt).await
+                {
+                    let updated = SpotifySession {
+                        client_id: sess.client_id,
+                        access_token: Some(refreshed.access_token.clone()),
+                        refresh_token: refreshed.refresh_token.or(Some(rt.clone())),
+                        expires_at: now_unix() + refreshed.expires_in,
+                        user_name: sess.user_name,
+                        product: sess.product,
+                        country: sess.country,
+                        has_spotify_auth: true,
+                    };
+                    let _ = state.update_spotify_session(updated);
+                    return Ok(refreshed.access_token);
+                }
+            }
+        }
+    }
+    Ok(tok)
+}
+
+#[tauri::command]
+async fn login_spotify_with_token(
+    state: State<'_, AppState>,
+    access_token: String,
+    client_id: Option<String>,
+) -> Result<SpotifySession, String> {
+    let clean = access_token.trim().to_string();
+    if clean.len() < 16 {
+        return Err("Invalid Spotify OAuth access token".to_string());
+    }
+    let profile = spotify_api::verify_and_get_profile(&state.http, &clean).await?;
+    let saved_cid = {
+        let guard = state.store.lock().map_err(|e| e.to_string())?;
+        client_id
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| guard.spotify_session.client_id.clone())
+    };
+    let next = SpotifySession {
+        client_id: saved_cid,
+        access_token: Some(clean),
+        refresh_token: None,
+        expires_at: now_unix() + 3600,
+        user_name: profile.display_name,
+        product: profile.product,
+        country: profile.country,
+        has_spotify_auth: true,
+    };
+    state.update_spotify_session(next)
+}
+
+#[tauri::command]
+fn logout_spotify(state: State<'_, AppState>) -> Result<SpotifySession, String> {
+    let client_id = {
+        let guard = state.store.lock().map_err(|e| e.to_string())?;
+        guard.spotify_session.client_id.clone()
+    };
+    state.update_spotify_session(SpotifySession {
+        client_id,
+        access_token: None,
+        refresh_token: None,
+        expires_at: 0,
+        user_name: String::new(),
+        product: String::new(),
+        country: String::new(),
+        has_spotify_auth: false,
+    })
+}
+
+#[tauri::command]
+async fn refresh_spotify_token(state: State<'_, AppState>) -> Result<SpotifySession, String> {
+    let _ = ensure_fresh_spotify_token(&state).await?;
+    let guard = state.store.lock().map_err(|e| e.to_string())?;
+    Ok(guard.spotify_session.clone())
+}
+
+fn extract_query_param(query: &str, key: &str) -> Option<String> {
+    for pair in query.split('&') {
+        let mut it = pair.splitn(2, '=');
+        let k = it.next()?;
+        let v = it.next().unwrap_or("");
+        if k == key {
+            return Some(urlencoding::decode(v).ok()?.into_owned());
+        }
+    }
+    None
+}
+
+#[tauri::command]
+async fn start_spotify_oauth_login(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    client_id: String,
+) -> Result<(), String> {
+    let cid = client_id.trim().to_string();
+    if cid.len() < 10 {
+        return Err("Enter your Spotify App Client ID (from developer.spotify.com/dashboard)".to_string());
+    }
+
+    // Persist client_id immediately
+    {
+        let mut curr = {
+            let guard = state.store.lock().map_err(|e| e.to_string())?;
+            guard.spotify_session.clone()
+        };
+        curr.client_id = cid.clone();
+        let _ = state.update_spotify_session(curr);
+    }
+
+    if let Some(existing) = app.get_webview_window("spotify-login") {
+        let _ = existing.close();
+        tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+    }
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:43821")
+        .await
+        .map_err(|e| format!("Could not open loopback callback port 43821: {}", e))?;
+
+    let verifier = format!(
+        "{}{}",
+        uuid::Uuid::new_v4().simple(),
+        uuid::Uuid::new_v4().simple()
+    );
+    let expected_state = uuid::Uuid::new_v4().simple().to_string();
+    let auth_url_str = spotify_api::build_authorize_url(&cid, &expected_state, &verifier);
+    let auth_url = auth_url_str
+        .parse::<tauri::Url>()
+        .map_err(|e| e.to_string())?;
+
+    let _win = WebviewWindowBuilder::new(&app, "spotify-login", WebviewUrl::External(auth_url))
+        .title("Sign in with Spotify")
+        .inner_size(520.0, 740.0)
+        .center()
+        .visible(true)
+        .additional_browser_args(SHARED_BROWSER_ARGS)
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let app_handle = app.clone();
+    let http_client = state.http.clone();
+
+    tauri::async_runtime::spawn(async move {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(180);
+
+        loop {
+            if app_handle.get_webview_window("spotify-login").is_none() {
+                break;
+            }
+            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            let wait = remaining.min(std::time::Duration::from_millis(500));
+            let Ok(Ok((mut socket, _))) = tokio::time::timeout(wait, listener.accept()).await else {
+                continue;
+            };
+
+            let mut buf = [0u8; 4096];
+            let Ok(n) = socket.read(&mut buf).await else {
+                continue;
+            };
+            if n == 0 {
+                continue;
+            }
+            let req_text = String::from_utf8_lossy(&buf[..n]);
+            let first_line = req_text.lines().next().unwrap_or("");
+            let path_and_q = first_line.split_whitespace().nth(1).unwrap_or("/");
+            if !path_and_q.starts_with("/callback") {
+                let _ = socket
+                    .write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+                    .await;
+                continue;
+            }
+
+            let query = path_and_q.splitn(2, '?').nth(1).unwrap_or("");
+            let err_param = extract_query_param(query, "error");
+            let code_param = extract_query_param(query, "code");
+            let state_param = extract_query_param(query, "state");
+
+            if let Some(err_str) = err_param {
+                let html = format!("<html><body style='font-family:sans-serif;background:#141415;color:#ededed;padding:32px'><h2>Spotify authorization canceled</h2><p>{}</p></body></html>", err_str);
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", html.len(), html);
+                let _ = socket.write_all(resp.as_bytes()).await;
+                let _ = app_handle.emit("spotify-login-error", err_str);
+                if let Some(w) = app_handle.get_webview_window("spotify-login") {
+                    let _ = w.close();
+                }
+                break;
+            }
+
+            if let (Some(code), Some(st_val)) = (code_param, state_param) {
+                if st_val != expected_state {
+                    let _ = socket
+                        .write_all(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\nState mismatch")
+                        .await;
+                    let _ = app_handle.emit("spotify-login-error", "OAuth state mismatch");
+                    if let Some(w) = app_handle.get_webview_window("spotify-login") {
+                        let _ = w.close();
+                    }
+                    break;
+                }
+
+                let ok_html = "<html><body style='font-family:sans-serif;background:#141415;color:#ededed;padding:32px'><h2>Spotify connected</h2><p>Returning to RustTunes...</p></body></html>";
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", ok_html.len(), ok_html);
+                let _ = socket.write_all(resp.as_bytes()).await;
+                if let Some(w) = app_handle.get_webview_window("spotify-login") {
+                    let _ = w.close();
+                }
+
+                match spotify_api::exchange_code_for_token(&http_client, &cid, &code, &verifier).await {
+                    Ok(tok_res) => {
+                        match spotify_api::verify_and_get_profile(&http_client, &tok_res.access_token).await {
+                            Ok(profile) => {
+                                let app_st = app_handle.state::<AppState>();
+                                let saved_sess = SpotifySession {
+                                    client_id: cid.clone(),
+                                    access_token: Some(tok_res.access_token),
+                                    refresh_token: tok_res.refresh_token,
+                                    expires_at: now_unix() + tok_res.expires_in,
+                                    user_name: profile.display_name,
+                                    product: profile.product,
+                                    country: profile.country,
+                                    has_spotify_auth: true,
+                                };
+                                match app_st.update_spotify_session(saved_sess) {
+                                    Ok(s) => {
+                                        let _ = app_handle.emit("spotify-login-success", s);
+                                    }
+                                    Err(e) => {
+                                        let _ = app_handle.emit("spotify-login-error", e);
+                                    }
+                                }
+                            }
+                            Err(e) => {
+                                let _ = app_handle.emit("spotify-login-error", e);
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        let _ = app_handle.emit("spotify-login-error", e);
+                    }
+                }
+                break;
+            }
+        }
+    });
+
+    Ok(())
+}
+
+#[tauri::command]
+async fn get_spotify_playlists(state: State<'_, AppState>) -> Result<Vec<CatalogPlaylist>, String> {
+    let tok = ensure_fresh_spotify_token(&state).await?;
+    spotify_api::get_user_playlists(&state.http, &tok).await
+}
+
+#[tauri::command]
+async fn get_spotify_playlist_tracks(
+    state: State<'_, AppState>,
+    playlist_id: String,
+) -> Result<Vec<Track>, String> {
+    let tok = ensure_fresh_spotify_token(&state).await?;
+    spotify_api::get_playlist_tracks(&state.http, &tok, &playlist_id).await
+}
+
+#[tauri::command]
+async fn get_spotify_saved_tracks(state: State<'_, AppState>) -> Result<Vec<Track>, String> {
+    let tok = ensure_fresh_spotify_token(&state).await?;
+    spotify_api::get_saved_tracks(&state.http, &tok).await
+}
+
+#[tauri::command]
+async fn get_spotify_saved_albums(
+    state: State<'_, AppState>,
+) -> Result<Vec<CatalogAlbum>, String> {
+    let tok = ensure_fresh_spotify_token(&state).await?;
+    spotify_api::get_saved_albums(&state.http, &tok).await
+}
+
+#[tauri::command]
+async fn get_spotify_recently_played(state: State<'_, AppState>) -> Result<Vec<Track>, String> {
+    let tok = ensure_fresh_spotify_token(&state).await?;
+    spotify_api::get_recently_played(&state.http, &tok).await
+}
+
+#[tauri::command]
+async fn search_spotify_catalog(
+    state: State<'_, AppState>,
+    query: String,
+) -> Result<CatalogSearchResults, String> {
+    let tok = ensure_fresh_spotify_token(&state).await?;
+    spotify_api::search_catalog(&state.http, &tok, &query).await
+}
+
+#[tauri::command]
+async fn get_spotify_album_detail(
+    state: State<'_, AppState>,
+    album_id: String,
+) -> Result<AlbumDetail, String> {
+    let tok = ensure_fresh_spotify_token(&state).await?;
+    spotify_api::get_album_detail(&state.http, &tok, &album_id).await
+}
+
+#[tauri::command]
+async fn spotify_player_control(
+    state: State<'_, AppState>,
+    action: String,
+    track_id: Option<String>,
+    device_id: Option<String>,
+    position_ms: Option<u64>,
+    volume_pct: Option<u8>,
+) -> Result<(), String> {
+    let tok = ensure_fresh_spotify_token(&state).await?;
+    spotify_api::player_control(
+        &state.http,
+        &tok,
+        &action,
+        track_id.as_deref(),
+        device_id.as_deref(),
+        position_ms,
+        volume_pct,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -992,6 +1337,33 @@ fn remove_library_track(state: State<'_, AppState>, track_id: String) -> Result<
     state.remove_library_track(&track_id)
 }
 
+#[tauri::command]
+fn remove_album_from_library(
+    state: State<'_, AppState>,
+    album_key: Option<String>,
+    group_key: Option<String>,
+    title: String,
+    artist: String,
+) -> Result<RemoveAlbumResult, String> {
+    let fallback_key = models::normalize_key(&artist, &title);
+    let ak = album_key
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| fallback_key.clone());
+    let gk = group_key
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| fallback_key);
+    let (tracks, pinned_albums, favorites, removed_count) =
+        state.remove_library_album(&ak, &gk, &title, &artist)?;
+    Ok(RemoveAlbumResult {
+        tracks,
+        pinned_albums,
+        favorites,
+        removed_count,
+    })
+}
+
 async fn ensure_apple_web_window(
     app: &AppHandle,
     state: &State<'_, AppState>,
@@ -1017,9 +1389,10 @@ async fn ensure_apple_web_window(
             },
         )
     };
+    let live_dev = apple_api::ensure_fresh_dev_token(&state.http).await;
     let tok_json = serde_json::to_string(&user_token).unwrap_or_else(|_| "\"\"".to_string());
     let sf_json = serde_json::to_string(&storefront).unwrap_or_else(|_| "\"us\"".to_string());
-    let dev_json = serde_json::to_string(apple_api::DEV_TOKEN).unwrap_or_else(|_| "\"\"".to_string());
+    let dev_json = serde_json::to_string(&live_dev).unwrap_or_else(|_| "\"\"".to_string());
 
     let url = "https://music.apple.com/robots.txt"
         .parse::<tauri::Url>()
@@ -1978,11 +2351,8 @@ fn open_in_apple_music_app(
 }
 
 #[tauri::command]
-fn window_minimize(app: AppHandle) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window("main") {
-        w.minimize().map_err(|e| e.to_string())?;
-    }
-    Ok(())
+fn window_minimize(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -2043,44 +2413,125 @@ async fn clear_discord_presence(
 }
 
 #[tauri::command]
-fn set_mini_player_mode(
+async fn set_mini_player_mode(
     app: AppHandle,
-    mini_state: State<'_, MiniPlayerState>,
     enabled: bool,
+    expanded: Option<bool>,
 ) -> Result<bool, String> {
-    let Some(w) = app.get_webview_window("main") else {
-        return Ok(false);
-    };
-    let mut guard = mini_state.0.lock().map_err(|e| e.to_string())?;
+    let target_h = if expanded.unwrap_or(false) { 620.0 } else { 154.0 };
     if enabled {
-        if w.is_fullscreen().unwrap_or(false) {
-            let _ = w.set_fullscreen(false);
+        if let Some(w) = app.get_webview_window("miniplayer") {
+            let _ = w.set_size(Size::Logical(LogicalSize::new(350.0, target_h)));
+            let _ = w.show();
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+            let _ = app.emit_to("main", "mini-window-state", serde_json::json!({ "open": true }));
+            return Ok(true);
         }
-        if guard.is_none() {
-            let was_max = w.is_maximized().unwrap_or(false);
-            if was_max {
-                let _ = w.unmaximize();
+
+        let mut builder = WebviewWindowBuilder::new(
+            &app,
+            "miniplayer",
+            WebviewUrl::App("index.html?mini=1".into()),
+        )
+        .title("RustTunes MiniPlayer")
+        .inner_size(350.0, target_h)
+        .min_inner_size(310.0, 140.0)
+        .decorations(false)
+        .always_on_top(true)
+        .resizable(true)
+        .visible(true)
+        .focused(true)
+        .skip_taskbar(false)
+        .background_color(tauri::window::Color(20, 20, 22, 255))
+        .additional_browser_args(SHARED_BROWSER_ARGS)
+        .initialization_script("window.__IS_MINIPLAYER_WINDOW = true;");
+
+        if let Some(main_win) = app.get_webview_window("main") {
+            if let (Ok(pos), Ok(size), Ok(sf)) = (
+                main_win.outer_position(),
+                main_win.outer_size(),
+                main_win.scale_factor(),
+            ) {
+                let scale = sf.max(0.5);
+                let mx = pos.x as f64 / scale;
+                let my = pos.y as f64 / scale;
+                let mw = size.width as f64 / scale;
+                let init_x = (mx + mw - 374.0).max(24.0);
+                let init_y = my + 72.0;
+                builder = builder.position(init_x, init_y);
             }
-            let scale = w.scale_factor().unwrap_or(1.0).max(0.5);
-            let cur = w.inner_size().ok().map(|s| {
-                let logical = s.to_logical::<f64>(scale);
-                (logical.width.max(980.0), logical.height.max(640.0))
-            });
-            let (orig_w, orig_h) = cur.unwrap_or((1360.0, 880.0));
-            *guard = Some((orig_w, orig_h, was_max));
         }
-        let _ = w.set_min_size(Some(Size::Logical(LogicalSize::new(420.0, 102.0))));
-        let _ = w.set_size(Size::Logical(LogicalSize::new(590.0, 118.0)));
+
+        let w = builder.build().map_err(|e| e.to_string())?;
+        let app_h = app.clone();
+        w.on_window_event(move |ev| {
+            if matches!(ev, tauri::WindowEvent::Destroyed) {
+                let _ = app_h.emit_to("main", "mini-window-state", serde_json::json!({ "open": false }));
+            }
+        });
+        let _ = w.show();
+        let _ = w.set_focus();
+        let _ = app.emit_to("main", "mini-window-state", serde_json::json!({ "open": true }));
         Ok(true)
     } else {
-        let saved = guard.take().unwrap_or((1360.0, 880.0, false));
-        let _ = w.set_min_size(Some(Size::Logical(LogicalSize::new(980.0, 640.0))));
-        let _ = w.set_size(Size::Logical(LogicalSize::new(saved.0, saved.1)));
-        if saved.2 {
-            let _ = w.maximize();
+        if let Some(w) = app.get_webview_window("miniplayer") {
+            let _ = w.destroy();
         }
+        let _ = app.emit_to("main", "mini-window-state", serde_json::json!({ "open": false }));
         Ok(false)
     }
+}
+
+#[tauri::command]
+async fn set_mini_player_size(app: AppHandle, expanded: bool) -> Result<(), String> {
+    let Some(w) = app.get_webview_window("miniplayer") else {
+        return Ok(());
+    };
+    let scale = w.scale_factor().unwrap_or(1.0).max(0.5);
+    let cur_w = w
+        .inner_size()
+        .ok()
+        .map(|s| s.to_logical::<f64>(scale).width)
+        .filter(|width| *width >= 310.0 && *width <= 520.0)
+        .unwrap_or(350.0);
+    let target_h = if expanded { 620.0 } else { 154.0 };
+    let _ = w.set_size(Size::Logical(LogicalSize::new(cur_w, target_h)));
+    Ok(())
+}
+
+#[tauri::command]
+async fn focus_main_window(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn sync_mini_state(
+    app: AppHandle,
+    mini_sync: State<'_, MiniSyncState>,
+    payload: serde_json::Value,
+) -> Result<(), String> {
+    if let Ok(mut guard) = mini_sync.0.lock() {
+        *guard = Some(payload.clone());
+    }
+    let _ = app.emit_to("miniplayer", "mini-state-sync", payload);
+    Ok(())
+}
+
+#[tauri::command]
+fn get_mini_sync_snapshot(mini_sync: State<'_, MiniSyncState>) -> Option<serde_json::Value> {
+    mini_sync.0.lock().ok().and_then(|g| g.clone())
+}
+
+#[tauri::command]
+fn dispatch_mini_command(app: AppHandle, payload: serde_json::Value) -> Result<(), String> {
+    let _ = app.emit_to("main", "mini-command", payload);
+    Ok(())
 }
 
 #[tauri::command]
@@ -2096,7 +2547,15 @@ fn set_fullscreen_mode(app: AppHandle, enabled: bool) -> Result<bool, String> {
 }
 
 #[tauri::command]
-fn window_close(app: AppHandle) -> Result<(), String> {
+fn window_close(app: AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() == "miniplayer" {
+        let _ = window.destroy();
+        let _ = app.emit_to("main", "mini-window-state", serde_json::json!({ "open": false }));
+        return Ok(());
+    }
+    if let Some(w) = app.get_webview_window("miniplayer") {
+        let _ = w.destroy();
+    }
     if let Some(w) = app.get_webview_window("apple-music-web") {
         let _ = w.destroy();
     }
@@ -2108,6 +2567,11 @@ fn window_close(app: AppHandle) -> Result<(), String> {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[tauri::command]
+fn get_audio_telemetry() -> audio_loopback::AudioTelemetry {
+    audio_loopback::poll_audio_telemetry()
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -2124,12 +2588,15 @@ pub fn run() {
             app.manage(ai_mgr);
             app.manage(stream_engine);
             app.manage(discord_rpc);
-            app.manage(MiniPlayerState(Mutex::new(None)));
+            app.manage(MiniSyncState(Mutex::new(None)));
             if let Some(main_win) = app.get_webview_window("main") {
                 let h = app.handle().clone();
                 main_win.on_window_event(move |ev| {
                     match ev {
                         tauri::WindowEvent::CloseRequested { .. } => {
+                            if let Some(w) = h.get_webview_window("miniplayer") {
+                                let _ = w.destroy();
+                            }
                             if let Some(w) = h.get_webview_window("apple-music-web") {
                                 let _ = w.destroy();
                             }
@@ -2200,8 +2667,21 @@ pub fn run() {
             get_apple_library_songs,
             get_apple_library_albums,
             add_album_to_library,
+            remove_album_from_library,
             get_apple_recent_played,
             get_apple_favorites_tracks,
+            start_spotify_oauth_login,
+            login_spotify_with_token,
+            logout_spotify,
+            refresh_spotify_token,
+            get_spotify_playlists,
+            get_spotify_playlist_tracks,
+            get_spotify_saved_tracks,
+            get_spotify_saved_albums,
+            get_spotify_recently_played,
+            search_spotify_catalog,
+            get_spotify_album_detail,
+            spotify_player_control,
             resolve_full_stream,
             resolve_local_file_stream,
             resolve_cloud_upload_stream,
@@ -2220,8 +2700,14 @@ pub fn run() {
             window_minimize,
             window_toggle_maximize,
             set_mini_player_mode,
+            set_mini_player_size,
+            focus_main_window,
+            sync_mini_state,
+            get_mini_sync_snapshot,
+            dispatch_mini_command,
             set_fullscreen_mode,
             window_close,
+            get_audio_telemetry,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Apple Music Rust");

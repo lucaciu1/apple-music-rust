@@ -10,6 +10,8 @@ class ITunes4Visualizer {
     this.rafId = null;
     this.startMs = performance.now();
     this.lastFrameMs = 0;
+    this.lastDrawMs = 0;
+    this.outCtx = null;
 
     // Offscreen ping-pong feedback buffer for hypnotic G-Force trails
     this.fbCanvas = document.createElement('canvas');
@@ -20,10 +22,25 @@ class ITunes4Visualizer {
     // Time-domain + frequency buffers
     this.waveBuf = new Uint8Array(256);
     this.freqBuf = new Uint8Array(128);
-    this.smoothBass = 0.2;
-    this.smoothMid = 0.16;
-    this.smoothHigh = 0.14;
+    this.webWaveBuf = new Uint8Array(1024);
+    this.webFreqBuf = new Uint8Array(512);
+    this.smoothBass = 0.14;
+    this.smoothMid = 0.12;
+    this.smoothHigh = 0.1;
     this.beatPulse = 0;
+
+    // Frame-rate-independent adaptive beat detector state (local WebAudio + WASAPI bridge)
+    this.beatHistory = new Float32Array(48);
+    this.beatHistIdx = 0;
+    this.beatHistFilled = 0;
+    this.lastHistSampleMs = 0;
+    this.prevSubBass = 0;
+    this.lastBeatMs = 0;
+    this.telemetry = null;
+    this.telemetryAtMs = 0;
+    this.telemetryInFlight = false;
+    this.telemetrySupported = true;
+    this.lastTelemetryReqMs = 0;
 
     // Classic iTunes 4 Visualizer settings & auto-cycling
     this.sizePreset = 'large'; // 'small' | 'medium' | 'large'
@@ -60,8 +77,12 @@ class ITunes4Visualizer {
 
     this.appleLogoImg = typeof Image !== 'undefined' ? new Image() : null;
     this.appleLogoReady = false;
+    this.appleGlowCanvas = null;
     if (this.appleLogoImg) {
-      this.appleLogoImg.onload = () => { this.appleLogoReady = true; };
+      this.appleLogoImg.onload = () => {
+        this.appleLogoReady = true;
+        this._buildAppleGlowSprite();
+      };
       this.appleLogoImg.src = 'icons/itunes4/viz-apple.png';
     }
 
@@ -130,11 +151,29 @@ class ITunes4Visualizer {
     }, 2100);
   }
 
+  _buildAppleGlowSprite() {
+    if (!this.appleLogoImg || typeof document === 'undefined') return;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const g = c.getContext('2d');
+      g.shadowColor = 'rgba(255, 255, 255, 0.85)';
+      g.shadowBlur = 18;
+      g.drawImage(this.appleLogoImg, 24, 24, 80, 80);
+      this.appleGlowCanvas = c;
+    } catch (_) {
+      this.appleGlowCanvas = null;
+    }
+  }
+
   mount(host) {
     // host: { id, canvas, infoCardEl, artEl, titleEl, artistEl, albumEl, statusEl }
     this.activeHost = host;
     this.fbW = 0;
     this.lastFrameMs = 0;
+    this.lastDrawMs = 0;
+    this.outCtx = host?.canvas ? host.canvas.getContext('2d', { alpha: false }) : null;
     this.particles = [];
     this.showTrackInfo(6000);
     this.updateOverlayDom();
@@ -169,74 +208,223 @@ class ITunes4Visualizer {
     }
   }
 
-  sampleAudio(tSec, dt) {
+  requestTelemetry(nowMs) {
+    if (!this.telemetrySupported || this.telemetryInFlight) return;
+    if (nowMs - this.lastTelemetryReqMs < 13) return;
+    const invokeFn = window.__TAURI__?.core?.invoke;
+    if (typeof invokeFn !== 'function') return;
+    this.telemetryInFlight = true;
+    this.lastTelemetryReqMs = nowMs;
+    invokeFn('get_audio_telemetry')
+      .then((res) => {
+        if (!res) return;
+        this.telemetrySupported = res.supported !== false;
+        this.telemetry = res;
+        this.telemetryAtMs = performance.now();
+        window.coverShaderEngine?.setExternalTelemetry?.(res, this.telemetryAtMs);
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.telemetryInFlight = false;
+      });
+  }
+
+  sampleAudio(tSec, dt, nowMs = performance.now()) {
     const playing = !!this.isPlayingFn();
     const eng = window.coverShaderEngine;
-    let usedLiveFft = false;
+    let usedRealAudio = false;
     let bass = 0;
     let mid = 0;
     let high = 0;
 
+    // 1. Direct in-window WebAudio Analyser (zero-latency for local / CORS-safe <audio> decks)
     if (eng?.analyser && playing) {
       try {
-        eng.analyser.getByteTimeDomainData(this.waveBuf);
-        eng.analyser.getByteFrequencyData(this.freqBuf);
+        const fftSize = eng.analyser.fftSize || 1024;
+        const binCount = eng.analyser.frequencyBinCount || Math.floor(fftSize / 2);
+        if (this.webWaveBuf.length !== fftSize) this.webWaveBuf = new Uint8Array(fftSize);
+        if (this.webFreqBuf.length !== binCount) this.webFreqBuf = new Uint8Array(binCount);
+
+        eng.analyser.getByteTimeDomainData(this.webWaveBuf);
+        eng.analyser.getByteFrequencyData(this.webFreqBuf);
+
+        const sr = eng.audioCtx?.sampleRate || 48000;
+        const hzPerBin = sr / fftSize;
+
+        // Sub-bass + kick punch: 35 Hz - 165 Hz
+        const b0 = Math.max(1, Math.floor(35 / hzPerBin));
+        const b1 = Math.min(binCount - 1, Math.max(b0, Math.ceil(165 / hzPerBin)));
+        // Snare body + vocals: 180 Hz - 2200 Hz
+        const m0 = Math.min(binCount - 1, b1 + 1);
+        const m1 = Math.min(binCount - 1, Math.max(m0, Math.ceil(2200 / hzPerBin)));
+        // Hats / sparkle: 2400 Hz - 14000 Hz
+        const h0 = Math.min(binCount - 1, m1 + 1);
+        const h1 = Math.min(binCount - 1, Math.max(h0, Math.ceil(14000 / hzPerBin)));
+
         let energySum = 0;
-        const n = this.freqBuf.length;
-        for (let i = 0; i < n; i++) {
-          const v = this.freqBuf[i] / 255;
+        let bAvg = 0, bPeak = 0;
+        for (let i = b0; i <= b1; i++) {
+          const v = this.webFreqBuf[i] / 255;
           energySum += v;
-          if (i < 8) bass += v;
-          else if (i < 38) mid += v;
-          else high += v;
+          bAvg += v;
+          if (v > bPeak) bPeak = v;
         }
-        if (energySum > 0.6) {
-          usedLiveFft = true;
-          bass /= 8;
-          mid /= 30;
-          high /= Math.max(1, n - 38);
+        bass = (bAvg / Math.max(1, b1 - b0 + 1)) * 0.45 + bPeak * 0.55;
+
+        let mAvg = 0, mPeak = 0;
+        for (let i = m0; i <= m1; i++) {
+          const v = this.webFreqBuf[i] / 255;
+          energySum += v;
+          mAvg += v;
+          if (v > mPeak) mPeak = v;
+        }
+        mid = (mAvg / Math.max(1, m1 - m0 + 1)) * 0.55 + mPeak * 0.45;
+
+        let hAvg = 0, hPeak = 0;
+        for (let i = h0; i <= h1; i++) {
+          const v = this.webFreqBuf[i] / 255;
+          energySum += v;
+          hAvg += v;
+          if (v > hPeak) hPeak = v;
+        }
+        high = (hAvg / Math.max(1, h1 - h0 + 1)) * 0.55 + hPeak * 0.45;
+
+        if (energySum > 0.25) {
+          usedRealAudio = true;
+
+          // Downsample time-domain waveform cleanly into 256 display samples
+          const wStep = this.webWaveBuf.length / this.waveBuf.length;
+          for (let i = 0; i < this.waveBuf.length; i++) {
+            this.waveBuf[i] = this.webWaveBuf[Math.min(this.webWaveBuf.length - 1, Math.floor(i * wStep))];
+          }
+
+          // Map log-spaced spectrum (35 Hz .. 16 kHz) cleanly across 128 visualizer bins
+          const fMin = 35;
+          const fMax = Math.min(16000, sr * 0.44);
+          for (let b = 0; b < this.freqBuf.length; b++) {
+            const hz0 = fMin * Math.pow(fMax / fMin, b / this.freqBuf.length);
+            const hz1 = fMin * Math.pow(fMax / fMin, (b + 1) / this.freqBuf.length);
+            const k0 = Math.max(1, Math.min(binCount - 1, Math.floor(hz0 / hzPerBin)));
+            const k1 = Math.max(k0, Math.min(binCount - 1, Math.ceil(hz1 / hzPerBin)));
+            let pk = 0;
+            for (let k = k0; k <= k1; k++) {
+              if (this.webFreqBuf[k] > pk) pk = this.webFreqBuf[k];
+            }
+            this.freqBuf[b] = pk;
+          }
+
+          // Frame-rate-independent adaptive kick onset detector
+          if (nowMs - this.lastHistSampleMs >= 15) {
+            this.lastHistSampleMs = nowMs;
+            this.beatHistory[this.beatHistIdx] = bass;
+            this.beatHistIdx = (this.beatHistIdx + 1) % this.beatHistory.length;
+            this.beatHistFilled = Math.min(this.beatHistory.length, this.beatHistFilled + 1);
+          }
+          let mean = bass * 0.85;
+          let stdDev = 0.05;
+          if (this.beatHistFilled > 4) {
+            let sum = 0;
+            for (let i = 0; i < this.beatHistFilled; i++) sum += this.beatHistory[i];
+            mean = sum / this.beatHistFilled;
+            let varSum = 0;
+            for (let i = 0; i < this.beatHistFilled; i++) {
+              const d = this.beatHistory[i] - mean;
+              varSum += d * d;
+            }
+            stdDev = Math.sqrt(varSum / this.beatHistFilled);
+          }
+          const flux = Math.max(0, bass - this.prevSubBass);
+          this.prevSubBass = bass;
+
+          const cooldownOk = nowMs - this.lastBeatMs >= 135;
+          const energyHit = bass > Math.max(0.08, mean * 1.24 + stdDev * 0.70 + 0.04);
+          const fluxHit = flux > Math.max(0.045, mean * 0.34) && bass > mean * 1.06;
+          if (cooldownOk && (energyHit || fluxHit)) {
+            this.lastBeatMs = nowMs;
+            const strength = Math.max(0.65, Math.min(1.0, (bass - mean) * 2.4 + flux * 2.6 + 0.62));
+            this.beatPulse = Math.max(this.beatPulse, strength);
+          } else {
+            this.beatPulse *= Math.exp(-dt * 9.5);
+            if (this.beatPulse < 0.005) this.beatPulse = 0;
+          }
         }
       } catch (_) {}
     }
 
-    if (!usedLiveFft) {
-      // Musical beat-synced fallback when streaming via external MusicKit WebView or paused
-      const tempo = playing ? 2.15 : 0.45;
-      const amp = playing ? 0.72 : 0.16;
-      const kick = Math.pow(Math.max(0, Math.sin(tSec * Math.PI * tempo)), 6);
-      const snare = Math.pow(Math.max(0, Math.sin(tSec * Math.PI * tempo + Math.PI * 0.5)), 8);
-      bass = (0.22 + kick * 0.68 + 0.1 * Math.sin(tSec * 1.9)) * amp;
-      mid = (0.24 + 0.35 * Math.sin(tSec * 3.7) * Math.cos(tSec * 1.4) + snare * 0.4) * amp;
-      high = (0.18 + snare * 0.55 + 0.25 * Math.abs(Math.sin(tSec * 7.3))) * amp;
+    // 2. Native Rust WASAPI Loopback Telemetry (captures MusicKit WebView DRM & CORS audio in real time!)
+    if (!usedRealAudio && playing) {
+      this.requestTelemetry(nowMs);
+      const t = this.telemetry;
+      if (t && nowMs - this.telemetryAtMs < 350 && t.activeSignal) {
+        usedRealAudio = true;
+        bass = Number(t.bass) || 0;
+        mid = Number(t.mid) || 0;
+        high = Number(t.high) || 0;
+
+        const wIn = t.wave;
+        if (Array.isArray(wIn) && wIn.length > 1) {
+          const last = wIn.length - 1;
+          for (let i = 0; i < this.waveBuf.length; i++) {
+            const pos = (i / (this.waveBuf.length - 1)) * last;
+            const i0 = Math.floor(pos);
+            const i1 = Math.min(last, i0 + 1);
+            const frac = pos - i0;
+            this.waveBuf[i] = Math.round(wIn[i0] + (wIn[i1] - wIn[i0]) * frac);
+          }
+        }
+
+        const fIn = t.freq;
+        if (Array.isArray(fIn) && fIn.length > 1) {
+          const last = fIn.length - 1;
+          for (let i = 0; i < this.freqBuf.length; i++) {
+            const pos = (i / (this.freqBuf.length - 1)) * last;
+            const i0 = Math.floor(pos);
+            const i1 = Math.min(last, i0 + 1);
+            const frac = pos - i0;
+            this.freqBuf[i] = Math.round(fIn[i0] + (fIn[i1] - fIn[i0]) * frac);
+          }
+        }
+
+        const rustBeat = Number(t.beatPulse) || 0;
+        if (t.isBeat || rustBeat > this.beatPulse) {
+          this.beatPulse = Math.max(this.beatPulse, rustBeat, t.isBeat ? 0.72 : 0);
+        } else {
+          this.beatPulse *= Math.exp(-dt * 9.5);
+          if (this.beatPulse < 0.005) this.beatPulse = 0;
+        }
+      }
+    }
+
+    // 3. Soft idle ambient glow when paused or completely silent (no fake mismatched BPM beat)
+    if (!usedRealAudio) {
+      const amp = playing ? 0.14 : 0.09;
+      bass = (0.35 + 0.25 * Math.sin(tSec * 1.1)) * amp;
+      mid = (0.32 + 0.25 * Math.sin(tSec * 1.6 + 1.0)) * amp;
+      high = (0.25 + 0.2 * Math.cos(tSec * 2.1 + 0.6)) * amp;
+      this.beatPulse *= Math.exp(-dt * 7.5);
+      if (this.beatPulse < 0.005) this.beatPulse = 0;
 
       for (let i = 0; i < this.waveBuf.length; i++) {
         const x = i / this.waveBuf.length;
         const env = Math.sin(x * Math.PI);
         const w =
-          Math.sin(x * 12 + tSec * 6.5) * (0.38 + bass * 0.55) +
-          Math.sin(x * 29 - tSec * 11.2) * (0.22 + mid * 0.45) +
-          Math.cos(x * 53 + tSec * 17.0) * (0.12 + high * 0.35);
-        this.waveBuf[i] = Math.max(0, Math.min(255, Math.round(128 + w * env * (playing ? 76 : 22))));
+          Math.sin(x * 8 + tSec * 1.8) * (0.25 + bass) +
+          Math.cos(x * 19 - tSec * 2.6) * (0.12 + mid);
+        this.waveBuf[i] = Math.max(0, Math.min(255, Math.round(128 + w * env * 22)));
       }
       for (let i = 0; i < this.freqBuf.length; i++) {
         const u = i / this.freqBuf.length;
-        const band = u < 0.2 ? bass : u < 0.6 ? mid : high;
-        const ripple = 0.5 + 0.5 * Math.sin(i * 0.45 + tSec * (4 + u * 6));
-        this.freqBuf[i] = Math.max(0, Math.min(255, Math.round((band * 0.75 + ripple * band * 0.45) * 240)));
+        const band = u < 0.25 ? bass : u < 0.6 ? mid : high;
+        this.freqBuf[i] = Math.max(0, Math.min(255, Math.round(band * 170)));
       }
     }
 
-    const alpha = Math.min(1, dt * 12);
-    const prevBass = this.smoothBass;
-    this.smoothBass += (bass - this.smoothBass) * alpha;
-    this.smoothMid += (mid - this.smoothMid) * alpha;
-    this.smoothHigh += (high - this.smoothHigh) * alpha;
-
-    if (bass - prevBass > 0.14 && playing) {
-      this.beatPulse = Math.min(1.0, this.beatPulse + 0.55);
-    } else {
-      this.beatPulse = Math.max(0, this.beatPulse - dt * 2.1);
-    }
+    const atkBass = bass > this.smoothBass ? 28 : 11;
+    const atkMid = mid > this.smoothMid ? 24 : 12;
+    const atkHigh = high > this.smoothHigh ? 28 : 14;
+    this.smoothBass += (bass - this.smoothBass) * Math.min(1, dt * atkBass);
+    this.smoothMid += (mid - this.smoothMid) * Math.min(1, dt * atkMid);
+    this.smoothHigh += (high - this.smoothHigh) * Math.min(1, dt * atkHigh);
   }
 
   getColor(mixFactor, alpha = 1) {
@@ -266,10 +454,15 @@ class ITunes4Visualizer {
   }
 
   ensureBufferSize(dispW, dispH) {
-    const scaleMap = { small: 0.48, medium: 0.72, large: 1.0 };
-    const ratio = (scaleMap[this.sizePreset] || 1.0) * Math.min(window.devicePixelRatio || 1, 1.5);
-    const targetW = Math.max(160, Math.round(dispW * ratio));
-    const targetH = Math.max(100, Math.round(dispH * ratio));
+    const capMap = { small: [480, 270, 0.45], medium: [680, 382, 0.65], large: [900, 506, 0.85] };
+    const [maxW, maxH, scale] = capMap[this.sizePreset] || capMap.large;
+    let targetW = Math.max(160, Math.round(dispW * scale));
+    let targetH = Math.max(100, Math.round(dispH * scale));
+    if (targetW > maxW || targetH > maxH) {
+      const k = Math.min(maxW / targetW, maxH / targetH);
+      targetW = Math.max(160, Math.round(targetW * k));
+      targetH = Math.max(100, Math.round(targetH * k));
+    }
     if (this.fbW === targetW && this.fbH === targetH) return;
 
     // Preserve prior trails during resize
@@ -295,7 +488,7 @@ class ITunes4Visualizer {
     const frameScale = Math.min(3, Math.max(0.05, dt * 60));
     // Snapshot current frame to display canvas temporarily? No: scale-copy onto self via canvas element!
     const zoomBase = Math.pow(
-      this.reducedMotion ? 1.004 : (1.022 + this.smoothBass * 0.032 + this.beatPulse * 0.02),
+      this.reducedMotion ? 1.004 : (1.016 + this.smoothBass * 0.028 + this.beatPulse * 0.036),
       frameScale
     );
     let rot = 0;
@@ -461,23 +654,21 @@ class ITunes4Visualizer {
         ctx.stroke();
       }
     } else {
-      // Spectrum Aurora Waves
-      const bands = 48;
+      // Spectrum Aurora Waves (single shared gradient avoids 48 GPU gradient allocations/frame)
+      const bands = 44;
       const bw = w / bands;
+      const halfMax = Math.max(16, h * 0.42);
+      const sharedGrad = ctx.createLinearGradient(0, cy - halfMax, 0, cy + halfMax);
+      sharedGrad.addColorStop(0, this.getColor(0.15, 0.08));
+      sharedGrad.addColorStop(0.5, this.getColor(0.55, 0.82));
+      sharedGrad.addColorStop(1, this.getColor(0.92, 0.08));
+      ctx.fillStyle = sharedGrad;
+      const barW = Math.max(2, bw * 0.58);
       for (let b = 0; b < bands; b++) {
         const val = this.freqBuf[Math.min(127, Math.floor((b / bands) * 72))] / 255;
-        const bh = Math.max(4, val * h * 0.42);
-        const x = b * bw + bw * 0.5;
-        const grad = ctx.createLinearGradient(x, cy - bh, x, cy + bh);
-        grad.addColorStop(0, this.getColor(0.2, 0.05));
-        grad.addColorStop(0.5, this.getColor(b / bands, 0.75));
-        grad.addColorStop(1, this.getColor(0.9, 0.05));
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = Math.max(2, bw * 0.58);
-        ctx.beginPath();
-        ctx.moveTo(x, cy - bh);
-        ctx.lineTo(x, cy + bh);
-        ctx.stroke();
+        const bh = Math.max(4, val * halfMax);
+        const x = b * bw + (bw - barW) * 0.5;
+        ctx.fillRect(x, cy - bh, barW, bh * 2);
       }
     }
 
@@ -537,11 +728,16 @@ class ITunes4Visualizer {
     const size = Math.round(minDim * 0.17 * (1 + pulse));
 
     ctx.save();
-    ctx.shadowColor = this.getColor(0.55, 0.72);
-    ctx.shadowBlur = Math.max(8, size * 0.26);
+    if (this.appleGlowCanvas) {
+      // Pre-rendered glow sprite: avoids per-frame Skia Gaussian shadowBlur GPU pass
+      const gSize = Math.round(size * 1.6);
+      ctx.globalAlpha = this.reducedMotion ? 0.88 : Math.min(1, 0.82 + this.beatPulse * 0.18);
+      ctx.drawImage(this.appleGlowCanvas, (w - gSize) / 2, (h - gSize) / 2, gSize, gSize);
+      ctx.restore();
+      return;
+    }
 
     if (this.appleLogoReady && this.appleLogoImg) {
-      // Exact OG iTunes 4 100x100 translucent white Apple visualizer sprite (PICT 4000)
       ctx.globalAlpha = this.reducedMotion ? 0.92 : Math.min(1, 0.85 + this.beatPulse * 0.15);
       ctx.drawImage(this.appleLogoImg, (w - size) / 2, (h - size) / 2, size, size);
       ctx.restore();
@@ -572,9 +768,18 @@ class ITunes4Visualizer {
       return;
     }
 
+    // Cap visualizer at ~45fps while playing (~10fps idle) instead of uncapped 120-240Hz GPU spin
+    const playing = !!this.isPlayingFn();
+    const minInterval = playing ? 21 : 95;
+    if (this.lastDrawMs && (nowMs - this.lastDrawMs) < minInterval) {
+      this.rafId = requestAnimationFrame((ts) => this.loop(ts));
+      return;
+    }
+    this.lastDrawMs = nowMs;
+
     const host = this.activeHost;
     const canvas = host.canvas;
-    const dt = this.lastFrameMs ? Math.min(0.05, (nowMs - this.lastFrameMs) / 1000) : 0.016;
+    const dt = this.lastFrameMs ? Math.min(0.05, (nowMs - this.lastFrameMs) / 1000) : 0.022;
     this.lastFrameMs = nowMs;
     const tSec = (nowMs - this.startMs) / 1000;
 
@@ -596,9 +801,8 @@ class ITunes4Visualizer {
       host.infoCardEl.classList.toggle('is-visible', nowMs < this.infoHoldUntil);
     }
 
-    const rect = canvas.getBoundingClientRect();
-    const dispW = Math.round(rect.width);
-    const dispH = Math.round(rect.height);
+    const dispW = canvas.clientWidth;
+    const dispH = canvas.clientHeight;
     if (dispW >= 16 && dispH >= 16) {
       this.ensureBufferSize(dispW, dispH);
       if (canvas.width !== this.fbW || canvas.height !== this.fbH) {
@@ -606,11 +810,11 @@ class ITunes4Visualizer {
         canvas.height = this.fbH;
       }
 
-      this.sampleAudio(tSec, dt);
+      this.sampleAudio(tSec, dt, nowMs);
       this.stepFeedback(this.fbW, this.fbH, tSec, dt, this.modes[this.modeIdx].id);
       this.drawFrame(this.fbW, this.fbH, tSec, dt);
 
-      const outCtx = canvas.getContext('2d', { alpha: false });
+      const outCtx = this.outCtx || (this.outCtx = canvas.getContext('2d', { alpha: false }));
       outCtx.drawImage(this.fbCanvas, 0, 0);
       this.drawCenterAppleLogo(outCtx, this.fbW, this.fbH);
     }

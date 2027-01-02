@@ -11,6 +11,12 @@
   <script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" async></script>
 </head>
 <body class="theme-itunes light-mode is-idle">
+  <script>
+    if (window.__IS_MINIPLAYER_WINDOW || window.location.search.indexOf('mini=1') !== -1) {
+      window.__IS_MINIPLAYER_WINDOW = true;
+      document.body.classList.add('mini-player-mode', 'is-mini-window');
+    }
+  </script>
   <!-- Dynamic Ambient Glow Backdrop -->
   <div id="ambient-backdrop" class="ambient-backdrop">
     <div class="ambient-orb orb-1"></div>
@@ -25,15 +31,14 @@
       <header class="titlebar">
         <div class="titlebar-left">
           <div class="brand-pill" data-tauri-drag-region>
-            <span class="brand-dot"></span>
+            <svg class="brand-mark-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
             <img class="brand-itunes-icon" src="icons/itunes4.png" alt="" />
             <span class="brand-text brand-modern">RustTunes</span>
             <span class="brand-text brand-itunes">iTunes</span>
-            <span class="rust-badge">RUST</span>
           </div>
           <div class="nav-arrows">
             <button id="btn-nav-back" class="icon-btn" title="Back" disabled aria-label="Back">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
           </div>
         </div>
@@ -41,12 +46,12 @@
         <div class="titlebar-center">
           <div class="search-wrap-itunes">
             <div class="search-box">
-              <svg class="mod-search-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+              <svg class="mod-search-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
               <img class="itunes-search-lens" src="icons/itunes4/search-lens.png" alt="" />
-              <input id="global-search-input" type="text" placeholder="Search Music, albums, artists..." autocomplete="off" />
+              <input id="global-search-input" type="text" placeholder="Search" autocomplete="off" />
               <kbd>Ctrl K</kbd>
             </div>
-            <span class="itunes-caption">Search Music</span>
+            <span class="itunes-caption">Search</span>
           </div>
           <button id="btn-browse-iris" class="itunes-browse-btn" title="Animated Cover Studio &amp; Browse" aria-label="Browse">
             <span class="iris-sphere"></span>
@@ -57,11 +62,11 @@
         <div class="titlebar-right">
           <div class="titlebar-actions">
             <button id="btn-mini-player" class="pill-btn subtle" title="Toggle Mini Player (Ctrl+M)" aria-label="Toggle Mini Player">
-              <span id="mini-btn-icon">◱</span>
+              <svg id="mini-btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="11" y="10" width="8" height="6" rx="1"/></svg>
               <span id="mini-btn-label">Mini</span>
             </button>
-            <button id="btn-dark-mode" class="pill-btn subtle theme-toggle-btn" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
-              <span id="dark-mode-icon" class="dark-mode-icon">☾</span>
+            <button id="btn-dark-mode" class="pill-btn subtle theme-toggle-btn" title="Toggle Theme Appearance" aria-label="Toggle Dark Mode">
+              <svg id="dark-mode-icon" class="dark-mode-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
               <span id="dark-mode-label">Dark</span>
             </button>
             <button id="btn-account-pill" class="pill-btn subtle" title="Apple Music Account &amp; Token Login">
@@ -96,9 +101,11 @@
             <div id="np-title" class="np-title">Nothing Playing</div>
             <div id="np-artist" class="np-artist">Select a track or browse Apple Music</div>
           </div>
-          <button id="btn-np-fav" class="icon-btn" title="Favorite" aria-label="Favorite">♡</button>
+          <button id="btn-np-fav" class="icon-btn" title="Favorite" aria-label="Favorite">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9.5-9C.5 8.5 3 4.5 7 4.5c2.2 0 3.9 1.2 5 2.7 1.1-1.5 2.8-2.7 5-2.7 4 0 6.5 4 4.5 7.5-2.5 4.5-9.5 9-9.5 9z"/></svg>
+          </button>
           <button id="btn-np-share" class="icon-btn" title="Share Song" aria-label="Share Song">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
           </button>
         </div>
 
@@ -146,12 +153,12 @@
             <svg class="vol-max-icon vol-max-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
             <span class="it-vol-icon it-vol-max" aria-hidden="true"></span>
           </div>
-          <button id="btn-automix" class="pill-btn tiny subtle" title="AutoMix Crossfade (Ctrl+Shift+M)" aria-label="AutoMix">∞ AutoMix</button>
+          <button id="btn-automix" class="pill-btn tiny subtle" title="AutoMix Crossfade (Ctrl+Shift+M)" aria-label="AutoMix">AutoMix</button>
           <button id="btn-open-lyrics" class="icon-btn" title="Lyrics &amp; Motion Stage" aria-label="Lyrics">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           </button>
           <button id="btn-fullscreen" class="icon-btn" title="Full-Screen Animated Cover" aria-label="Expand">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
           </button>
         </div>
       </footer>
@@ -228,6 +235,11 @@
         <div id="sidebar-apple-section" class="sidebar-section hidden">
           <div class="sidebar-heading">Apple Music Playlists</div>
           <div id="sidebar-apple-playlists" class="sidebar-playlists"></div>
+        </div>
+
+        <div id="sidebar-spotify-section" class="sidebar-section hidden">
+          <div class="sidebar-heading">Spotify Playlists</div>
+          <div id="sidebar-spotify-playlists" class="sidebar-playlists"></div>
         </div>
 
         <div class="sidebar-footer">
@@ -449,9 +461,9 @@
           </div>
         </div>
         <div class="fs-actions">
-          <button id="fs-btn-automix" class="pill-btn subtle" title="Toggle AutoMix Crossfade">∞ AutoMix</button>
-          <button id="fs-btn-share" class="pill-btn subtle" title="Share Song">↗ Share</button>
-          <button id="fs-btn-customize" class="pill-btn subtle">✦ Cover</button>
+          <button id="fs-btn-automix" class="pill-btn subtle" title="Toggle AutoMix Crossfade">AutoMix</button>
+          <button id="fs-btn-share" class="pill-btn subtle" title="Share Song">Share</button>
+          <button id="fs-btn-customize" class="pill-btn subtle">Cover</button>
           <button id="fs-btn-close" class="icon-btn large" title="Exit Fullscreen (Esc)" aria-label="Close">✕</button>
         </div>
       </div>
@@ -539,17 +551,17 @@
             <span id="fs-lyrics-provider" class="fs-lyrics-provider"></span>
           </div>
           <div class="fs-lyrics-tools">
-            <button id="fs-paste-lyrics-btn" class="pill-btn tiny subtle" title="Paste Plain Lyrics (e.g. from Genius)">📋 Paste Lyrics</button>
-            <button id="fs-ai-lyrics-btn" class="pill-btn tiny accent-outline hidden">✦ Generate AI Lyrics</button>
-            <button id="fs-ai-regen-btn" class="pill-btn tiny subtle hidden" title="Regenerate AI Lyrics">↻ Regenerate</button>
+            <button id="fs-paste-lyrics-btn" class="pill-btn tiny subtle" title="Paste Plain Lyrics">Paste Lyrics</button>
+            <button id="fs-ai-lyrics-btn" class="pill-btn tiny accent-outline hidden">Generate Synced Lyrics</button>
+            <button id="fs-ai-regen-btn" class="pill-btn tiny subtle hidden" title="Regenerate Synced Lyrics">Regenerate</button>
             <button id="fs-ai-clear-btn" class="pill-btn tiny subtle hidden" title="Clear Cached AI Lyrics">Clear Cache</button>
           </div>
         </div>
         <div id="fs-paste-box" class="fs-paste-box hidden">
-          <div class="fs-paste-hint">Paste plain lyrics from Genius or anywhere — sync timestamps with AI or save as plain lyrics:</div>
-          <textarea id="fs-paste-textarea" class="fs-paste-textarea" rows="8" placeholder="Paste lyrics lines here..."></textarea>
+          <div class="fs-paste-hint">Paste plain lyrics from Genius or anywhere — sync timestamps or save plain text:</div>
+          <textarea id="fs-paste-textarea" class="fs-paste-textarea" rows="8" placeholder="Paste lyrics"></textarea>
           <div class="fs-paste-actions">
-            <button id="fs-paste-sync-btn" class="pill-btn tiny primary">✦ Sync with AI</button>
+            <button id="fs-paste-sync-btn" class="pill-btn tiny primary">Sync with AI</button>
             <button id="fs-paste-save-btn" class="pill-btn tiny subtle">Save Plain</button>
             <button id="fs-paste-cancel-btn" class="pill-btn tiny subtle">Cancel</button>
           </div>
@@ -661,18 +673,23 @@
     </div>
   </div>
 
-  <!-- Anchored Apple Music Account / Token Login Modal -->
+  <!-- Anchored Account / Streaming Service Login Modal -->
   <div id="login-modal" class="modal-backdrop" aria-hidden="true">
-    <div id="login-modal-card" class="modal-card" style="width:min(540px, 94vw);">
+    <div id="login-modal-card" class="modal-card" style="width:min(560px, 94vw);">
       <div class="modal-header">
         <div>
-          <h2>Apple Music Account</h2>
-          <p class="modal-sub">Sign in with your Apple Music User Token or Apple Music Web</p>
+          <h2 id="lm-modal-title">Connected Accounts</h2>
+          <p id="lm-modal-sub" class="modal-sub">Sign in to Apple Music or Spotify</p>
         </div>
         <button id="lm-close" class="icon-btn" aria-label="Close">✕</button>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:14px;">
+      <div class="segmented" id="lm-service-tabs" style="max-width:260px;margin-bottom:14px;">
+        <button type="button" data-service="apple" class="active">Apple Music</button>
+        <button type="button" data-service="spotify">Spotify</button>
+      </div>
+
+      <div id="lm-pane-apple" style="display:flex;flex-direction:column;gap:14px;">
         <div id="lm-status-banner" class="folder-chip">
           <span id="lm-status-text">Not signed in</span>
         </div>
@@ -684,7 +701,7 @@
 
         <div class="form-group">
           <label>Apple Music User Token (music-user-token)</label>
-          <textarea id="lm-token" class="settings-input" rows="3" placeholder="Paste your 0.A... music-user-token here" style="resize:vertical;font-family:monospace;font-size:12px;"></textarea>
+          <textarea id="lm-token" class="settings-input" rows="3" placeholder="Paste music-user-token" style="resize:vertical;font-family:monospace;font-size:12px;"></textarea>
           <p class="help-text">Unlocks your personal Apple Music playlists, library albums, recently played, and MusicKit playback.</p>
         </div>
 
@@ -694,8 +711,38 @@
         </div>
       </div>
 
+      <div id="lm-pane-spotify" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+        <div id="lm-sp-status-banner" class="folder-chip">
+          <span id="lm-sp-status-text">Not connected to Spotify</span>
+        </div>
+
+        <div class="form-group">
+          <label>Spotify App Client ID (OAuth 2.0 PKCE)</label>
+          <input id="lm-sp-client-id" class="settings-input" type="text" placeholder="Paste your Spotify Developer Client ID" />
+          <p class="help-text">
+            Create an app in the Spotify Developer Dashboard and add Redirect URI:
+            <code style="user-select:all;">http://127.0.0.1:43821/callback</code>
+            <button id="lm-sp-copy-redirect" type="button" class="pill-btn tiny subtle" style="margin-left:6px;">Copy URI</button>
+          </p>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="lm-sp-oauth-btn" type="button" class="pill-btn primary">Sign in with Spotify</button>
+        </div>
+
+        <div class="form-group">
+          <label>Or paste Spotify OAuth Access Token</label>
+          <div class="inline-input-row">
+            <input id="lm-sp-token" class="settings-input" type="password" placeholder="Paste Spotify OAuth access token" />
+            <button id="lm-sp-token-btn" type="button" class="pill-btn subtle">Verify Token</button>
+          </div>
+          <p class="help-text">Unlocks your Spotify playlists, Liked Songs, saved albums, search, and official Premium Web Playback.</p>
+        </div>
+      </div>
+
       <div class="modal-footer">
         <button id="lm-logout" class="text-danger-btn" style="margin-right:auto;display:none;">Sign Out</button>
+        <button id="lm-sp-logout" class="text-danger-btn" style="margin-right:auto;display:none;">Sign Out Spotify</button>
         <button id="lm-cancel" class="pill-btn subtle">Close</button>
         <button id="lm-login-btn" class="pill-btn primary">Verify &amp; Sign In</button>
       </div>
@@ -736,10 +783,10 @@
       <div class="modal-footer">
         <button id="im-open-artist" class="pill-btn subtle">Go to Artist</button>
         <button id="im-open-album" class="pill-btn subtle">View Album</button>
-        <button id="im-customize-cover" class="pill-btn subtle">✦ Cover</button>
-        <button id="im-share" class="pill-btn subtle">↗ Share</button>
+        <button id="im-customize-cover" class="pill-btn subtle">Cover</button>
+        <button id="im-share" class="pill-btn subtle">Share</button>
         <button id="im-copy-meta" class="pill-btn subtle">Copy Info</button>
-        <button id="im-play" class="pill-btn primary">▶ Play</button>
+        <button id="im-play" class="pill-btn primary">Play</button>
         <button id="im-ok" class="pill-btn subtle">OK</button>
       </div>
     </div>
@@ -803,12 +850,12 @@
       </div>
 
       <div class="share-actions-grid">
-        <button id="sm-copy-card" type="button" class="pill-btn subtle">♫ Copy "Listening To..."</button>
-        <button id="sm-copy-lyrics" type="button" class="pill-btn subtle hidden">❝ Copy Lyric Quote</button>
-        <button id="sm-open-web" type="button" class="pill-btn subtle">↗ Open in Browser</button>
+        <button id="sm-copy-card" type="button" class="pill-btn subtle">Copy Now Playing</button>
+        <button id="sm-copy-lyrics" type="button" class="pill-btn subtle hidden">Copy Lyric Quote</button>
+        <button id="sm-open-web" type="button" class="pill-btn subtle">Open in Browser</button>
         <button id="sm-share-x" type="button" class="pill-btn subtle">Share on X</button>
         <button id="sm-share-wa" type="button" class="pill-btn subtle">Share on WhatsApp</button>
-        <button id="sm-share-native" type="button" class="pill-btn subtle hidden">OS Share Sheet...</button>
+        <button id="sm-share-native" type="button" class="pill-btn subtle hidden">System Share</button>
       </div>
 
       <div class="modal-footer">

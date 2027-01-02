@@ -1,4 +1,5 @@
 const invoke = (cmd, args = {}) => window.__TAURI__.core.invoke(cmd, args);
+const IS_MINI_WINDOW = !!window.__IS_MINIPLAYER_WINDOW || new URLSearchParams(window.location.search).get('mini') === '1';
 
 const state = {
   store: {
@@ -8,6 +9,7 @@ const state = {
     favorites: [],
     pinnedAlbums: [],
     session: { musicUserToken: null, userName: 'lucaciu', storefront: 'us', hasMusickitAuth: false },
+    spotifySession: { clientId: '', accessToken: null, refreshToken: null, expiresAt: 0, userName: '', product: '', country: '', hasSpotifyAuth: false },
     settings: {
       musicFolders: [],
       defaultShaderPreset: 'liquid_pulse',
@@ -28,6 +30,17 @@ const state = {
   unreleasedQuery: '',
   recentsFilter: 'songs', // 'songs' | 'albums'
   applePlaylistTracks: new Map(),
+  spotifyPlaylists: [],
+  spotifyAlbums: [],
+  spotifyRecent: [],
+  spotifySavedTracks: [],
+  spotifyPlaylistTracks: new Map(),
+  spotifyPlayer: null,
+  spotifyDeviceId: null,
+  spotifyPosMs: 0,
+  spotifyDurMs: 0,
+  spotifyPollTimer: null,
+  usingSpotifySdk: false,
   musicKit: null,
   usingMusicKit: false,
   appleWebReady: false,
@@ -37,6 +50,10 @@ const state = {
   appleWebNoticeShown: false,
   selectedTrack: null,
   miniPlayer: false,
+  miniTab: null, // null | 'queue' | 'lyrics'
+  miniQueueSub: 'next', // 'next' | 'history'
+  miniAutoplay: true,
+  playHistory: [],
   playGeneration: 0,
   searchResults: null,
   searchQuery: '',
@@ -105,6 +122,8 @@ let seekScrubber = null;
 let fsSeekScrubber = null;
 let volScrubber = null;
 let fsVolScrubber = null;
+let ampSeekScrubber = null;
+let ampVolScrubber = null;
 
 function updatePlaybackProgressUI(cur, dur) {
   const safeCur = Math.max(0, cur || 0);
@@ -117,10 +136,20 @@ function updatePlaybackProgressUI(cur, dur) {
   document.getElementById('time-remaining').textContent = remStr;
   document.getElementById('fs-time-current').textContent = curStr;
   document.getElementById('fs-time-remaining').textContent = remStr;
+  const ampCur = document.getElementById('amp-time-cur');
+  const ampRem = document.getElementById('amp-time-rem');
+  if (ampCur) ampCur.textContent = curStr;
+  if (ampRem) ampRem.textContent = remStr;
 
   const ratio = safeDur > 0 ? safeCur / safeDur : 0;
   if (seekScrubber) seekScrubber.setRatio(ratio);
   if (fsSeekScrubber) fsSeekScrubber.setRatio(ratio);
+  if (ampSeekScrubber) ampSeekScrubber.setRatio(ratio);
+  if (!IS_MINI_WINDOW && state.miniPlayer) {
+    state.lastKnownCur = safeCur;
+    state.lastKnownDur = safeDur;
+    broadcastMiniSync(false);
+  }
 }
 
 // Physical Swipeable Now Playing Sheet (Interruptible + Momentum Projection)
@@ -349,6 +378,43 @@ const coverModalCtrl = createModalController('cover-modal', 'cover-modal-card');
 const loginModalCtrl = createModalController('login-modal', 'login-modal-card');
 const infoModalCtrl = createModalController('info-modal', 'info-modal-card');
 const shareModalCtrl = createModalController('share-modal', 'share-modal-card');
+const confirmModalCtrl = createModalController('confirm-modal', 'confirm-modal-card');
+
+let _confirmResolve = null;
+
+function showConfirmModal({ title = 'Confirm', message = 'Are you sure?', confirmText = 'Delete', danger = true, triggerEl = null }) {
+  return new Promise((resolve) => {
+    if (_confirmResolve) _confirmResolve(false);
+    _confirmResolve = resolve;
+    const titleEl = document.getElementById('cm-title');
+    const msgEl = document.getElementById('cm-message');
+    const okBtn = document.getElementById('cm-confirm');
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    if (okBtn) {
+      okBtn.textContent = confirmText;
+      okBtn.classList.toggle('danger', !!danger);
+      okBtn.classList.toggle('primary', !danger);
+    }
+    confirmModalCtrl.open(triggerEl);
+  });
+}
+
+function settleConfirmModal(result) {
+  confirmModalCtrl.close();
+  if (_confirmResolve) {
+    const fn = _confirmResolve;
+    _confirmResolve = null;
+    fn(!!result);
+  }
+}
+
+document.getElementById('cm-cancel')?.addEventListener('click', () => settleConfirmModal(false));
+document.getElementById('cm-close')?.addEventListener('click', () => settleConfirmModal(false));
+document.getElementById('cm-confirm')?.addEventListener('click', () => settleConfirmModal(true));
+document.getElementById('confirm-modal')?.addEventListener('pointerdown', (e) => {
+  if (e.target.id === 'confirm-modal') settleConfirmModal(false);
+});
 
 // ============================================================================
 // Utilities & Toast
@@ -603,20 +669,48 @@ function refreshSidebarBadges() {
     appleSec.classList.add('hidden');
     appleWrap.innerHTML = '';
   }
+
+  const spSec = document.getElementById('sidebar-spotify-section');
+  const spWrap = document.getElementById('sidebar-spotify-playlists');
+  const spPlaylists = state.spotifyPlaylists || [];
+  if (spSec && spWrap) {
+    if (spPlaylists.length > 0 && state.store.spotifySession?.hasSpotifyAuth) {
+      spSec.classList.remove('hidden');
+      spWrap.innerHTML = '';
+      for (const pl of spPlaylists) {
+        const btn = document.createElement('button');
+        btn.className = `nav-item${state.view === 'spotify_playlist' && state.viewArg === pl.id ? ' active' : ''}`;
+        btn.dataset.view = 'spotify_playlist';
+        btn.dataset.arg = pl.id;
+        btn.innerHTML = `<svg class="mod-nav-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/></svg><img class="it-src-icon" src="icons/itunes4/src-playlist.png" alt="" /><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pl.title)}</span>`;
+        btn.onclick = () => navigate('spotify_playlist', pl.id);
+        spWrap.appendChild(btn);
+      }
+    } else {
+      spSec.classList.add('hidden');
+      spWrap.innerHTML = '';
+    }
+  }
 }
 
 function updateAccountUI() {
   const sess = state.store.session || {};
-  const isAuth = !!(sess.hasMusickitAuth && sess.musicUserToken) && !state.appleAuthExpired;
+  const sp = state.store.spotifySession || {};
+  const isApple = !!(sess.hasMusickitAuth && sess.musicUserToken) && !state.appleAuthExpired;
+  const isSpotify = !!(sp.hasSpotifyAuth && sp.accessToken);
   const dot = document.getElementById('account-dot');
   const label = document.getElementById('account-label');
-  dot.classList.toggle('online', isAuth);
-  if (state.appleAuthExpired) {
+  dot.classList.toggle('online', isApple || isSpotify);
+  if (state.appleAuthExpired && !isSpotify) {
     label.textContent = 'Session Expired';
+  } else if (isApple && isSpotify) {
+    label.textContent = `${sess.userName || 'Apple'} + Spotify`;
+  } else if (isApple) {
+    label.textContent = `${sess.userName || 'Apple Music'} (${(sess.storefront || 'us').toUpperCase()})`;
+  } else if (isSpotify) {
+    label.textContent = `${sp.userName || 'Spotify'} (${(sp.country || 'US').toUpperCase()})`;
   } else {
-    label.textContent = isAuth
-      ? `${sess.userName || 'Apple Music'} (${(sess.storefront || 'us').toUpperCase()})`
-      : 'Sign In';
+    label.textContent = 'Sign In';
   }
 }
 
@@ -671,7 +765,7 @@ async function initMusicKit() {
         const ps = inst.playbackState;
         // 2 = playing, 3 = paused, 10 = completed
         state.isPlaying = ps === 2 || ps === MK.PlaybackStates?.playing;
-        window.coverShaderEngine.isPlaying = state.isPlaying;
+        window.coverShaderEngine.setPlaying(state.isPlaying);
         updatePlayButtons();
         if (ps === 10 || ps === MK.PlaybackStates?.completed) {
           if (state.repeat) {
@@ -794,6 +888,116 @@ async function loadAppleAccountData() {
   } catch (e) {
     console.warn('[Apple Account Load]', e);
   }
+}
+
+let spotifySdkLoading = false;
+function initSpotifyWebPlaybackSdk() {
+  const sp = state.store.spotifySession || {};
+  if (!sp.hasSpotifyAuth || !sp.accessToken || sp.product !== 'premium') return;
+  if (state.spotifyPlayer || spotifySdkLoading) return;
+  spotifySdkLoading = true;
+
+  const attachPlayer = () => {
+    if (!window.Spotify?.Player || state.spotifyPlayer) return;
+    const player = new window.Spotify.Player({
+      name: 'RustTunes Desktop',
+      getOAuthToken: async (cb) => {
+        try {
+          const fresh = await invoke('refresh_spotify_token');
+          state.store.spotifySession = fresh;
+          if (fresh?.accessToken) cb(fresh.accessToken);
+        } catch (_) {
+          const tok = state.store.spotifySession?.accessToken;
+          if (tok) cb(tok);
+        }
+      },
+      volume: currentVolume,
+    });
+
+    player.addListener('ready', ({ device_id }) => {
+      state.spotifyDeviceId = device_id;
+    });
+    player.addListener('not_ready', () => {
+      state.spotifyDeviceId = null;
+    });
+    player.addListener('player_state_changed', (ps) => {
+      if (!ps || !state.usingSpotifySdk) return;
+      state.spotifyPosMs = Number(ps.position || 0);
+      state.spotifyDurMs = Number(ps.duration || 0);
+      state.isPlaying = !ps.paused;
+      window.coverShaderEngine?.setPlaying?.(state.isPlaying);
+      updatePlayButtons();
+      updatePlaybackProgressUI(state.spotifyPosMs / 1000, state.spotifyDurMs / 1000);
+      syncLyricsHighlight(state.spotifyPosMs / 1000);
+    });
+    player.addListener('account_error', () => {
+      toast('Spotify Premium is required for Web Playback SDK streaming');
+    });
+    player.connect().then((ok) => {
+      if (ok) state.spotifyPlayer = player;
+      spotifySdkLoading = false;
+    }).catch(() => {
+      spotifySdkLoading = false;
+    });
+  };
+
+  if (window.Spotify?.Player) {
+    attachPlayer();
+    return;
+  }
+  window.onSpotifyWebPlaybackSDKReady = attachPlayer;
+  const s = document.createElement('script');
+  s.src = 'https://sdk.scdn.co/spotify-player.js';
+  s.async = true;
+  document.head.appendChild(s);
+}
+
+async function loadSpotifyAccountData() {
+  const sp = state.store.spotifySession || {};
+  if (!sp.hasSpotifyAuth || !sp.accessToken) {
+    state.spotifyPlaylists = [];
+    state.spotifyAlbums = [];
+    state.spotifyRecent = [];
+    state.spotifySavedTracks = [];
+    state.spotifyPlaylistTracks = new Map();
+    refreshSidebarBadges();
+    return;
+  }
+
+  initSpotifyWebPlaybackSdk();
+  const safeInvoke = (cmd, args = {}) =>
+    invoke(cmd, args).then((data) => ({ ok: true, data })).catch((err) => ({ ok: false, err: String(err) }));
+  const [plsR, albsR, recR, savedR] = await Promise.all([
+    safeInvoke('get_spotify_playlists'),
+    safeInvoke('get_spotify_saved_albums'),
+    safeInvoke('get_spotify_recently_played'),
+    safeInvoke('get_spotify_saved_tracks'),
+  ]);
+  state.spotifyPlaylists = plsR.ok && Array.isArray(plsR.data) ? plsR.data : [];
+  state.spotifyAlbums = albsR.ok && Array.isArray(albsR.data) ? albsR.data : [];
+  state.spotifyRecent = recR.ok && Array.isArray(recR.data) ? recR.data : [];
+  state.spotifySavedTracks = savedR.ok && Array.isArray(savedR.data) ? savedR.data : [];
+  refreshSidebarBadges();
+  if (state.view === 'home' || state.view === 'favorites') renderCurrentView();
+}
+
+function setupSpotifyAuthListener() {
+  const listen = window.__TAURI__?.event?.listen;
+  if (!listen) return;
+  listen('spotify-login-success', async (ev) => {
+    if (!ev?.payload) return;
+    state.store.spotifySession = ev.payload;
+    updateAccountUI();
+    await loadSpotifyAccountData();
+    if (document.getElementById('login-modal')?.classList.contains('is-open')) {
+      syncLoginModalSpotifyState();
+    }
+    if (state.view === 'settings') renderCurrentView();
+    toast(`Spotify connected as ${ev.payload.userName || 'User'}`);
+  });
+  listen('spotify-login-error', (ev) => {
+    toast(`Spotify login error: ${ev?.payload || 'canceled'}`);
+  });
 }
 
 const registeredFontFaces = new Set();
@@ -1299,13 +1503,22 @@ function applyThemeState() {
   applyWmpSkinState();
   applyCustomFontsState();
   syncAutomixButtonsUI();
+  if (!IS_MINI_WINDOW && state.miniPlayer) broadcastMiniSync(true);
 
   const iconEl = document.getElementById('dark-mode-icon');
   const labelEl = document.getElementById('dark-mode-label');
   const botBtn = document.getElementById('it-btn-dark-toggle');
-  if (iconEl) iconEl.textContent = darkMode ? '☀' : '☾';
+  if (iconEl) {
+    if (iconEl.tagName?.toLowerCase() === 'svg') {
+      iconEl.innerHTML = darkMode
+        ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>'
+        : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+    } else {
+      iconEl.textContent = darkMode ? 'Light' : 'Dark';
+    }
+  }
   if (labelEl) labelEl.textContent = darkMode ? 'Light' : 'Dark';
-  if (botBtn) botBtn.textContent = darkMode ? '☀ Light Mode' : '☾ Dark Mode';
+  if (botBtn) botBtn.textContent = darkMode ? 'Light Mode' : 'Dark Mode';
 
   const setDarkEl = document.getElementById('set-dark-mode');
   if (setDarkEl) setDarkEl.checked = darkMode;
@@ -1332,8 +1545,17 @@ async function setThemePreset(theme) {
 }
 
 async function bootstrap() {
+  if (IS_MINI_WINDOW) {
+    state.miniPlayer = true;
+    document.body.classList.add('mini-player-mode', 'is-mini-window');
+    initMiniPlayerWindowClient();
+    return;
+  }
+
   applyThemeState();
   setupAppleWebBridgeListener();
+  setupSpotifyAuthListener();
+  setupMainMiniCommandListener();
   setupDragDropUploads();
   setupAiLyricsListener();
   try {
@@ -1353,8 +1575,9 @@ async function bootstrap() {
     invoke('apple_web_init', { show: false }).catch(() => {});
   }
 
-  // Auto-load authenticated Apple Music account data if signed in
+  // Auto-load authenticated Apple Music & Spotify account data if signed in
   loadAppleAccountData();
+  loadSpotifyAccountData();
 
   // Auto-scan local folders if empty
   if (!state.store.tracks || state.store.tracks.length === 0) {
@@ -1399,10 +1622,14 @@ async function playTrack(track, queueList = null, playOpts = {}) {
 
   const gen = ++state.playGeneration;
   cancelAutomix();
+  if (state.currentTrack && state.currentTrack.id !== track.id) {
+    state.playHistory = [state.currentTrack, ...(state.playHistory || []).filter((h) => h && h.id !== state.currentTrack.id)].slice(0, 60);
+  }
   state.currentTrack = track;
   updateAmbientColors(track);
   updateNowPlayingUI();
   updatePlaybackProgressUI(0, track.duration || 0);
+  if (state.miniPlayer && state.miniTab === 'queue') renderMiniPlayerQueue();
 
   // Pause both decks and any previous Apple Web stream
   audioDeckA.pause();
@@ -1410,7 +1637,22 @@ async function playTrack(track, queueList = null, playOpts = {}) {
   if (state.usingMusicKit) {
     invoke('apple_web_control', { action: 'stop' }).catch(() => {});
   }
+  if (state.usingSpotifySdk) {
+    if (state.spotifyPlayer) {
+      state.spotifyPlayer.pause().catch(() => {});
+    } else {
+      invoke('spotify_player_control', {
+        action: 'pause',
+        deviceId: state.spotifyDeviceId || null,
+      }).catch(() => {});
+    }
+  }
   state.usingMusicKit = false;
+  state.usingSpotifySdk = false;
+  if (state.spotifyPollTimer) {
+    clearInterval(state.spotifyPollTimer);
+    state.spotifyPollTimer = null;
+  }
   state.appleWebStartedSec = 0;
   state.appleWebEnding = false;
   state.automixMkStarted = false;
@@ -1488,7 +1730,59 @@ async function playTrack(track, queueList = null, playOpts = {}) {
     };
 
     const isCloudUpload = track.sourceType === 'cloud_upload' || (track.id && track.id.startsWith('am-i.'));
+    const isSpotifyTrack = track.sourceType === 'spotify' || (track.id && String(track.id).startsWith('sp-'));
     let played = false;
+
+    // 1b. Sanctioned Spotify Web Playback SDK / Connect (Spotify Premium) or 30s official preview
+    if (isSpotifyTrack) {
+      const sp = state.store.spotifySession || {};
+      const spTrackId = track.remoteId || String(track.id || '').replace(/^sp-/, '');
+      if (sp.hasSpotifyAuth && sp.product === 'premium' && spTrackId) {
+        document.getElementById('np-artist').textContent = `${track.artist} — Connecting Spotify...`;
+        try {
+          await invoke('spotify_player_control', {
+            action: 'play',
+            trackId: spTrackId,
+            deviceId: state.spotifyDeviceId || null,
+          });
+          if (gen !== state.playGeneration) return;
+          state.usingSpotifySdk = true;
+          state.spotifyPosMs = 0;
+          state.spotifyDurMs = (track.duration || 0) * 1000;
+          state.isPlaying = true;
+          window.coverShaderEngine.setPlaying(true);
+          updatePlayButtons();
+          document.getElementById('np-artist').textContent = `${track.artist} — ${track.album} (Spotify)`;
+          state.spotifyPollTimer = setInterval(() => {
+            if (!state.usingSpotifySdk || !state.isPlaying) return;
+            state.spotifyPosMs = Math.min(state.spotifyDurMs || 9999999, state.spotifyPosMs + 500);
+            updatePlaybackProgressUI(state.spotifyPosMs / 1000, (state.spotifyDurMs || (track.duration * 1000)) / 1000);
+            syncLyricsHighlight(state.spotifyPosMs / 1000);
+          }, 500);
+          played = true;
+        } catch (spErr) {
+          console.warn('[Spotify playback fallback]:', spErr);
+          state.usingSpotifySdk = false;
+        }
+      }
+      if (!played && gen === state.playGeneration) {
+        if (track.previewUrl) {
+          setDeckMediaSource(audioEl, track.previewUrl);
+          audioEl.volume = currentVolume;
+          try {
+            await audioEl.play();
+            if (gen !== state.playGeneration) return;
+            state.isPlaying = true;
+            updatePlayButtons();
+            document.getElementById('np-artist').textContent = `${track.artist} — ${track.album} (Spotify Preview)`;
+            played = true;
+          } catch (_) {}
+        }
+        if (!played) {
+          toast('Spotify full-track streaming requires Spotify Premium or an active Spotify device');
+        }
+      }
+    }
 
     // 2. Uploaded iCloud track (unreleased / personal upload) direct from Apple iCloud webPlayback
     if (isCloudUpload && state.store.session?.hasMusickitAuth) {
@@ -1508,7 +1802,7 @@ async function playTrack(track, queueList = null, playOpts = {}) {
     // 3. Official Apple Music Web Player Engine (streams directly from music.apple.com for Replay minutes)
     let webInitErr = '';
     const hasSessionAuth = !!(state.store.session?.hasMusickitAuth || state.appleWebAuthorized);
-    if (!played && hasSessionAuth && (track.remoteId || track.id)) {
+    if (!played && !isSpotifyTrack && hasSessionAuth && (track.remoteId || track.id)) {
       document.getElementById('np-artist').textContent = `${track.artist} — Connecting Apple Music...`;
       try {
         await invoke('apple_web_init', { show: false });
@@ -1525,7 +1819,7 @@ async function playTrack(track, queueList = null, playOpts = {}) {
         if (state.appleWebReady) {
           state.usingMusicKit = true;
           state.isPlaying = true;
-          window.coverShaderEngine.isPlaying = true;
+          window.coverShaderEngine.setPlaying(true);
           updatePlayButtons();
           const startVol = typeof playOpts.initialVolume === 'number' ? playOpts.initialVolume : currentVolume;
           await invoke('apple_web_play', {
@@ -1550,7 +1844,7 @@ async function playTrack(track, queueList = null, playOpts = {}) {
     }
 
     if (gen !== state.playGeneration) return;
-    if (!played) {
+    if (!played && !isSpotifyTrack) {
       await playCatalogPreviewFallback(track, gen, webInitErr);
     }
   }
@@ -1633,10 +1927,9 @@ function updateNowPlayingUI() {
 
   const isFav = t && (state.store.favorites || []).includes(t.id);
   const favBtn = document.getElementById('btn-np-fav');
-  favBtn.textContent = isFav ? '♥' : '♡';
-  favBtn.classList.toggle('active', !!isFav);
+  if (favBtn) favBtn.classList.toggle('active', !!isFav);
 
-  window.motionCovers.renderCover(document.getElementById('mini-cover-slot'), t, state.store, {
+  window.motionCovers?.renderCover(document.getElementById('mini-cover-slot'), t, state.store, {
     showBadge: false,
     enableShader: true,
   });
@@ -1660,6 +1953,8 @@ function updateNowPlayingUI() {
       enableShader: true,
     });
   }
+  syncMiniPlayerMeta(t, art);
+  if (!IS_MINI_WINDOW && state.miniPlayer) broadcastMiniSync(true);
 }
 
 function updatePlayButtons() {
@@ -1669,19 +1964,28 @@ function updatePlayButtons() {
   const fsPlay = document.getElementById('fs-play');
   const fsPlayIcon = document.getElementById('fs-icon-play');
   const fsPauseIcon = document.getElementById('fs-icon-pause');
+  const ampPlay = document.getElementById('amp-btn-play');
+  const ampPlayIcon = document.getElementById('amp-icon-play');
+  const ampPauseIcon = document.getElementById('amp-icon-pause');
   playBtn?.classList.toggle('is-playing', !!state.isPlaying);
   fsPlay?.classList.toggle('is-playing', !!state.isPlaying);
+  ampPlay?.classList.toggle('is-playing', !!state.isPlaying);
   if (state.isPlaying) {
     playIcon.style.display = 'none';
     pauseIcon.style.display = 'block';
     if (fsPlayIcon) fsPlayIcon.style.display = 'none';
     if (fsPauseIcon) fsPauseIcon.style.display = 'block';
+    if (ampPlayIcon) ampPlayIcon.style.display = 'none';
+    if (ampPauseIcon) ampPauseIcon.style.display = 'block';
   } else {
     playIcon.style.display = 'block';
     pauseIcon.style.display = 'none';
     if (fsPlayIcon) fsPlayIcon.style.display = 'block';
     if (fsPauseIcon) fsPauseIcon.style.display = 'none';
+    if (ampPlayIcon) ampPlayIcon.style.display = 'block';
+    if (ampPauseIcon) ampPauseIcon.style.display = 'none';
   }
+  if (!IS_MINI_WINDOW && state.miniPlayer) broadcastMiniSync(true);
   syncDiscordPresence();
 }
 
@@ -1754,7 +2058,22 @@ function togglePlayPause() {
     const nextPlay = !state.isPlaying;
     invoke('apple_web_control', { action: nextPlay ? 'play' : 'pause' }).catch(() => {});
     state.isPlaying = nextPlay;
-    window.coverShaderEngine.isPlaying = state.isPlaying;
+    window.coverShaderEngine.setPlaying(state.isPlaying);
+    updatePlayButtons();
+    return;
+  }
+  if (state.usingSpotifySdk) {
+    const nextPlay = !state.isPlaying;
+    if (state.spotifyPlayer) {
+      (nextPlay ? state.spotifyPlayer.resume() : state.spotifyPlayer.pause()).catch(() => {});
+    } else {
+      invoke('spotify_player_control', {
+        action: nextPlay ? 'play' : 'pause',
+        deviceId: state.spotifyDeviceId || null,
+      }).catch(() => {});
+    }
+    state.isPlaying = nextPlay;
+    window.coverShaderEngine.setPlaying(state.isPlaying);
     updatePlayButtons();
     return;
   }
@@ -2285,7 +2604,7 @@ function updateLyricsToolbar({ source = '', provider = '', canGenerate = false, 
   if (cancelBtn) cancelBtn.onclick = closePasteLyricsBox;
 
   genBtn.classList.toggle('hidden', !canGenerate || state.aiLyricsBusyTrackId === track.id);
-  genBtn.textContent = hasPlain ? '✦ Sync Lyrics with AI' : '✦ Generate AI Lyrics';
+  genBtn.textContent = hasPlain ? 'Sync Lyrics' : 'Generate Synced Lyrics';
   genBtn.onclick = () => triggerAiLyricsGeneration(track, state.plainLyrics || '', false);
 
   regenBtn.classList.toggle('hidden', !isAi && source !== 'instrumental');
@@ -2425,6 +2744,8 @@ function applyLyricsResultToUI(track, res, allowAuto = true) {
     state.plainLyrics = '';
     container.innerHTML = `<div class="lyrics-empty">${escapeHtml(res.plainLyrics || 'Instrumental / No vocals detected')}</div>`;
     updateLyricsToolbar({ source: 'instrumental', provider: res.provider, isAi: false, track });
+    renderMiniPlayerLyrics();
+    if (!IS_MINI_WINDOW && state.miniPlayer) broadcastMiniSync(true);
     return;
   }
 
@@ -2432,6 +2753,8 @@ function applyLyricsResultToUI(track, res, allowAuto = true) {
     state.lyrics = parseLrc(res.syncedLyrics);
     state.plainLyrics = res.plainLyrics || '';
     renderLyricsLines();
+    renderMiniPlayerLyrics();
+    if (!IS_MINI_WINDOW && state.miniPlayer) broadcastMiniSync(true);
     updateLyricsToolbar({
       source: res.source || 'lrclib',
       provider: res.provider,
@@ -2450,6 +2773,8 @@ function applyLyricsResultToUI(track, res, allowAuto = true) {
       .filter(Boolean)
       .map((l) => `<div class="lyric-line is-plain">${escapeHtml(l)}</div>`)
       .join('');
+    renderMiniPlayerLyrics();
+    if (!IS_MINI_WINDOW && state.miniPlayer) broadcastMiniSync(true);
     updateLyricsToolbar({
       source: res.source || 'lrclib',
       provider: res.provider,
@@ -2466,11 +2791,12 @@ function applyLyricsResultToUI(track, res, allowAuto = true) {
 
   state.lyrics = [];
   state.plainLyrics = '';
+  renderMiniPlayerLyrics();
   container.innerHTML = `
     <div class="ai-lyrics-empty-cta">
       <div class="lyrics-empty">No synced lyrics found for this track.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button id="inline-ai-gen-btn" class="pill-btn primary">✦ Generate AI Lyrics</button>
+        <button id="inline-ai-gen-btn" class="pill-btn primary">Generate Synced Lyrics</button>
         <button id="inline-paste-lyrics-btn" class="pill-btn subtle">📋 Paste Plain Lyrics</button>
       </div>
     </div>
@@ -2555,6 +2881,18 @@ function syncLyricsHighlight(currentSec) {
       n.classList.remove('active');
     }
   });
+  if (IS_MINI_WINDOW && state.miniTab === 'lyrics') {
+    const ampNodes = document.querySelectorAll('#amp-lyrics-scroll .amp-lyric-line:not(.is-plain)');
+    ampNodes.forEach((n, i) => {
+      const isAct = i === activeIdx;
+      if (isAct && !n.classList.contains('active')) {
+        n.classList.add('active');
+        n.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      } else if (!isAct) {
+        n.classList.remove('active');
+      }
+    });
+  }
 }
 
 // ============================================================================
@@ -2609,6 +2947,9 @@ function renderCurrentView() {
     }
     case 'apple_playlist':
       renderApplePlaylistView(root, state.viewArg);
+      break;
+    case 'spotify_playlist':
+      renderSpotifyPlaylistView(root, state.viewArg);
       break;
     case 'settings':
       renderSettingsView(root);
@@ -2706,6 +3047,82 @@ async function addAlbumToLibraryAction(album, btnEl = null) {
   }
 }
 
+async function removeAlbumFromLibraryAction(album, btnEl = null) {
+  if (!album) return false;
+  const title = album.title || album.album || 'Album';
+  const artist = album.artist || 'Unknown Artist';
+  const count = Array.isArray(album.tracks) && album.tracks.length ? album.tracks.length : null;
+  const confirmed = await showConfirmModal({
+    title: 'Remove Album from Library?',
+    message: `Do you want to delete "${title}" by ${artist}${count ? ` (${count} tracks)` : ''} from your library?`,
+    confirmText: 'Delete Album',
+    danger: true,
+    triggerEl: btnEl,
+  });
+  if (!confirmed) return false;
+
+  const prevText = btnEl ? btnEl.textContent : '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = 'Removing...';
+  }
+  try {
+    const aKey = album.albumKey || normalizeKey(artist, title);
+    const gKey = album.groupKey || getAlbumGroupKey({ album: title, artist });
+    const res = await invoke('remove_album_from_library', {
+      albumKey: aKey,
+      groupKey: gKey,
+      title,
+      artist,
+    });
+    if (Array.isArray(res?.tracks)) state.store.tracks = res.tracks;
+    if (Array.isArray(res?.pinnedAlbums)) state.store.pinnedAlbums = res.pinnedAlbums;
+    if (Array.isArray(res?.favorites)) state.store.favorites = res.favorites;
+
+    const normTitle = String(title).trim().toLowerCase();
+    const normPrimary = extractPrimaryArtist(artist).toLowerCase();
+    const isMatch = (t) => {
+      if (!t) return false;
+      const tKey = t.albumKey || normalizeKey(t.artist, t.album);
+      if (tKey === aKey || getAlbumGroupKey(t) === gKey) return true;
+      return String(t.album || '').trim().toLowerCase() === normTitle &&
+        (!normPrimary || extractPrimaryArtist(t.artist || '').toLowerCase() === normPrimary);
+    };
+    state.cloudSongs = (state.cloudSongs || []).filter((t) => !isMatch(t));
+    state.appleAlbums = (state.appleAlbums || []).filter((a) =>
+      String(a?.title || '').trim().toLowerCase() !== normTitle ||
+      (normPrimary && !String(a?.artist || '').toLowerCase().includes(normPrimary))
+    );
+
+    refreshSidebarBadges();
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.classList.remove('added');
+      if (btnEl.classList.contains('cover-add-fab')) {
+        btnEl.textContent = '+';
+      } else {
+        btnEl.classList.remove('subtle');
+        btnEl.classList.add('accent-outline');
+        btnEl.textContent = '+ Add to Library';
+      }
+    }
+    if (['albums', 'songs', 'recents', 'home', 'favorites', 'unreleased'].includes(state.view)) {
+      renderCurrentView();
+    } else if (state.view === 'album_detail') {
+      renderAlbumDetailView(document.getElementById('main-content'), album);
+    }
+    toast(`Deleted "${title}" (${res?.removedCount || 0} tracks) from Library`);
+    return true;
+  } catch (e) {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = prevText || '✓ In Library';
+    }
+    toast(`Could not remove album: ${e}`);
+    return false;
+  }
+}
+
 function createAlbumCard(album, tall = false) {
   const card = document.createElement('div');
   card.className = 'media-card';
@@ -2713,14 +3130,17 @@ function createAlbumCard(album, tall = false) {
   const coverWrap = document.createElement('div');
   const repTrack = album.tracks?.[0] || album;
   const inLib = !album.isSongCard && isAlbumInLibrary(album);
-  const showAddHover = !album.isSongCard && (album.id || !inLib);
   window.motionCovers.renderCover(coverWrap, repTrack, state.store, {
     tall,
     showBadge: true,
     interactive: true,
     enableShader: false,
     isInLibrary: inLib,
-    onAddAlbum: showAddHover ? (btn) => addAlbumToLibraryAction(album, btn) : null,
+    onAddAlbum: !album.isSongCard
+      ? (btn) => (isAlbumInLibrary(album)
+          ? removeAlbumFromLibraryAction(album, btn)
+          : addAlbumToLibraryAction(album, btn))
+      : null,
     onPlay: async () => {
       if (album.tracks?.length) {
         playTrack(album.tracks[0], album.tracks);
@@ -2997,7 +3417,8 @@ function renderHomeView(root) {
   root.innerHTML = '';
 
   const albums = groupAlbums(state.store.tracks);
-  if (!albums.length && !state.appleFavorites.length && !state.appleRecent.length && !(state.store.pinnedAlbums || []).length) {
+  const hasSpotifyData = (state.spotifyRecent || []).length || (state.spotifySavedTracks || []).length;
+  if (!albums.length && !state.appleFavorites.length && !state.appleRecent.length && !hasSpotifyData && !(state.store.pinnedAlbums || []).length) {
     const empty = document.createElement('div');
     empty.className = 'settings-panel';
     empty.innerHTML = `
@@ -3114,6 +3535,28 @@ function renderHomeView(root) {
     });
     root.appendChild(grid2);
   }
+
+  // Spotify Recently Played (when connected)
+  if ((state.spotifyRecent || []).length) {
+    const secSp = document.createElement('div');
+    secSp.className = 'section-header';
+    secSp.innerHTML = `<h2 class="section-title">Recently Played on Spotify</h2>`;
+    root.appendChild(secSp);
+
+    const gridSp = document.createElement('div');
+    gridSp.className = 'card-grid';
+    state.spotifyRecent.slice(0, 10).forEach((t) => {
+      gridSp.appendChild(createAlbumCard({
+        albumKey: t.albumKey,
+        title: t.title,
+        artist: t.artist,
+        artworkUrl: t.artworkUrl,
+        tracks: [t],
+        isSongCard: true,
+      }));
+    });
+    root.appendChild(gridSp);
+  }
 }
 
 function renderAnimatedCoversStudio(root) {
@@ -3124,7 +3567,7 @@ function renderAnimatedCoversStudio(root) {
         <p class="page-subtitle">Manage custom MP4/GIF/APNG covers, HLS motion artwork, and real-time audio-reactive shaders</p>
       </div>
       <div style="display:flex;gap:10px;">
-        <button id="studio-pick-track" class="pill-btn primary">✦ Add Cover to Any Song</button>
+        <button id="studio-pick-track" class="pill-btn primary">Add Cover</button>
       </div>
     </div>
   `;
@@ -3146,7 +3589,7 @@ function renderAnimatedCoversStudio(root) {
     empty.className = 'settings-panel';
     empty.innerHTML = `
       <p style="color:var(--text-secondary);line-height:1.5;">
-        You haven't assigned custom animated covers yet. Hover any album or click <strong>✦ Cover</strong> on any song to attach an <strong>MP4/WebM/GIF/APNG</strong>, fetch <strong>Apple Music Motion (.m3u8)</strong>, or pick an <strong>Audio-Reactive Shader</strong>!
+        You haven't assigned custom animated covers yet. Hover any album or click <strong>Cover</strong> on any song to attach an <strong>MP4/WebM/GIF/APNG</strong>, Apple Motion stream, or audio-reactive shader.
       </p>
     `;
     root.appendChild(empty);
@@ -3242,11 +3685,13 @@ function renderAnimatedCoversStudio(root) {
 async function fetchAlbumDetailCached({ id = null, albumKey = null, title = '', artist = '' }) {
   const key = id ? `id:${id}` : (albumKey || normalizeKey(artist, title));
   if (albumDetailCache.has(key)) return albumDetailCache.get(key);
-  const res = await invoke('get_album_detail', {
-    albumId: id || null,
-    albumTitle: title || null,
-    artistName: artist || null,
-  });
+  const res = id && String(id).startsWith('sp-alb-')
+    ? await invoke('get_spotify_album_detail', { albumId: id })
+    : await invoke('get_album_detail', {
+        albumId: id || null,
+        albumTitle: title || null,
+        artistName: artist || null,
+      });
   if (res && res.tracks?.length) {
     albumDetailCache.set(key, res);
   }
@@ -3446,7 +3891,7 @@ async function renderAlbumDetailView(root, albumArg) {
         <div class="detail-actions">
           <button id="detail-play-all" class="pill-btn primary" ${!data.tracks.length ? 'disabled' : ''}>▶ Play Album</button>
           <button id="detail-add-library" class="pill-btn ${inLib ? 'subtle' : 'accent-outline'}">${inLib ? '✓ In Library' : '+ Add to Library'}</button>
-          <button id="detail-animate-album" class="pill-btn subtle">✦ Customize Cover</button>
+          <button id="detail-animate-album" class="pill-btn subtle">Customize Cover</button>
           <button id="detail-share-album" class="pill-btn subtle">↗ Share</button>
         </div>
       </div>
@@ -3464,7 +3909,11 @@ async function renderAlbumDetailView(root, albumArg) {
       if (data.tracks.length) playTrack(data.tracks[0], data.tracks);
     };
     hero.querySelector('#detail-add-library').onclick = (e) => {
-      addAlbumToLibraryAction(data, e.currentTarget);
+      if (isAlbumInLibrary(data)) {
+        removeAlbumFromLibraryAction(data, e.currentTarget);
+      } else {
+        addAlbumToLibraryAction(data, e.currentTarget);
+      }
     };
     hero.querySelector('#detail-animate-album').onclick = (e) => {
       openCoverModal(repTrack, 'album', null, e.currentTarget);
@@ -3892,7 +4341,7 @@ async function renderFavoritesView(root) {
   const seenIds = new Set();
   const seenKeys = new Set();
   const combined = [];
-  for (const t of [...orderedLocalFavs, ...state.appleFavorites]) {
+  for (const t of [...orderedLocalFavs, ...state.appleFavorites, ...(state.spotifySavedTracks || [])]) {
     const tk = t.trackKey || normalizeKey(t.artist || '', t.title || '');
     if (seenIds.has(t.id) || (tk && seenKeys.has(tk))) continue;
     seenIds.add(t.id);
@@ -4134,22 +4583,53 @@ async function renderApplePlaylistView(root, playlistId) {
   }
 }
 
+async function renderSpotifyPlaylistView(root, playlistId) {
+  const meta = (state.spotifyPlaylists || []).find((p) => p.id === playlistId);
+  const title = meta?.title || 'Spotify Playlist';
+
+  if (state.spotifyPlaylistTracks.has(playlistId)) {
+    const tracks = state.spotifyPlaylistTracks.get(playlistId);
+    renderSongsView(root, title, tracks, `Spotify Playlist • ${tracks.length} tracks`);
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">${escapeHtml(title)}</h1>
+        <p class="page-subtitle">Loading tracks from Spotify...</p>
+      </div>
+    </div>
+  `;
+
+  try {
+    const tracks = await invoke('get_spotify_playlist_tracks', { playlistId });
+    state.spotifyPlaylistTracks.set(playlistId, tracks);
+    if (state.view === 'spotify_playlist' && state.viewArg === playlistId) {
+      renderSongsView(root, title, tracks, `Spotify Playlist • ${tracks.length} tracks`);
+    }
+  } catch (e) {
+    toast(`Could not load Spotify playlist: ${e}`);
+  }
+}
+
 function renderSettingsView(root) {
   const s = state.store.settings;
   const sess = state.store.session;
+  const sp = state.store.spotifySession || {};
   const currentTheme = s.theme === 'modern' ? 'modern' : 'itunes';
   root.innerHTML = `
     <div class="page-header">
       <div>
-        <h1 class="page-title">Settings &amp; Apple Music Auth</h1>
-        <p class="page-subtitle">Configure appearance, local audio folders, animated cover defaults, and MusicKit Web login</p>
+        <h1 class="page-title">Settings &amp; Connected Accounts</h1>
+        <p class="page-subtitle">Configure appearance, local audio folders, animated covers, Apple Music, and Spotify</p>
       </div>
     </div>
     <div class="settings-panel">
       <div class="color-themes-header">
         <div>
           <h3>Appearance &amp; Theme</h3>
-          <p style="font-size:13px;color:var(--text-secondary);margin-top:2px;">Choose a full-window theme — Classic iTunes, Modern Liquid Glass, or 12 classic media player themes</p>
+          <p style="font-size:13px;color:var(--text-secondary);margin-top:2px;">Choose a window theme — Classic iTunes, Studio Graphite, or 12 classic player themes</p>
         </div>
       </div>
       <div class="form-group">
@@ -4166,7 +4646,7 @@ function renderSettingsView(root) {
       <div class="color-themes-header">
         <div>
           <h3>Color Themes</h3>
-          <p style="font-size:13px;color:var(--text-secondary);margin-top:2px;">Make the app yours — pick a gradient preset or craft your own</p>
+          <p style="font-size:13px;color:var(--text-secondary);margin-top:2px;">Choose an accent and surface palette, or configure a custom theme</p>
         </div>
         <button id="set-reset-color-theme" type="button" class="pill-btn subtle tiny">Default (No Tint)</button>
       </div>
@@ -4234,6 +4714,27 @@ function renderSettingsView(root) {
       </div>
       <div>
         <button id="set-open-web" class="pill-btn subtle">Open Apple Music Web Window</button>
+      </div>
+    </div>
+    <br/>
+    <div class="settings-panel">
+      <h3>Spotify Account (Official OAuth PKCE &amp; Web API)</h3>
+      <p style="font-size:13px;color:var(--text-secondary);line-height:1.5;">
+        Connect your Spotify account to browse playlists, Liked Songs, recently played tracks, and search Spotify.
+        Playback uses the official Spotify Web Playback SDK (Spotify Premium) or official 30s previews.
+        Add Redirect URI <code style="user-select:all;">http://127.0.0.1:43821/callback</code> in your Spotify Developer Dashboard app.
+      </p>
+      <div class="folder-chip">
+        <span>${sp.hasSpotifyAuth ? `Connected as ${escapeHtml(sp.userName || 'Spotify User')} • ${escapeHtml((sp.country || 'US').toUpperCase())} • ${escapeHtml((sp.product || 'free').toUpperCase())}` : 'Not connected to Spotify'}</span>
+      </div>
+      <div class="inline-input-row">
+        <input id="set-sp-client-id" class="settings-input" type="text" placeholder="Spotify App Client ID" value="${escapeHtml(sp.clientId || '')}" />
+        <button id="set-sp-oauth-btn" type="button" class="pill-btn primary">Sign in with Spotify</button>
+      </div>
+      <div class="inline-input-row">
+        <input id="set-sp-token-input" class="settings-input" type="password" placeholder="Or paste Spotify OAuth access token" value="${escapeHtml(sp.accessToken || '')}" />
+        <button id="set-sp-token-btn" type="button" class="pill-btn subtle">Save Token</button>
+        ${sp.hasSpotifyAuth ? '<button id="set-sp-logout-btn" type="button" class="pill-btn danger">Sign Out</button>' : ''}
       </div>
     </div>
     <br/>
@@ -4346,6 +4847,49 @@ function renderSettingsView(root) {
     }
   };
 
+  root.querySelector('#set-sp-oauth-btn').onclick = async () => {
+    const cid = root.querySelector('#set-sp-client-id').value.trim();
+    if (!cid) return toast('Enter your Spotify App Client ID first');
+    try {
+      toast('Opening Spotify sign-in window...');
+      await invoke('start_spotify_oauth_login', { clientId: cid });
+    } catch (e) {
+      toast(`Spotify OAuth failed: ${e}`);
+    }
+  };
+  root.querySelector('#set-sp-token-btn').onclick = async () => {
+    const tok = root.querySelector('#set-sp-token-input').value.trim();
+    const cid = root.querySelector('#set-sp-client-id').value.trim();
+    if (!tok) return toast('Paste a Spotify OAuth access token');
+    try {
+      state.store.spotifySession = await invoke('login_spotify_with_token', {
+        accessToken: tok,
+        clientId: cid || null,
+      });
+      updateAccountUI();
+      await loadSpotifyAccountData();
+      renderCurrentView();
+      toast(`Spotify connected as ${state.store.spotifySession.userName}`);
+    } catch (e) {
+      toast(`Spotify auth failed: ${e}`);
+    }
+  };
+  root.querySelector('#set-sp-logout-btn')?.addEventListener('click', async () => {
+    try {
+      state.store.spotifySession = await invoke('logout_spotify');
+      state.spotifyPlaylists = [];
+      state.spotifySavedTracks = [];
+      state.spotifyAlbums = [];
+      state.spotifyRecent = [];
+      updateAccountUI();
+      refreshSidebarBadges();
+      renderCurrentView();
+      toast('Signed out of Spotify');
+    } catch (e) {
+      toast(`Spotify sign out failed: ${e}`);
+    }
+  });
+
   root.querySelector('#set-sync-apple-cloud').onchange = async (e) => {
     state.store.settings.syncUploadsToAppleCloud = e.target.checked;
     await invoke('update_settings', { settings: state.store.settings });
@@ -4433,12 +4977,12 @@ function renderSettingsView(root) {
       },
       {
         id: 'modern',
-        name: 'Modern Liquid Glass',
-        sub: 'Translucent Dock • Spatial',
+        name: 'Studio Graphite',
+        sub: 'Neutral charcoal • Cover accent',
         thumb: null,
-        chromeBg: 'linear-gradient(135deg, #272732 0%, #15151c 100%)',
-        canvasBg: '#0d0d10',
-        accent: '#fa243c',
+        chromeBg: '#18181b',
+        canvasBg: '#141415',
+        accent: '#e5384b',
       },
     ];
 
@@ -4451,7 +4995,7 @@ function renderSettingsView(root) {
       card.setAttribute('data-theme-kind', 'base');
       const thumbHtml = bt.thumb
         ? `<img src="${escapeHtml(bt.thumb)}" alt="${escapeHtml(bt.name)}" />`
-        : `<span class="theme-modern-orb" aria-hidden="true">♫</span>`;
+        : `<span class="theme-modern-orb" aria-hidden="true"></span>`;
       card.innerHTML = `
         <div class="theme-preset-thumb ${bt.id === 'modern' ? 'is-modern' : 'is-itunes'}">${thumbHtml}</div>
         <div class="theme-preset-name">${escapeHtml(bt.name)}</div>
@@ -4905,32 +5449,425 @@ document.getElementById('btn-nav-back').onclick = () => {
 };
 
 document.getElementById('win-min').onclick = () => invoke('window_minimize');
-document.getElementById('win-max').onclick = () => {
-  if (state.miniPlayer) return toggleMiniPlayer(false);
-  return invoke('window_toggle_maximize');
-};
+document.getElementById('win-max').onclick = () => invoke('window_toggle_maximize');
 document.getElementById('win-close').onclick = () => invoke('window_close');
 document.getElementById('btn-open-apple-web').onclick = () => invoke('open_apple_music_web');
 
-async function toggleMiniPlayer(forceState = null) {
-  const next = typeof forceState === 'boolean' ? forceState : !state.miniPlayer;
-  if (next && isSheetOpen) closeFullscreenSheet();
-  if (next && isWindowVisualizerOpen) setWindowVisualizer(false);
+let lastMiniSyncAt = 0;
+let lastMiniCoverKey = '';
+let lastMiniLyricsSig = '';
+let lastMiniQueueSig = '';
+
+function buildMiniSyncSnapshot() {
+  const t = state.currentTrack || null;
+  const art = t ? window.motionCovers.getStaticArt(t) : '';
+  const upcoming = state.queueIndex >= 0 ? state.queue.slice(state.queueIndex + 1, state.queueIndex + 26) : [];
+  return {
+    track: t,
+    artUrl: art,
+    isPlaying: !!state.isPlaying,
+    curSec: Number(state.lastKnownCur || 0),
+    durSec: Number(state.lastKnownDur || getActiveDuration() || t?.duration || 0),
+    volume: Number(currentVolume),
+    shuffle: !!state.shuffle,
+    repeat: !!state.repeat,
+    miniAutoplay: !!state.miniAutoplay,
+    isFavorite: !!(t && (state.store.favorites || []).includes(t.id)),
+    upcoming,
+    playHistory: (state.playHistory || []).slice(0, 30),
+    tracksPool: (state.store?.tracks || []).slice(0, 40),
+    lyrics: state.lyrics || [],
+    plainLyrics: state.plainLyrics || '',
+    settings: state.store?.settings || {},
+    coverRules: state.store?.coverRules || {},
+  };
+}
+
+function broadcastMiniSync(force = false) {
+  if (IS_MINI_WINDOW || !state.miniPlayer) return;
+  const now = performance.now();
+  if (!force && now - lastMiniSyncAt < 280) return;
+  lastMiniSyncAt = now;
+  invoke('sync_mini_state', { payload: buildMiniSyncSnapshot() }).catch(() => {});
+}
+
+function sendMiniCommand(type, data = {}) {
+  return invoke('dispatch_mini_command', { payload: { type, ...data } }).catch(() => {});
+}
+
+function applyMiniSyncSnapshot(snap) {
+  if (!snap || !IS_MINI_WINDOW) return;
+  if (snap.settings) {
+    state.store.settings = snap.settings;
+    state.store.coverRules = snap.coverRules || {};
+    applyThemeState();
+  }
+  state.currentTrack = snap.track || null;
+  state.isPlaying = !!snap.isPlaying;
+  state.shuffle = !!snap.shuffle;
+  state.repeat = !!snap.repeat;
+  state.miniAutoplay = snap.miniAutoplay !== false;
+  state.lyrics = Array.isArray(snap.lyrics) ? snap.lyrics : [];
+  state.plainLyrics = snap.plainLyrics || '';
+  state._miniSyncedUpcoming = Array.isArray(snap.upcoming) ? snap.upcoming : [];
+  state._miniSyncedHistory = Array.isArray(snap.playHistory) ? snap.playHistory : [];
+  state._miniSyncedPool = Array.isArray(snap.tracksPool) ? snap.tracksPool : [];
+  state.lastKnownCur = Number(snap.curSec || 0);
+  state.lastKnownDur = Number(snap.durSec || 0);
+  if (typeof snap.volume === 'number') {
+    currentVolume = snap.volume;
+    if (ampVolScrubber && !document.getElementById('amp-vol-scrubber')?.classList.contains('is-scrubbing')) {
+      ampVolScrubber.setRatio(currentVolume);
+    }
+  }
+
+  document.body.classList.toggle('is-idle', !state.currentTrack);
+  syncMiniPlayerMeta(state.currentTrack, snap.artUrl || '');
+  updatePlayButtons();
+  updatePlaybackProgressUI(state.lastKnownCur, state.lastKnownDur);
+  if (state.miniTab === 'queue') renderMiniPlayerQueue();
+  if (state.miniTab === 'lyrics') {
+    renderMiniPlayerLyrics();
+    syncLyricsHighlight(state.lastKnownCur);
+  }
+}
+
+async function initMiniPlayerWindowClient() {
+  syncMiniPlayerMeta(state.currentTrack, '');
   try {
-    const applied = await invoke('set_mini_player_mode', { enabled: next });
+    const snap = await invoke('get_mini_sync_snapshot');
+    if (snap) applyMiniSyncSnapshot(snap);
+  } catch (_) {}
+  if (window.__TAURI__?.event?.listen) {
+    window.__TAURI__.event.listen('mini-state-sync', (ev) => {
+      applyMiniSyncSnapshot(ev?.payload);
+    });
+  }
+  sendMiniCommand('request_sync');
+}
+
+function setupMainMiniCommandListener() {
+  if (!window.__TAURI__?.event?.listen) return;
+  window.__TAURI__.event.listen('mini-window-state', (ev) => {
+    const isOpen = !!ev?.payload?.open;
+    state.miniPlayer = isOpen;
+    document.getElementById('btn-mini-player')?.classList.toggle('active', isOpen);
+    document.getElementById('it-btn-mini')?.classList.toggle('active', isOpen);
+    if (isOpen) broadcastMiniSync(true);
+  });
+  window.__TAURI__.event.listen('mini-command', (ev) => {
+    const cmd = ev?.payload || {};
+    switch (cmd.type) {
+      case 'request_sync':
+        state.miniPlayer = true;
+        document.getElementById('btn-mini-player')?.classList.toggle('active', true);
+        document.getElementById('it-btn-mini')?.classList.toggle('active', true);
+        broadcastMiniSync(true);
+        break;
+      case 'play_pause':
+        togglePlayPause();
+        break;
+      case 'prev':
+        playPrev();
+        break;
+      case 'next':
+        playNext();
+        break;
+      case 'seek':
+        if (typeof cmd.sec === 'number') {
+          const dur = getActiveDuration();
+          if (dur > 0) handleSeekCommit(Math.max(0, Math.min(1, cmd.sec / dur)));
+        }
+        break;
+      case 'volume':
+        if (typeof cmd.ratio === 'number') applyVolumeChange(Math.max(0, Math.min(1, cmd.ratio)), 'amp');
+        break;
+      case 'fav':
+        if (state.currentTrack) toggleFavorite(state.currentTrack.id);
+        break;
+      case 'shuffle':
+        toggleShuffleState();
+        broadcastMiniSync(true);
+        break;
+      case 'repeat':
+        toggleRepeatState();
+        broadcastMiniSync(true);
+        break;
+      case 'automix':
+        toggleAutomix().then(() => broadcastMiniSync(true));
+        break;
+      case 'clear_queue':
+        if (state.queueIndex >= 0 && state.queue.length > state.queueIndex + 1) {
+          state.queue = state.queue.slice(0, state.queueIndex + 1);
+        }
+        broadcastMiniSync(true);
+        toast('Cleared Playing Next queue');
+        break;
+      case 'toggle_autoplay':
+        state.miniAutoplay = !state.miniAutoplay;
+        broadcastMiniSync(true);
+        break;
+      case 'play_queue_id': {
+        const target =
+          (state.queue || []).find((x) => x?.id === cmd.id) ||
+          (state.playHistory || []).find((x) => x?.id === cmd.id) ||
+          (state.store?.tracks || []).find((x) => x?.id === cmd.id);
+        if (target) playTrack(target, state.queue.length ? state.queue : [target]);
+        break;
+      }
+      case 'ai_lyrics':
+        if (state.currentTrack) triggerAiLyricsGeneration(state.currentTrack, state.plainLyrics || '', false);
+        break;
+    }
+  });
+}
+
+function syncMiniPlayerMeta(track, artUrl) {
+  const amp = document.getElementById('apple-mini-player');
+  if (!amp) return;
+  const titleEl = document.getElementById('amp-title');
+  const subEl = document.getElementById('amp-sub');
+  const expEl = document.getElementById('amp-explicit');
+  const bgEl = document.getElementById('amp-bg-img');
+  const covEl = document.getElementById('amp-cover-slot');
+
+  if (titleEl) titleEl.textContent = track ? track.title : 'Nothing Playing';
+  if (subEl) subEl.textContent = track ? `${track.artist}${track.album ? ` — ${track.album}` : ''}` : 'Select a track';
+  if (expEl) {
+    const isExp = !!(track?.explicit || track?.contentRating === 'explicit');
+    expEl.classList.toggle('hidden', !isExp);
+  }
+  if (bgEl) {
+    if (artUrl) {
+      if (bgEl.getAttribute('src') !== artUrl) bgEl.src = artUrl;
+      bgEl.classList.add('has-art');
+    } else {
+      bgEl.removeAttribute('src');
+      bgEl.classList.remove('has-art');
+    }
+  }
+  const coverKey = `${track?.id || ''}|${artUrl || ''}|${JSON.stringify(state.store?.settings?.audioReactiveCovers)}`;
+  if (covEl && IS_MINI_WINDOW && coverKey !== lastMiniCoverKey) {
+    lastMiniCoverKey = coverKey;
+    window.motionCovers.renderCover(covEl, track, state.store, {
+      showBadge: false,
+      enableShader: true,
+    });
+  }
+}
+
+function buildMiniQueueRow(track, onClick) {
+  const row = document.createElement('div');
+  row.className = 'amp-q-row';
+  const thumb = window.motionCovers?.getStaticArt?.(track) || 'icons/itunes4.png';
+  const isExp = !!(track?.explicit || track?.contentRating === 'explicit');
+  const dur = track?.duration ? fmtTime(track.duration) : '';
+  row.innerHTML = `
+    <img class="amp-q-thumb" src="${escapeHtml(thumb)}" alt="" loading="lazy" />
+    <div class="amp-q-info">
+      <div class="amp-q-title-row">
+        <span class="amp-q-title">${escapeHtml(track?.title || 'Unknown')}</span>
+        ${isExp ? '<span class="amp-explicit">E</span>' : ''}
+      </div>
+      <div class="amp-q-sub">${escapeHtml(track?.artist || '')}${track?.album ? ` — ${escapeHtml(track.album)}` : ''}</div>
+    </div>
+    <span class="amp-q-dur">${escapeHtml(dur)}</span>
+  `;
+  row.onclick = onClick;
+  return row;
+}
+
+function renderMiniPlayerQueue() {
+  const nextListEl = document.getElementById('amp-queue-list');
+  const autoListEl = document.getElementById('amp-autoplay-list');
+  const histListEl = document.getElementById('amp-history-list');
+  const nextWrap = document.getElementById('amp-q-next-wrap');
+  const histWrap = document.getElementById('amp-q-hist-wrap');
+  const segNext = document.getElementById('amp-seg-next');
+  const segHist = document.getElementById('amp-seg-hist');
+  if (!nextListEl || !histListEl) return;
+
+  const isNext = state.miniQueueSub !== 'history';
+  nextWrap?.classList.toggle('hidden', !isNext);
+  histWrap?.classList.toggle('hidden', isNext);
+  segNext?.classList.toggle('active', isNext);
+  segHist?.classList.toggle('active', !isNext);
+
+  const amBtn = document.getElementById('amp-q-automix');
+  if (amBtn) amBtn.classList.toggle('active', !!state.store?.settings?.automixEnabled);
+  const apBtn = document.getElementById('amp-autoplay-toggle');
+  if (apBtn) apBtn.classList.toggle('active', !!state.miniAutoplay);
+
+  const upcoming = IS_MINI_WINDOW
+    ? (state._miniSyncedUpcoming || [])
+    : (state.queueIndex >= 0 ? state.queue.slice(state.queueIndex + 1, state.queueIndex + 26) : []);
+  const hist = IS_MINI_WINDOW ? (state._miniSyncedHistory || []) : (state.playHistory || []);
+  const pool = IS_MINI_WINDOW ? (state._miniSyncedPool || []) : (state.store?.tracks || []);
+  const qSig = `${state.miniQueueSub}|${state.miniAutoplay}|${state.currentTrack?.id || ''}|${upcoming.map((x) => x?.id).join(',')}|${hist.map((x) => x?.id).join(',')}`;
+  if (qSig === lastMiniQueueSig) return;
+  lastMiniQueueSig = qSig;
+
+  if (isNext) {
+    nextListEl.innerHTML = '';
+    if (upcoming.length === 0) {
+      nextListEl.innerHTML = '<div class="amp-q-empty">No upcoming tracks in queue</div>';
+    } else {
+      upcoming.forEach((tr) => {
+        nextListEl.appendChild(buildMiniQueueRow(tr, () => {
+          if (IS_MINI_WINDOW) sendMiniCommand('play_queue_id', { id: tr.id });
+          else playTrack(tr, state.queue);
+        }));
+      });
+    }
+
+    if (autoListEl) {
+      autoListEl.innerHTML = '';
+      if (state.miniAutoplay) {
+        const queuedIds = new Set(upcoming.map((t) => t?.id).filter(Boolean));
+        if (state.currentTrack?.id) queuedIds.add(state.currentTrack.id);
+        const avail = pool.filter((t) => t && t.id && !queuedIds.has(t.id));
+        const curArtist = (state.currentTrack?.artist || '').toLowerCase();
+        const picks = [
+          ...avail.filter((t) => curArtist && (t.artist || '').toLowerCase().includes(curArtist)),
+          ...avail.filter((t) => !curArtist || !(t.artist || '').toLowerCase().includes(curArtist)),
+        ].slice(0, 8);
+        picks.forEach((tr) => {
+          autoListEl.appendChild(buildMiniQueueRow(tr, () => {
+            if (IS_MINI_WINDOW) sendMiniCommand('play_queue_id', { id: tr.id });
+            else playTrack(tr, [tr, ...picks.filter((x) => x.id !== tr.id)]);
+          }));
+        });
+      }
+    }
+  } else {
+    histListEl.innerHTML = '';
+    if (hist.length === 0) {
+      histListEl.innerHTML = '<div class="amp-q-empty">No playback history yet</div>';
+    } else {
+      hist.slice(0, 30).forEach((tr) => {
+        histListEl.appendChild(buildMiniQueueRow(tr, () => {
+          if (IS_MINI_WINDOW) sendMiniCommand('play_queue_id', { id: tr.id });
+          else playTrack(tr, [tr, ...hist.filter((x) => x.id !== tr.id)]);
+        }));
+      });
+    }
+  }
+}
+
+function renderMiniPlayerLyrics() {
+  const wrap = document.getElementById('amp-lyrics-scroll');
+  if (!wrap) return;
+  const sig = `${state.currentTrack?.id || ''}|${state.lyrics?.length || 0}|${state.plainLyrics?.length || 0}`;
+  if (sig === lastMiniLyricsSig) return;
+  lastMiniLyricsSig = sig;
+  wrap.innerHTML = '';
+
+  if (state.lyrics && state.lyrics.length > 0) {
+    state.lyrics.forEach((line, idx) => {
+      const el = document.createElement('div');
+      el.className = 'amp-lyric-line';
+      el.dataset.idx = idx;
+      el.textContent = line.text;
+      el.onclick = () => {
+        if (IS_MINI_WINDOW) {
+          sendMiniCommand('seek', { sec: line.time });
+        } else if (state.usingMusicKit) {
+          invoke('apple_web_control', { action: 'seek', value: line.time }).catch(() => {});
+        } else if (audioEl.duration) {
+          audioEl.currentTime = line.time;
+        }
+      };
+      wrap.appendChild(el);
+    });
+    const curSec = IS_MINI_WINDOW
+      ? (state.lastKnownCur || 0)
+      : (state.usingMusicKit ? (state.appleWebStartedSec || 0) : (audioEl.currentTime || 0));
+    syncLyricsHighlight(curSec);
+    return;
+  }
+
+  if (state.plainLyrics) {
+    state.plainLyrics.split(/\r?\n/).filter(Boolean).forEach((lineText) => {
+      const el = document.createElement('div');
+      el.className = 'amp-lyric-line is-plain';
+      el.textContent = lineText;
+      wrap.appendChild(el);
+    });
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div class="amp-lyrics-empty">
+      <div>No synced lyrics loaded for this track.</div>
+      <button id="amp-ai-lyrics-btn" class="pill-btn primary">Sync Lyrics</button>
+    </div>
+  `;
+  const btn = document.getElementById('amp-ai-lyrics-btn');
+  if (btn && state.currentTrack) {
+    btn.onclick = () => {
+      if (IS_MINI_WINDOW) sendMiniCommand('ai_lyrics');
+      else triggerAiLyricsGeneration(state.currentTrack, state.plainLyrics || '', false);
+    };
+  }
+}
+
+function syncMiniPlayerDrawer() {
+  const drawer = document.getElementById('amp-drawer');
+  const qPane = document.getElementById('amp-pane-queue');
+  const lPane = document.getElementById('amp-pane-lyrics');
+  const btnQ = document.getElementById('amp-btn-queue');
+  const btnL = document.getElementById('amp-btn-lyrics');
+  const amp = document.getElementById('apple-mini-player');
+  const expanded = !!(state.miniPlayer && state.miniTab);
+
+  if (amp) {
+    amp.setAttribute('aria-hidden', state.miniPlayer ? 'false' : 'true');
+  }
+  if (drawer) drawer.classList.toggle('hidden', !expanded);
+  if (qPane) qPane.classList.toggle('hidden', state.miniTab !== 'queue');
+  if (lPane) lPane.classList.toggle('hidden', state.miniTab !== 'lyrics');
+  if (btnQ) btnQ.classList.toggle('active', state.miniTab === 'queue');
+  if (btnL) btnL.classList.toggle('active', state.miniTab === 'lyrics');
+
+  if (state.miniTab === 'queue') renderMiniPlayerQueue();
+  if (state.miniTab === 'lyrics') renderMiniPlayerLyrics();
+
+  if (IS_MINI_WINDOW) {
+    invoke('set_mini_player_size', { expanded }).catch(() => {});
+  }
+}
+
+function toggleMiniDrawerTab(tab) {
+  state.miniTab = state.miniTab === tab ? null : tab;
+  document.getElementById('amp-vol-popover')?.classList.add('hidden');
+  document.getElementById('amp-more-menu')?.classList.add('hidden');
+  syncMiniPlayerDrawer();
+}
+
+async function toggleMiniPlayer(forceState = null) {
+  if (IS_MINI_WINDOW) {
+    return invoke('set_mini_player_mode', { enabled: false });
+  }
+  const next = typeof forceState === 'boolean' ? forceState : !state.miniPlayer;
+  if (next) {
+    await invoke('sync_mini_state', { payload: buildMiniSyncSnapshot() }).catch(() => {});
+  }
+  try {
+    const applied = await invoke('set_mini_player_mode', { enabled: next, expanded: false });
     state.miniPlayer = !!applied;
   } catch (e) {
     state.miniPlayer = next;
   }
-  document.body.classList.toggle('mini-player-mode', state.miniPlayer);
-  const topLabel = document.getElementById('mini-btn-label');
-  const topIcon = document.getElementById('mini-btn-icon');
   const topBtn = document.getElementById('btn-mini-player');
   const stBtn = document.getElementById('it-btn-mini');
-  if (topLabel) topLabel.textContent = state.miniPlayer ? 'Full' : 'Mini';
-  if (topIcon) topIcon.textContent = state.miniPlayer ? '⤢' : '◱';
-  if (topBtn) topBtn.title = state.miniPlayer ? 'Return to Full iTunes Window (Ctrl+M)' : 'Switch to Mini Player (Ctrl+M)';
+  if (topBtn) {
+    topBtn.classList.toggle('active', state.miniPlayer);
+    topBtn.title = state.miniPlayer ? 'Close Floating Mini Player (Ctrl+M)' : 'Open Floating Mini Player (Ctrl+M)';
+  }
   if (stBtn) stBtn.classList.toggle('active', state.miniPlayer);
+  if (state.miniPlayer) {
+    setTimeout(() => broadcastMiniSync(true), 220);
+  }
 }
 
 async function handleDroppedPaths(paths) {
@@ -4998,6 +5935,26 @@ document.getElementById('btn-new-playlist').onclick = async () => {
   toast(`Created playlist "${pl.title}"`);
 };
 
+// Unified Catalog Search (Apple Music + Spotify when signed in)
+async function performCatalogSearch(query) {
+  const [amRes, spRes] = await Promise.all([
+    invoke('search_catalog', { query }).catch(() => null),
+    state.store.spotifySession?.hasSpotifyAuth
+      ? invoke('search_spotify_catalog', { query }).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  const base = amRes || { songs: [], albums: [], artists: [], playlists: [] };
+  if (spRes) {
+    return {
+      songs: [...(base.songs || []), ...(spRes.songs || [])],
+      albums: [...(base.albums || []), ...(spRes.albums || [])],
+      artists: [...(base.artists || []), ...(spRes.artists || [])],
+      playlists: [...(base.playlists || []), ...(spRes.playlists || [])],
+    };
+  }
+  return base;
+}
+
 // Search with debounce
 let searchTimer = null;
 const searchInput = document.getElementById('global-search-input');
@@ -5013,7 +5970,7 @@ searchInput.addEventListener('input', () => {
     }
     navigate('search');
     try {
-      state.searchResults = await invoke('search_catalog', { query: q });
+      state.searchResults = await performCatalogSearch(q);
       renderCurrentView();
     } catch (e) {
       console.warn('Search error:', e);
@@ -5063,6 +6020,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     togglePlayPause();
   } else if (e.key === 'Escape') {
+    if (confirmModalCtrl.isOpen()) return settleConfirmModal(false);
     closeSongContextMenu();
     closeCoverModal();
     closeLoginModal();
@@ -5133,6 +6091,9 @@ function getActiveDuration() {
   if (state.usingMusicKit) {
     return state.appleWebDuration || state.currentTrack?.duration || 0;
   }
+  if (state.usingSpotifySdk) {
+    return (state.spotifyDurMs ? state.spotifyDurMs / 1000 : 0) || state.currentTrack?.duration || 0;
+  }
   return audioEl.duration || state.currentTrack?.duration || 0;
 }
 
@@ -5149,6 +6110,18 @@ function handleSeekCommit(ratio) {
     state.appleWebLastTime = targetSec;
     invoke('apple_web_control', { action: 'seek', value: targetSec }).catch(() => {});
     syncDiscordPresence(true);
+  } else if (state.usingSpotifySdk) {
+    const posMs = Math.round(targetSec * 1000);
+    state.spotifyPosMs = posMs;
+    if (state.spotifyPlayer) {
+      state.spotifyPlayer.seek(posMs).catch(() => {});
+    } else {
+      invoke('spotify_player_control', {
+        action: 'seek',
+        deviceId: state.spotifyDeviceId || null,
+        positionMs: posMs,
+      }).catch(() => {});
+    }
   } else {
     audioEl.currentTime = targetSec;
   }
@@ -5170,8 +6143,20 @@ function applyVolumeChange(ratio, source) {
   if (state.usingMusicKit) {
     invoke('apple_web_control', { action: 'volume', value: ratio }).catch(() => {});
   }
+  if (state.usingSpotifySdk) {
+    if (state.spotifyPlayer) {
+      state.spotifyPlayer.setVolume(ratio).catch(() => {});
+    } else {
+      invoke('spotify_player_control', {
+        action: 'volume',
+        deviceId: state.spotifyDeviceId || null,
+        volumePct: Math.round(ratio * 100),
+      }).catch(() => {});
+    }
+  }
   if (source !== 'main' && volScrubber) volScrubber.setRatio(ratio);
   if (source !== 'fs' && fsVolScrubber) fsVolScrubber.setRatio(ratio);
+  if (source !== 'amp' && ampVolScrubber) ampVolScrubber.setRatio(ratio);
 }
 
 volScrubber = window.FluidUI.attachFluidScrubber(document.getElementById('volume-scrubber'), {
@@ -5183,6 +6168,110 @@ fsVolScrubber = window.FluidUI.attachFluidScrubber(document.getElementById('fs-v
   onSeek: (ratio) => applyVolumeChange(ratio, 'fs'),
   onCommit: (ratio) => applyVolumeChange(ratio, 'fs'),
 });
+
+ampSeekScrubber = window.FluidUI.attachFluidScrubber(document.getElementById('amp-seek-scrubber'), {
+  onSeek: (ratio) => {
+    if (IS_MINI_WINDOW && state.lastKnownDur > 0) updatePlaybackProgressUI(ratio * state.lastKnownDur, state.lastKnownDur);
+    else handleSeekPreview(ratio);
+  },
+  onCommit: (ratio) => {
+    if (IS_MINI_WINDOW) {
+      if (state.lastKnownDur > 0) sendMiniCommand('seek', { sec: ratio * state.lastKnownDur });
+    } else {
+      handleSeekCommit(ratio);
+    }
+  },
+});
+
+ampVolScrubber = window.FluidUI.attachFluidScrubber(document.getElementById('amp-vol-scrubber'), {
+  onSeek: (ratio) => {
+    if (IS_MINI_WINDOW) sendMiniCommand('volume', { ratio });
+    else applyVolumeChange(ratio, 'amp');
+  },
+  onCommit: (ratio) => {
+    if (IS_MINI_WINDOW) sendMiniCommand('volume', { ratio });
+    else applyVolumeChange(ratio, 'amp');
+  },
+});
+
+// Wire Apple Music MiniPlayer controls
+bindClick('amp-win-min', () => invoke('window_minimize'));
+bindClick('amp-win-expand', () => invoke('focus_main_window'));
+bindClick('amp-win-close', () => toggleMiniPlayer(false));
+bindClick('amp-cover-slot', () => invoke('focus_main_window'));
+bindClick('amp-btn-prev', () => (IS_MINI_WINDOW ? sendMiniCommand('prev') : playPrev()));
+bindClick('amp-btn-play', () => (IS_MINI_WINDOW ? sendMiniCommand('play_pause') : togglePlayPause()));
+bindClick('amp-btn-next', () => (IS_MINI_WINDOW ? sendMiniCommand('next') : playNext()));
+bindClick('amp-btn-lyrics', () => toggleMiniDrawerTab('lyrics'));
+bindClick('amp-btn-queue', () => toggleMiniDrawerTab('queue'));
+bindClick('amp-seg-next', () => { state.miniQueueSub = 'next'; renderMiniPlayerQueue(); });
+bindClick('amp-seg-hist', () => { state.miniQueueSub = 'history'; renderMiniPlayerQueue(); });
+bindClick('amp-q-clear', () => {
+  if (IS_MINI_WINDOW) {
+    sendMiniCommand('clear_queue');
+  } else {
+    if (state.queueIndex >= 0 && state.queue.length > state.queueIndex + 1) {
+      state.queue = state.queue.slice(0, state.queueIndex + 1);
+    }
+    renderMiniPlayerQueue();
+    toast('Cleared Playing Next queue');
+  }
+});
+bindClick('amp-q-automix', () => (IS_MINI_WINDOW ? sendMiniCommand('automix') : (toggleAutomix(), renderMiniPlayerQueue())));
+bindClick('amp-autoplay-toggle', () => {
+  if (IS_MINI_WINDOW) sendMiniCommand('toggle_autoplay');
+  else { state.miniAutoplay = !state.miniAutoplay; renderMiniPlayerQueue(); }
+});
+bindClick('amp-btn-vol', (e) => {
+  e.stopPropagation();
+  document.getElementById('amp-more-menu')?.classList.add('hidden');
+  document.getElementById('amp-vol-popover')?.classList.toggle('hidden');
+  if (ampVolScrubber) ampVolScrubber.setRatio(currentVolume);
+});
+bindClick('amp-btn-more', (e) => {
+  e.stopPropagation();
+  document.getElementById('amp-vol-popover')?.classList.add('hidden');
+  document.getElementById('amp-more-menu')?.classList.toggle('hidden');
+});
+bindClick('amp-m-fav', () => {
+  if (IS_MINI_WINDOW) sendMiniCommand('fav');
+  else if (state.currentTrack) toggleFavorite(state.currentTrack.id);
+  document.getElementById('amp-more-menu')?.classList.add('hidden');
+});
+bindClick('amp-m-shuffle', () => {
+  if (IS_MINI_WINDOW) sendMiniCommand('shuffle');
+  else toggleShuffleState();
+  document.getElementById('amp-more-menu')?.classList.add('hidden');
+});
+bindClick('amp-m-repeat', () => {
+  if (IS_MINI_WINDOW) sendMiniCommand('repeat');
+  else toggleRepeatState();
+  document.getElementById('amp-more-menu')?.classList.add('hidden');
+});
+bindClick('amp-m-automix', () => {
+  if (IS_MINI_WINDOW) sendMiniCommand('automix');
+  else toggleAutomix();
+  document.getElementById('amp-more-menu')?.classList.add('hidden');
+});
+bindClick('amp-m-full', () => invoke('focus_main_window'));
+document.getElementById('apple-mini-player')?.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('#amp-vol-popover') && !e.target.closest('#amp-btn-vol')) {
+    document.getElementById('amp-vol-popover')?.classList.add('hidden');
+  }
+  if (!e.target.closest('#amp-more-menu') && !e.target.closest('#amp-btn-more')) {
+    document.getElementById('amp-more-menu')?.classList.add('hidden');
+  }
+});
+document.getElementById('amp-btn-vol')?.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const next = Math.max(0, Math.min(1, currentVolume + (e.deltaY < 0 ? 0.05 : -0.05)));
+  if (IS_MINI_WINDOW) {
+    currentVolume = next;
+    sendMiniCommand('volume', { ratio: next });
+  } else {
+    applyVolumeChange(next, 'wheel');
+  }
+}, { passive: false });
 
 function setupAppleWebBridgeListener() {
   if (!window.__TAURI__?.event?.listen) return;
@@ -5254,7 +6343,7 @@ function setupAppleWebBridgeListener() {
       if (time > state.appleWebStartedSec) state.appleWebStartedSec = time;
 
       state.isPlaying = !!p.isPlaying;
-      window.coverShaderEngine.isPlaying = state.isPlaying;
+      window.coverShaderEngine.setPlaying(state.isPlaying);
       updatePlayButtons();
       updatePlaybackProgressUI(time, dur);
       syncLyricsHighlight(time);
@@ -5333,7 +6422,7 @@ function openSongContextMenu(clientX, clientY, track, listTracks = [], albumCtx 
   const inLib = isAlbumInLibrary(albumTarget);
   const addAlbBtn = document.getElementById('ctx-add-album');
   if (addAlbBtn) {
-    addAlbBtn.querySelector('.ctx-label').textContent = inLib ? '✓ Album in Library' : '+ Add Album to Library';
+    addAlbBtn.querySelector('.ctx-label').textContent = inLib ? 'Delete Album from Library...' : '+ Add Album to Library';
   }
 
   const albumKey = track.albumKey || normalizeKey(track.artist, track.album);
@@ -5403,7 +6492,11 @@ document.getElementById('ctx-add-album').onclick = async () => {
     albumKey: track.albumKey || normalizeKey(track.artist, track.album),
     tracks: listTracks.filter((t) => normalizeKey(t.artist, t.album) === normalizeKey(track.artist, track.album)),
   };
-  await addAlbumToLibraryAction(albumTarget);
+  if (isAlbumInLibrary(albumTarget)) {
+    await removeAlbumFromLibraryAction(albumTarget);
+  } else {
+    await addAlbumToLibraryAction(albumTarget);
+  }
 };
 
 document.getElementById('ctx-pin-album').onclick = async () => {
@@ -5530,7 +6623,7 @@ document.getElementById('ctx-find-store').onclick = async () => {
   state.searchQuery = q;
   navigate('search');
   try {
-    state.searchResults = await invoke('search_catalog', { query: q });
+    state.searchResults = await performCatalogSearch(q);
     renderCurrentView();
   } catch (_) {}
 };
@@ -6205,8 +7298,45 @@ document.getElementById('cm-remove-rule').onclick = async () => {
   }
 };
 
-// Login Modal Controls
-function openLoginModal(triggerEl = null) {
+// Login Modal Controls (Apple Music + Spotify)
+let activeLoginService = 'apple';
+
+function syncLoginModalSpotifyState() {
+  const sp = state.store.spotifySession || {};
+  const isSp = !!(sp.hasSpotifyAuth && sp.accessToken);
+  const cidInput = document.getElementById('lm-sp-client-id');
+  const tokInput = document.getElementById('lm-sp-token');
+  const statusEl = document.getElementById('lm-sp-status-text');
+  const spLogout = document.getElementById('lm-sp-logout');
+  if (cidInput) cidInput.value = sp.clientId || '';
+  if (tokInput) tokInput.value = sp.accessToken || '';
+  if (statusEl) {
+    statusEl.textContent = isSp
+      ? `Connected as ${sp.userName || 'Spotify User'} • ${(sp.country || 'US').toUpperCase()} • ${(sp.product || 'free').toUpperCase()}`
+      : 'Not connected to Spotify';
+  }
+  if (spLogout) spLogout.style.display = activeLoginService === 'spotify' && isSp ? 'inline-block' : 'none';
+}
+
+function setLoginModalService(svc) {
+  activeLoginService = svc === 'spotify' ? 'spotify' : 'apple';
+  document.querySelectorAll('#lm-service-tabs button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.service === activeLoginService);
+  });
+  document.getElementById('lm-pane-apple')?.classList.toggle('hidden', activeLoginService !== 'apple');
+  document.getElementById('lm-pane-spotify')?.classList.toggle('hidden', activeLoginService !== 'spotify');
+
+  const sess = state.store.session || {};
+  const isApple = !!(sess.hasMusickitAuth && sess.musicUserToken);
+  const sp = state.store.spotifySession || {};
+  const isSp = !!(sp.hasSpotifyAuth && sp.accessToken);
+
+  document.getElementById('lm-logout').style.display = activeLoginService === 'apple' && isApple ? 'inline-block' : 'none';
+  document.getElementById('lm-sp-logout').style.display = activeLoginService === 'spotify' && isSp ? 'inline-block' : 'none';
+  document.getElementById('lm-login-btn').style.display = activeLoginService === 'apple' ? 'inline-flex' : 'none';
+}
+
+function openLoginModal(triggerEl = null, defaultService = 'apple') {
   const sess = state.store.session || {};
   const isAuth = !!(sess.hasMusickitAuth && sess.musicUserToken);
   document.getElementById('lm-username').value = sess.userName || 'lucaciu';
@@ -6216,14 +7346,80 @@ function openLoginModal(triggerEl = null) {
     : isAuth
       ? `Signed in as ${sess.userName || 'Apple Music'} • Storefront: ${(sess.storefront || 'us').toUpperCase()}`
       : 'Not signed in — use 1-Click Sign In or paste your music-user-token';
-  document.getElementById('lm-logout').style.display = isAuth ? 'inline-block' : 'none';
   document.getElementById('lm-sync-cloud').classList.toggle('hidden', !isAuth);
+  syncLoginModalSpotifyState();
+  setLoginModalService(defaultService);
   loginModalCtrl.open(triggerEl);
 }
 
 function closeLoginModal() {
   loginModalCtrl.close();
 }
+
+document.querySelectorAll('#lm-service-tabs button').forEach((b) => {
+  b.onclick = () => setLoginModalService(b.dataset.service);
+});
+
+document.getElementById('lm-sp-copy-redirect')?.addEventListener('click', () => {
+  navigator.clipboard?.writeText('http://127.0.0.1:43821/callback').catch(() => {});
+  toast('Copied Redirect URI');
+});
+
+document.getElementById('lm-sp-oauth-btn')?.addEventListener('click', async () => {
+  const cid = document.getElementById('lm-sp-client-id')?.value.trim() || '';
+  if (!cid) return toast('Enter your Spotify App Client ID first');
+  try {
+    toast('Opening Spotify sign-in window...');
+    await invoke('start_spotify_oauth_login', { clientId: cid });
+  } catch (e) {
+    toast(`Spotify login error: ${e}`);
+  }
+});
+
+document.getElementById('lm-sp-token-btn')?.addEventListener('click', async () => {
+  const tok = document.getElementById('lm-sp-token')?.value.trim() || '';
+  const cid = document.getElementById('lm-sp-client-id')?.value.trim() || '';
+  if (!tok) return toast('Paste a Spotify OAuth access token');
+  const btn = document.getElementById('lm-sp-token-btn');
+  btn.disabled = true;
+  try {
+    state.store.spotifySession = await invoke('login_spotify_with_token', {
+      accessToken: tok,
+      clientId: cid || null,
+    });
+    updateAccountUI();
+    syncLoginModalSpotifyState();
+    await loadSpotifyAccountData();
+    closeLoginModal();
+    toast(`Spotify connected as ${state.store.spotifySession.userName}`);
+  } catch (e) {
+    toast(`Spotify auth failed: ${e}`);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('lm-sp-logout')?.addEventListener('click', async () => {
+  try {
+    state.store.spotifySession = await invoke('logout_spotify');
+    state.spotifyPlaylists = [];
+    state.spotifyAlbums = [];
+    state.spotifyRecent = [];
+    state.spotifySavedTracks = [];
+    if (state.spotifyPlayer) {
+      state.spotifyPlayer.disconnect();
+      state.spotifyPlayer = null;
+    }
+    state.spotifyDeviceId = null;
+    updateAccountUI();
+    refreshSidebarBadges();
+    renderCurrentView();
+    closeLoginModal();
+    toast('Signed out of Spotify');
+  } catch (e) {
+    toast(`Spotify sign out error: ${e}`);
+  }
+});
 
 document.getElementById('cover-modal').addEventListener('pointerdown', (e) => {
   if (e.target.id === 'cover-modal') closeCoverModal();

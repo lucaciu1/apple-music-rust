@@ -69,21 +69,37 @@ class MotionCoverManager {
           }
         }, { rootMargin: '160px' })
       : null;
+    this.activeGridVideos = new Set();
+    this.maxGridVideos = 2;
     this.videoObserver = typeof IntersectionObserver !== 'undefined'
       ? new IntersectionObserver((entries) => {
           for (const e of entries) {
             const v = e.target;
             if (!v || !v.src) continue;
-            if (e.isIntersecting && !document.hidden) v.play().catch(() => {});
-            else v.pause();
+            const isShowcase = !!v.closest('#mini-cover-slot, #fs-cover-slot, #fs-showcase-art-wrap, #hero-art-slot, #detail-cover-slot, #cm-preview-slot, #amp-cover-slot');
+            if (e.isIntersecting && !document.hidden) {
+              if (isShowcase || this.activeGridVideos.size < this.maxGridVideos || this.activeGridVideos.has(v)) {
+                if (!isShowcase) this.activeGridVideos.add(v);
+                v.play().catch(() => {});
+              } else {
+                v.pause();
+              }
+            } else {
+              this.activeGridVideos.delete(v);
+              v.pause();
+            }
           }
-        }, { rootMargin: '140px' })
+        }, { rootMargin: '100px' })
       : null;
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
         document.querySelectorAll('video.cover-layer-video').forEach((v) => {
-          if (document.hidden) v.pause();
-          else if (v.isConnected && v.src) v.play().catch(() => {});
+          if (document.hidden) {
+            v.pause();
+          } else if (v.isConnected && v.src) {
+            const isShowcase = !!v.closest('#mini-cover-slot, #fs-cover-slot, #fs-showcase-art-wrap, #hero-art-slot, #detail-cover-slot, #cm-preview-slot, #amp-cover-slot');
+            if (isShowcase || this.activeGridVideos.has(v)) v.play().catch(() => {});
+          }
         });
       });
     }
@@ -161,6 +177,7 @@ class MotionCoverManager {
 
   destroyVideo(videoEl) {
     if (!videoEl) return;
+    this.activeGridVideos?.delete(videoEl);
     if (this.videoObserver) this.videoObserver.unobserve(videoEl);
     const hls = this.hlsMap.get(videoEl);
     if (hls) {
@@ -254,6 +271,13 @@ class MotionCoverManager {
     const staticArt = this.getStaticArt(item);
     if (staticArt) {
       img.src = staticArt;
+    } else {
+      img.style.display = 'none';
+      const emptyPlaceholder = document.createElement('div');
+      emptyPlaceholder.className = 'cover-empty-placeholder';
+      emptyPlaceholder.setAttribute('aria-hidden', 'true');
+      emptyPlaceholder.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+      frame.appendChild(emptyPlaceholder);
     }
 
     frame.appendChild(img);
@@ -283,6 +307,7 @@ class MotionCoverManager {
       if (rule.mode === 'video' && rule.filePath) {
         const assetSrc = toFileSrc(rule.filePath);
         if (rule.mediaKind === 'image') {
+          img.style.display = 'block';
           img.src = assetSrc;
           badgeText = 'GIF/ANIM';
           badgeKind = 'video';
@@ -398,7 +423,7 @@ class MotionCoverManager {
       const editBtn = document.createElement('button');
       editBtn.className = 'cover-edit-fab';
       editBtn.title = 'Add or Edit Animated Cover';
-      editBtn.textContent = '✦ Cover';
+      editBtn.textContent = 'Cover';
       editBtn.onclick = (e) => {
         e.stopPropagation();
         if (onCustomize) onCustomize();

@@ -4,7 +4,169 @@ use crate::models::{
 };
 use serde_json::Value;
 
-pub const DEV_TOKEN: &str = "eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiIsImtpZCI6IldlYlBsYXlLaWQifQ.eyJpc3MiOiJBTVBXZWJQbGF5IiwiaWF0IjoxNzkyNzgwNTM0LCJleHAiOjE3OTg4Mjg1MzQsInJvb3RfaHR0cHNfb3JpZ2luIjpbImFwcGxlLmNvbSJdfQ.wcf_7U-zcgUjY2L8d4HWFkdxP1YSJCkkqEpEtVPKpRARrlaag0DHyIpRcoUEWZU8kJlvx5Q7ZNp04OabfuiuAw";
+pub const DEV_TOKEN: &str = "eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiIsImtpZCI6IldlYlBsYXlLaWQifQ.eyJpc3MiOiJBTVBXZWJQbGF5IiwiaWF0IjoxNzk2NDA4MzU2LCJleHAiOjE4MDI0NTYzNTYsInJvb3RfaHR0cHNfb3JpZ2luIjpbImFwcGxlLmNvbSJdfQ.Gzt2dclupkLEymDDmGw7kQd9PzcH6mIyzcficIKId9akjhHGCZK6OC8yVxK8JUVDE70hCnXrahjidy5Mcb-LKQ";
+
+static LIVE_DEV_TOKEN: std::sync::OnceLock<std::sync::RwLock<String>> = std::sync::OnceLock::new();
+static DEV_REFRESH_LOCK: std::sync::OnceLock<tokio::sync::Mutex<()>> = std::sync::OnceLock::new();
+
+fn dev_token_store() -> &'static std::sync::RwLock<String> {
+    LIVE_DEV_TOKEN.get_or_init(|| std::sync::RwLock::new(DEV_TOKEN.to_string()))
+}
+
+pub fn current_dev_token() -> String {
+    dev_token_store()
+        .read()
+        .map(|g| g.clone())
+        .unwrap_or_else(|_| DEV_TOKEN.to_string())
+}
+
+fn decode_base64url(input: &str) -> Option<Vec<u8>> {
+    let mut val: u32 = 0;
+    let mut bits: i32 = -8;
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    for &b in input.as_bytes() {
+        let d = match b {
+            b'A'..=b'Z' => (b - b'A') as u32,
+            b'a'..=b'z' => (b - b'a' + 26) as u32,
+            b'0'..=b'9' => (b - b'0' + 52) as u32,
+            b'-' | b'+' => 62,
+            b'_' | b'/' => 63,
+            b'=' => break,
+            _ => return None,
+        };
+        val = (val << 6) | d;
+        bits += 6;
+        if bits >= 0 {
+            out.push(((val >> bits) & 0xff) as u8);
+            bits -= 8;
+        }
+    }
+    Some(out)
+}
+
+pub fn decode_jwt_exp(token: &str) -> Option<u64> {
+    let payload_b64 = token.split('.').nth(1)?;
+    let decoded = decode_base64url(payload_b64)?;
+    let v: Value = serde_json::from_slice(&decoded).ok()?;
+    v.get("exp").and_then(|e| e.as_u64())
+}
+
+fn now_unix_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn is_token_expiring_soon(token: &str) -> bool {
+    let now = now_unix_secs();
+    match decode_jwt_exp(token) {
+        Some(exp) => now.saturating_add(86_400) >= exp,
+        None => true,
+    }
+}
+
+fn extract_amp_web_jwt(js_text: &str) -> Option<String> {
+    let prefix = "eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiIsImtpZCI6IldlYlBsYXlLaWQifQ.";
+    let now = now_unix_secs();
+    let mut search_from = 0usize;
+    while let Some(rel) = js_text[search_from..].find(prefix) {
+        let start = search_from + rel;
+        let tail = &js_text[start..];
+        let end_rel = tail
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.'))
+            .unwrap_or(tail.len());
+        let candidate = &tail[..end_rel];
+        if candidate.split('.').count() == 3 {
+            if let Some(exp) = decode_jwt_exp(candidate) {
+                if exp > now.saturating_add(3600) {
+                    return Some(candidate.to_string());
+                }
+            }
+        }
+        search_from = start + prefix.len();
+    }
+    None
+}
+
+async fn fetch_live_dev_token(client: &reqwest::Client) -> Option<String> {
+    let html = client
+        .get("https://music.apple.com/us/browse")
+        .header("User-Agent", "Mozilla/5.0")
+        .send()
+        .await
+        .ok()?
+        .text()
+        .await
+        .ok()?;
+
+    let mut bundles: Vec<String> = Vec::new();
+    let mut idx = 0usize;
+    while let Some(rel) = html[idx..].find("/assets/index") {
+        let s = idx + rel;
+        if let Some(end) = html[s..].find(|c: char| matches!(c, '"' | '\'' | ' ' | '<' | '>')) {
+            let path = &html[s..s + end];
+            if path.ends_with(".js") && !bundles.iter().any(|b| b == path) {
+                bundles.push(path.to_string());
+                if bundles.len() >= 4 {
+                    break;
+                }
+            }
+            idx = s + end;
+        } else {
+            break;
+        }
+    }
+
+    for path in bundles {
+        let url = format!("https://music.apple.com{}", path);
+        if let Ok(resp) = client
+            .get(&url)
+            .header("User-Agent", "Mozilla/5.0")
+            .send()
+            .await
+        {
+            if let Ok(js) = resp.text().await {
+                if let Some(jwt) = extract_amp_web_jwt(&js) {
+                    return Some(jwt);
+                }
+            }
+        }
+    }
+    None
+}
+
+pub async fn ensure_fresh_dev_token(client: &reqwest::Client) -> String {
+    let cur = current_dev_token();
+    if !is_token_expiring_soon(&cur) {
+        return cur;
+    }
+    let mutex = DEV_REFRESH_LOCK.get_or_init(|| tokio::sync::Mutex::new(()));
+    let _guard = mutex.lock().await;
+    let cur2 = current_dev_token();
+    if !is_token_expiring_soon(&cur2) {
+        return cur2;
+    }
+    if let Some(fresh) = fetch_live_dev_token(client).await {
+        if let Ok(mut w) = dev_token_store().write() {
+            *w = fresh.clone();
+        }
+        return fresh;
+    }
+    cur2
+}
+
+pub async fn force_refresh_dev_token(client: &reqwest::Client) -> String {
+    let mutex = DEV_REFRESH_LOCK.get_or_init(|| tokio::sync::Mutex::new(()));
+    let _guard = mutex.lock().await;
+    if let Some(fresh) = fetch_live_dev_token(client).await {
+        if let Ok(mut w) = dev_token_store().write() {
+            *w = fresh.clone();
+        }
+        return fresh;
+    }
+    current_dev_token()
+}
 
 fn format_artwork(raw: Option<&str>, size: u32) -> String {
     match raw {
@@ -55,9 +217,10 @@ fn build_apple_method_request(
     url: &str,
     user_token: Option<&str>,
 ) -> reqwest::RequestBuilder {
+    let dev = current_dev_token();
     let mut req = client
         .request(method, url)
-        .header("Authorization", format!("Bearer {}", DEV_TOKEN))
+        .header("Authorization", format!("Bearer {}", dev))
         .header("Origin", "https://music.apple.com")
         .header("Referer", "https://music.apple.com/")
         .header("Accept", "application/json");
@@ -84,11 +247,19 @@ pub async fn verify_user_token(client: &reqwest::Client, token: &str) -> Result<
     if tok.len() < 20 {
         return Err("Token is too short to be a valid Apple Music user token.".to_string());
     }
+    let _ = ensure_fresh_dev_token(client).await;
     let url = "https://amp-api.music.apple.com/v1/me/storefront";
-    let resp = build_apple_request(client, url, Some(tok))
+    let mut resp = build_apple_request(client, url, Some(tok))
         .send()
         .await
         .map_err(|e| format!("Network error verifying token: {}", e))?;
+    if resp.status().as_u16() == 401 {
+        let _ = force_refresh_dev_token(client).await;
+        resp = build_apple_request(client, url, Some(tok))
+            .send()
+            .await
+            .map_err(|e| format!("Network error verifying token: {}", e))?;
+    }
 
     if !resp.status().is_success() {
         return Err(format!(
@@ -224,11 +395,19 @@ pub async fn get_user_playlists(
     client: &reqwest::Client,
     user_token: &str,
 ) -> Result<Vec<CatalogPlaylist>, String> {
+    let _ = ensure_fresh_dev_token(client).await;
     let url = "https://amp-api.music.apple.com/v1/me/library/playlists?limit=100";
-    let resp = build_apple_request(client, url, Some(user_token))
+    let mut resp = build_apple_request(client, url, Some(user_token))
         .send()
         .await
         .map_err(|e| e.to_string())?;
+    if resp.status().as_u16() == 401 {
+        let _ = force_refresh_dev_token(client).await;
+        resp = build_apple_request(client, url, Some(user_token))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+    }
     if !resp.status().is_success() {
         return Err(format!(
             "Failed to load playlists (HTTP {})",
@@ -407,13 +586,24 @@ pub async fn get_user_library_songs(
     client: &reqwest::Client,
     user_token: &str,
 ) -> Result<Vec<Track>, String> {
+    let _ = ensure_fresh_dev_token(client).await;
     let first_url =
         "https://amp-api.music.apple.com/v1/me/library/songs?include=catalog,albums&sort=-dateAdded&limit=100&offset=0";
     let (resp, albums_res) = tokio::join!(
         build_apple_request(client, first_url, Some(user_token)).send(),
         get_user_library_albums(client, user_token)
     );
-    let resp = resp.map_err(|e| e.to_string())?;
+    let mut resp = resp.map_err(|e| e.to_string())?;
+    let mut albums_res = albums_res;
+    if resp.status().as_u16() == 401 {
+        let _ = force_refresh_dev_token(client).await;
+        let (r2, a2) = tokio::join!(
+            build_apple_request(client, first_url, Some(user_token)).send(),
+            get_user_library_albums(client, user_token)
+        );
+        resp = r2.map_err(|e| e.to_string())?;
+        albums_res = a2;
+    }
     if !resp.status().is_success() {
         return Err(format!(
             "Failed to load library songs (HTTP {})",
@@ -520,11 +710,12 @@ pub async fn resolve_cloud_upload_url(
     library_id: &str,
     user_token: &str,
 ) -> Result<(String, u64, String), String> {
+    let dev = ensure_fresh_dev_token(client).await;
     let clean_id = library_id.trim().strip_prefix("am-").unwrap_or(library_id.trim());
     let body = serde_json::json!({ "universalLibraryId": clean_id });
-    let resp = client
+    let mut resp = client
         .post("https://play.itunes.apple.com/WebObjects/MZPlay.woa/wa/webPlayback")
-        .header("Authorization", format!("Bearer {}", DEV_TOKEN))
+        .header("Authorization", format!("Bearer {}", dev))
         .header("music-user-token", user_token.trim())
         .header("media-user-token", user_token.trim())
         .header("Origin", "https://music.apple.com")
@@ -533,6 +724,21 @@ pub async fn resolve_cloud_upload_url(
         .send()
         .await
         .map_err(|e| format!("webPlayback network error: {}", e))?;
+
+    if resp.status().as_u16() == 401 {
+        let fresh_dev = force_refresh_dev_token(client).await;
+        resp = client
+            .post("https://play.itunes.apple.com/WebObjects/MZPlay.woa/wa/webPlayback")
+            .header("Authorization", format!("Bearer {}", fresh_dev))
+            .header("music-user-token", user_token.trim())
+            .header("media-user-token", user_token.trim())
+            .header("Origin", "https://music.apple.com")
+            .header("Referer", "https://music.apple.com/")
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| format!("webPlayback network error: {}", e))?;
+    }
 
     if !resp.status().is_success() {
         return Err(format!("webPlayback HTTP {}", resp.status().as_u16()));
@@ -2313,5 +2519,11 @@ mod tests {
             .expect("found lyrics");
         println!("SOURCE={} LEN={}", res.source, res.plain_lyrics.len());
         assert!(res.plain_lyrics.to_ascii_lowercase().contains("foolie"));
+    }
+
+    #[test]
+    fn test_dev_token_jwt_exp_valid() {
+        let exp = decode_jwt_exp(DEV_TOKEN).expect("DEV_TOKEN must decode exp");
+        assert!(exp >= 1_802_456_356);
     }
 }

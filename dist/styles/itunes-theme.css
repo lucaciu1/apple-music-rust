@@ -137,60 +137,67 @@ body.theme-itunes.dark-mode {
   --toast-bg: rgba(30, 33, 40, 0.96);
 }
 
-/* Modern Theme Light Mode option when darkMode is off in Modern theme */
+/* Modern Studio Light Mode option when darkMode is off in Modern theme */
 body.theme-modern.light-mode {
-  --bg-base: #f2f4f8;
-  --material-sidebar: rgba(242, 245, 250, 0.85);
-  --material-chrome: rgba(248, 250, 253, 0.82);
-  --material-dock: rgba(250, 251, 255, 0.88);
-  --material-card: rgba(255, 255, 255, 0.78);
-  --material-card-hover: #ffffff;
-  --border-glass: rgba(15, 23, 42, 0.11);
+  --bg-base: #fafafa;
+  --material-sidebar: #f4f4f5;
+  --material-chrome: #fafafa;
+  --material-dock: rgba(255, 255, 255, 0.96);
+  --material-card: #ffffff;
+  --material-card-hover: #f4f4f5;
+  --material-raised: #ececef;
+  --border-glass: rgba(23, 23, 23, 0.08);
   --specular-edge: rgba(255, 255, 255, 0.9);
-  --text-primary: #14171f;
-  --text-secondary: #4c5565;
-  --text-muted: #7a8394;
+  --text-primary: #171717;
+  --text-secondary: #525252;
+  --text-muted: #737373;
+  --accent: #d01c33;
+  --accent-hover: #b81529;
 }
 body.theme-modern.light-mode .ambient-backdrop {
-  background: radial-gradient(circle at 22% 12%, rgba(250, 36, 60, 0.12), transparent 55%),
-              radial-gradient(circle at 82% 82%, rgba(109, 40, 217, 0.1), transparent 55%),
-              #eef1f7;
+  background: #fafafa;
 }
-body.theme-modern.light-mode .nav-item.active { color: var(--accent); }
-body.theme-modern.light-mode .sidebar::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.2); }
-body.theme-modern.light-mode .sidebar::-webkit-scrollbar-thumb:hover { background: rgba(15, 23, 42, 0.34); }
-body.theme-modern.light-mode .play-circle-btn { background: #14171f; color: #fff; }
-body.theme-modern.light-mode .modal-card { background: rgba(252, 253, 255, 0.95); }
+body.theme-modern.light-mode .pill-btn.primary {
+  background: #171717;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+body.theme-modern.light-mode .pill-btn.primary:hover:not(:disabled) { background: #262626; }
+body.theme-modern.light-mode .nav-item.active { color: var(--text-primary); }
+body.theme-modern.light-mode .sidebar::-webkit-scrollbar-thumb { background: rgba(23, 23, 23, 0.16); }
+body.theme-modern.light-mode .sidebar::-webkit-scrollbar-thumb:hover { background: rgba(23, 23, 23, 0.28); }
+body.theme-modern.light-mode .play-circle-btn { background: #171717; color: #ffffff; }
+body.theme-modern.light-mode .modal-card { background: #ffffff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); }
 body.theme-modern.light-mode .inline-input-row input,
-body.theme-modern.light-mode .settings-input { background: #fff; color: #14171f; border-color: rgba(0,0,0,0.16); }
+body.theme-modern.light-mode .settings-input { background: #ffffff; color: #171717; border-color: rgba(23, 23, 23, 0.14); }
 body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .scrubber-track,
 body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .scrubber-track {
-  background: rgba(15, 23, 42, 0.16);
+  background: rgba(23, 23, 23, 0.14);
 }
 body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .fluid-scrubber:hover .scrubber-track,
 body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .fluid-scrubber.is-scrubbing .scrubber-track,
 body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .fluid-scrubber:hover .scrubber-track,
 body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .fluid-scrubber.is-scrubbing .scrubber-track {
-  background: rgba(15, 23, 42, 0.25);
+  background: rgba(23, 23, 23, 0.22);
 }
 body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .scrubber-fill,
 body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .scrubber-thumb,
 body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .scrubber-fill,
 body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .scrubber-thumb {
-  background: #14171f;
+  background: #171717;
 }
 body.theme-modern.light-mode:not(.has-wmp-skin) .player-bar .icon-btn:hover:not(:disabled),
 body.theme-modern.light-mode:not(.has-wmp-skin) .chrome-band .icon-btn:hover:not(:disabled) {
-  background: rgba(15, 23, 42, 0.1);
-  color: #14171f;
+  background: rgba(23, 23, 23, 0.08);
+  color: #171717;
 }
 body.theme-modern.light-mode:not(.has-wmp-skin) .pill-btn.subtle {
-  background: rgba(15, 23, 42, 0.06);
-  border-color: rgba(15, 23, 42, 0.16);
+  background: #f4f4f5;
+  border-color: rgba(23, 23, 23, 0.1);
 }
 body.theme-modern.light-mode:not(.has-wmp-skin) .pill-btn.subtle:hover:not(:disabled) {
-  background: rgba(15, 23, 42, 0.12);
-  border-color: rgba(15, 23, 42, 0.26);
+  background: #ececef;
+  border-color: rgba(23, 23, 23, 0.18);
 }
 
 /* Helper visibility toggles between Modern & Classic iTunes 4 */
@@ -275,7 +282,7 @@ body.theme-itunes .ambient-backdrop { display: none; }
    ============================================================================ */
 body.theme-itunes .chrome-band {
   display: grid;
-  grid-template-columns: 282px minmax(260px, 1fr) 295px;
+  grid-template-columns: 316px minmax(240px, 1fr) 295px;
   grid-template-rows: 26px 58px;
   align-items: center;
   background-image: var(--metal-grain), var(--metal-sheen), var(--metal-base);
@@ -551,13 +558,13 @@ body.theme-itunes .nav-arrows {
   grid-row: 2;
   justify-self: start;
   align-self: center;
-  margin-left: 10px;
+  margin-left: 8px;
   position: relative;
   z-index: 3;
 }
 body.theme-itunes .nav-arrows .icon-btn {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 5px;
   background: var(--metal-btn-bg);
   border: 1px solid var(--metal-btn-border);
@@ -575,7 +582,7 @@ body.theme-itunes .transport-row {
   grid-row: 2;
   justify-self: start;
   align-self: center;
-  margin-left: 38px;
+  margin-left: 42px;
   width: 105px;
   height: 43px;
   padding: 0;
@@ -1098,11 +1105,14 @@ body.theme-itunes .sidebar {
   background: var(--source-bg);
   backdrop-filter: none;
   border-right: 1px solid var(--source-border);
-  padding: 0 0 8px;
+  padding: 0;
   gap: 0.25rem;
 }
 
 body.theme-itunes .sidebar-source-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
   align-items: center;
   justify-content: center;
   height: 18px;
@@ -1170,8 +1180,13 @@ body.theme-itunes .mini-plus {
 }
 
 body.theme-itunes .sidebar-footer {
-  padding: 0.55rem 0.45rem 0.2rem;
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  margin-top: auto;
+  padding: 0.45rem 0.45rem 0.5rem;
   border-top: 1px solid var(--border-glass);
+  background: var(--wmp-sidebar-bg, var(--source-bg));
 }
 body.theme-itunes .sidebar-action-btn {
   border-radius: 5px;
@@ -1429,9 +1444,9 @@ body.theme-itunes .it-bevel-btn.it-sprite-btn {
   background-repeat: no-repeat;
   background-position: center;
 }
-body.theme-itunes .it-bevel-btn.it-sprite-btn:hover { filter: brightness(1.04); }
-body.theme-itunes.dark-mode .it-bevel-btn.it-sprite-btn { filter: brightness(0.55) contrast(1.2); }
-body.theme-itunes.dark-mode .it-bevel-btn.it-sprite-btn:hover { filter: brightness(0.65) contrast(1.2); }
+body.theme-itunes .it-bevel-btn.it-sprite-btn:hover { filter: brightness(1.06); }
+body.theme-itunes.dark-mode .it-bevel-btn.it-sprite-btn { filter: brightness(0.84) contrast(1.08); }
+body.theme-itunes.dark-mode .it-bevel-btn.it-sprite-btn:hover { filter: brightness(1.02) contrast(1.1); }
 
 body.theme-itunes #it-btn-add-pl { background-image: url("../icons/itunes4/btn-add-norm.png"); }
 body.theme-itunes #it-btn-add-pl:active,
@@ -1454,7 +1469,7 @@ body.theme-itunes #it-btn-expand.active { background-image: url("../icons/itunes
 body.theme-itunes.dark-mode #it-btn-shuffle.active,
 body.theme-itunes.dark-mode #it-btn-repeat.active,
 body.theme-itunes.dark-mode #it-btn-expand.active {
-  filter: brightness(0.85) contrast(1.15);
+  filter: brightness(1.08) contrast(1.12);
 }
 
 body.theme-itunes .it-status-readout {
@@ -1693,44 +1708,68 @@ body.theme-itunes .fs-volume-wrap .scrubber-thumb {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
   transform: translate(-50%, -50%) scale(1);
 }
-body.theme-itunes .fs-transport {
-  gap: 16px;
+body.theme-itunes:not(.has-wmp-skin) .fs-transport {
+  gap: 8px;
 }
-body.theme-itunes .fullscreen-overlay .icon-btn.large {
-  width: 42px;
-  height: 42px;
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay .icon-btn.large svg,
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay .play-circle-btn.large svg {
+  opacity: 0;
+  pointer-events: none;
+}
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-prev,
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-next {
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.28);
+  background-color: transparent;
+  background-size: 114px 38px;
+  background-repeat: no-repeat;
+  background-position: -38px 0;
+  border: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
-body.theme-itunes .fullscreen-overlay .icon-btn.large:hover {
-  background: rgba(255, 255, 255, 0.22);
-  border-color: rgba(255, 255, 255, 0.32);
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-prev {
+  background-image: url("../icons/itunes4/prev-sprite.png");
+}
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-next {
+  background-image: url("../icons/itunes4/next-sprite.png");
+}
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-prev:hover,
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-next:hover {
+  filter: brightness(1.08);
   transform: scale(1.06);
 }
-body.theme-itunes .fullscreen-overlay .icon-btn.large.is-pressed,
-body.theme-itunes .fullscreen-overlay .icon-btn.large:active {
-  transform: scale(0.91);
-}
-body.theme-itunes .fullscreen-overlay .play-circle-btn.large {
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background: linear-gradient(180deg, #ffffff 0%, #eaecef 100%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  color: #0b0b0e;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), inset 0 1px 0 #ffffff;
-}
-body.theme-itunes .fullscreen-overlay .play-circle-btn.large:hover {
-  background: #ffffff;
-  transform: scale(1.06);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56), 0 0 18px rgba(255, 255, 255, 0.2);
-}
-body.theme-itunes .fullscreen-overlay .play-circle-btn.large.is-pressed,
-body.theme-itunes .fullscreen-overlay .play-circle-btn.large:active {
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-prev.is-pressed,
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-prev:active,
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-next.is-pressed,
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-next:active {
+  background-position: -76px 0;
+  filter: none;
   transform: scale(0.92);
+}
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-play {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: url("../icons/itunes4/play-norm.png") center / 48px 48px no-repeat;
+  border: none;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
+}
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-play:hover {
+  filter: brightness(1.08);
+  transform: scale(1.06);
+}
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-play.is-pressed,
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-play:active {
+  background: url("../icons/itunes4/play-press.png") center / 48px 48px no-repeat;
+  transform: scale(0.92);
+}
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-play.is-playing {
+  background-image: url("../icons/itunes4/pause-norm.png");
+}
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-play.is-playing.is-pressed,
+body.theme-itunes:not(.has-wmp-skin) .fullscreen-overlay #fs-play.is-playing:active {
+  background-image: url("../icons/itunes4/pause-press.png");
 }
 
 body.theme-itunes .fs-lyrics-col {
@@ -2946,21 +2985,6 @@ body.theme-itunes.has-wmp-skin .scrubber-row .scrubber-fill,
 body.mini-player-mode.has-wmp-skin .scrubber-row .scrubber-fill {
   background: var(--wmp-lcd-text) !important;
 }
-body.theme-itunes.has-wmp-skin .scrubber-row .scrubber-thumb,
-body.mini-player-mode.has-wmp-skin .scrubber-row .scrubber-thumb {
-  width: 8px !important;
-  height: 8px !important;
-  border-radius: 1px !important;
-  background: var(--wmp-lcd-text) !important;
-  box-shadow: none !important;
-  transform: translate(-50%, -50%) rotate(45deg) scale(1);
-}
-body.theme-itunes.has-wmp-skin .scrubber-row .fluid-scrubber:hover .scrubber-thumb,
-body.theme-itunes.has-wmp-skin .scrubber-row .fluid-scrubber.is-scrubbing .scrubber-thumb,
-body.mini-player-mode.has-wmp-skin .scrubber-row .fluid-scrubber:hover .scrubber-thumb,
-body.mini-player-mode.has-wmp-skin .scrubber-row .fluid-scrubber.is-scrubbing .scrubber-thumb {
-  transform: translate(-50%, -50%) rotate(45deg) scale(1.22);
-}
 
 /* Idle Apple Logo inside LCD: dark-LCD skins invert, light-LCD skins (Radio/Toothy) stay dark */
 body.theme-itunes.has-wmp-skin[data-wmp-skin="classic"] .lcd-apple-img,
@@ -3720,41 +3744,6 @@ body[data-wmp-skin="classic"] .pill-btn.subtle.active {
   border-bottom-color: #ffffff !important;
   color: #ffffff !important;
 }
-body.theme-itunes[data-wmp-skin="classic"] .transport-row {
-  background: none !important;
-  filter: none !important;
-  gap: 4px !important;
-}
-body.theme-itunes[data-wmp-skin="classic"] .transport-btn:disabled {
-  opacity: 0.45;
-}
-body.theme-itunes[data-wmp-skin="classic"] #btn-prev {
-  background-image: url("../icons/wmp/classic/prev_up.png") !important;
-  background-size: 21px 21px !important;
-  background-position: center !important;
-  width: 24px !important;
-  height: 24px !important;
-  border-radius: 0 !important;
-}
-body.theme-itunes[data-wmp-skin="classic"] #btn-next {
-  background-image: url("../icons/wmp/classic/next_up.png") !important;
-  background-size: 21px 21px !important;
-  background-position: center !important;
-  width: 24px !important;
-  height: 24px !important;
-  border-radius: 0 !important;
-}
-body.theme-itunes[data-wmp-skin="classic"] #btn-play-pause {
-  background-image: url("../icons/wmp/classic/play_up.png") !important;
-  background-size: 23px 23px !important;
-  background-position: center !important;
-  width: 26px !important;
-  height: 26px !important;
-  border-radius: 0 !important;
-}
-body.theme-itunes[data-wmp-skin="classic"] #btn-play-pause.is-playing {
-  background-image: url("../icons/wmp/classic/pause_up.png") !important;
-}
 
 /* WMP Compact: brushed slate dark steel */
 body[data-wmp-skin="compact"] .chrome-band,
@@ -3780,6 +3769,1713 @@ body.theme-modern[data-wmp-skin="wmp7"] .player-bar {
   background-size: auto, auto 100% !important;
   background-repeat: repeat-x !important;
 }
+
+/* ============================================================================
+   Real Extracted WMP Player Knobs & Transport Sprites (All 12 Themes)
+   ============================================================================ */
+body.has-wmp-skin .fluid-scrubber,
+body.has-wmp-skin .scrubber-row,
+body.has-wmp-skin .fs-scrubber-wrap,
+body.has-wmp-skin .volume-wrap,
+body.has-wmp-skin .fs-volume-wrap,
+body.has-wmp-skin .transport-row {
+  overflow: visible;
+}
+
+body.theme-itunes.has-wmp-skin .volume-wrap {
+  gap: 5px;
+  margin-right: 10px;
+}
+body.theme-itunes.has-wmp-skin .volume-wrap #volume-scrubber.fluid-scrubber.vol {
+  flex: 0 0 68px;
+  width: 68px;
+  min-width: 68px;
+}
+body.theme-itunes.has-wmp-skin .fluid-scrubber.vol .scrubber-track {
+  height: 5px;
+  background: color-mix(in srgb, var(--metal-text) 20%, rgba(0, 0, 0, 0.28));
+  border: 1px solid color-mix(in srgb, var(--wmp-border) 68%, transparent);
+  border-radius: 99px;
+}
+body.theme-itunes.has-wmp-skin .fluid-scrubber.vol .scrubber-fill {
+  display: block;
+  background: var(--accent);
+}
+body.has-wmp-skin.mini-player-mode .volume-wrap {
+  gap: 6px;
+  margin-right: 6px;
+}
+body.has-wmp-skin.mini-player-mode .fluid-scrubber.vol {
+  flex: 0 0 56px;
+  width: 56px;
+  min-width: 56px;
+}
+
+body.has-wmp-skin #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin #amp-vol-scrubber .scrubber-thumb {
+  width: 20px !important;
+  height: 20px !important;
+  background-color: transparent !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: translate(-50%, -50%) scale(1) !important;
+  z-index: 3;
+}
+body.has-wmp-skin #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin #amp-seek-scrubber .scrubber-thumb {
+  width: 19px !important;
+  height: 19px !important;
+  background-color: transparent !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: translate(-50%, -50%) scale(1) !important;
+  z-index: 3;
+}
+body.has-wmp-skin #amp-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin #amp-vol-scrubber .scrubber-thumb {
+  width: 16px !important;
+  height: 16px !important;
+}
+body.theme-itunes.has-wmp-skin #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin.mini-player-mode #seek-scrubber .scrubber-thumb {
+  width: 16px !important;
+  height: 16px !important;
+}
+body.has-wmp-skin.mini-player-mode #volume-scrubber .scrubber-thumb {
+  width: 18px !important;
+  height: 18px !important;
+}
+@media (max-width: 960px) {
+  body.theme-itunes.has-wmp-skin:not(.mini-player-mode) #volume-scrubber.fluid-scrubber.vol {
+    flex: 0 0 60px;
+    width: 60px;
+    min-width: 60px;
+  }
+  body.theme-itunes.has-wmp-skin:not(.mini-player-mode) #volume-scrubber .scrubber-thumb {
+    width: 18px !important;
+    height: 18px !important;
+  }
+}
+body.has-wmp-skin #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin #fs-seek-scrubber.is-scrubbing .scrubber-thumb {
+  transform: translate(-50%, -50%) scale(1.08) !important;
+}
+
+body.theme-itunes.has-wmp-skin .transport-row {
+  background: none !important;
+  filter: none !important;
+  width: auto;
+  min-width: 98px;
+  height: 42px;
+  gap: 4px;
+  margin-left: 42px;
+}
+body.has-wmp-skin.mini-player-mode .transport-row {
+  min-width: 88px;
+  gap: 2px;
+}
+body.has-wmp-skin .transport-btn svg,
+body.has-wmp-skin #btn-play-pause svg,
+body.has-wmp-skin #fs-prev svg,
+body.has-wmp-skin #fs-play svg,
+body.has-wmp-skin #fs-next svg,
+body.has-wmp-skin #amp-btn-prev svg,
+body.has-wmp-skin #amp-btn-play svg,
+body.has-wmp-skin #amp-btn-next svg {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+body.has-wmp-skin #btn-prev,
+body.has-wmp-skin #btn-next,
+body.has-wmp-skin #btn-play-pause,
+body.has-wmp-skin #fs-prev,
+body.has-wmp-skin #fs-next,
+body.has-wmp-skin #fs-play,
+body.has-wmp-skin #amp-btn-prev,
+body.has-wmp-skin #amp-btn-next,
+body.has-wmp-skin #amp-btn-play {
+  background-color: transparent !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  filter: none !important;
+}
+body.has-wmp-skin #fs-prev,
+body.has-wmp-skin #fs-next {
+  width: 44px !important;
+  height: 42px !important;
+}
+body.has-wmp-skin #fs-play {
+  width: 56px !important;
+  height: 56px !important;
+}
+body.has-wmp-skin #amp-btn-prev,
+body.has-wmp-skin #amp-btn-next {
+  width: 30px;
+  height: 28px;
+}
+body.has-wmp-skin #amp-btn-play {
+  width: 36px;
+  height: 34px;
+}
+body.theme-itunes.has-wmp-skin #btn-prev,
+body.theme-itunes.has-wmp-skin #btn-next {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+}
+body.theme-itunes.has-wmp-skin #btn-play-pause {
+  width: 34px;
+  height: 34px;
+  margin: 0 2px;
+}
+body.has-wmp-skin.mini-player-mode #btn-prev,
+body.has-wmp-skin.mini-player-mode #btn-next {
+  width: 25px;
+  height: 24px;
+}
+body.has-wmp-skin.mini-player-mode #btn-play-pause {
+  width: 30px;
+  height: 30px;
+  margin: 0 2px;
+}
+body.theme-modern.has-wmp-skin:not(.mini-player-mode) #btn-prev,
+body.theme-modern.has-wmp-skin:not(.mini-player-mode) #btn-next {
+  width: 32px;
+  height: 28px;
+}
+body.theme-modern.has-wmp-skin:not(.mini-player-mode) #btn-play-pause {
+  width: 38px;
+  height: 38px;
+}
+body.has-wmp-skin .transport-btn:disabled {
+  opacity: 0.45 !important;
+  filter: none !important;
+  background-position: center !important;
+}
+
+/* --- Atomic --- */
+body.has-wmp-skin[data-wmp-skin="atomic"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/atomic/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/atomic/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/atomic/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/atomic/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/atomic/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/atomic/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-prev { background-image: url("../icons/wmp/atomic/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/atomic/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/atomic/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-play { background-image: url("../icons/wmp/atomic/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-play:hover { background-image: url("../icons/wmp/atomic/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-play:active { background-image: url("../icons/wmp/atomic/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/atomic/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/atomic/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/atomic/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-next { background-image: url("../icons/wmp/atomic/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/atomic/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="atomic"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/atomic/controls/next_down.png") !important; }
+
+/* --- Bluesky --- */
+body.has-wmp-skin[data-wmp-skin="bluesky"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/bluesky/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/bluesky/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/bluesky/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/bluesky/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/bluesky/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/bluesky/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-prev { background-image: url("../icons/wmp/bluesky/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/bluesky/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/bluesky/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-play { background-image: url("../icons/wmp/bluesky/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-play:hover { background-image: url("../icons/wmp/bluesky/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-play:active { background-image: url("../icons/wmp/bluesky/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/bluesky/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/bluesky/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/bluesky/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-next { background-image: url("../icons/wmp/bluesky/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/bluesky/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="bluesky"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/bluesky/controls/next_down.png") !important; }
+
+/* --- Classic --- */
+body.has-wmp-skin[data-wmp-skin="classic"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/classic/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/classic/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/classic/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/classic/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/classic/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/classic/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-prev { background-image: url("../icons/wmp/classic/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/classic/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/classic/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-play { background-image: url("../icons/wmp/classic/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-play:hover { background-image: url("../icons/wmp/classic/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-play:active { background-image: url("../icons/wmp/classic/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/classic/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/classic/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/classic/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-next { background-image: url("../icons/wmp/classic/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/classic/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="classic"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/classic/controls/next_down.png") !important; }
+
+/* --- Compact --- */
+body.has-wmp-skin[data-wmp-skin="compact"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/compact/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/compact/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/compact/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/compact/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/compact/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/compact/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-prev { background-image: url("../icons/wmp/compact/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/compact/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/compact/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-play { background-image: url("../icons/wmp/compact/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-play:hover { background-image: url("../icons/wmp/compact/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-play:active { background-image: url("../icons/wmp/compact/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/compact/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/compact/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/compact/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-next { background-image: url("../icons/wmp/compact/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/compact/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="compact"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/compact/controls/next_down.png") !important; }
+
+/* --- Headspace --- */
+body.has-wmp-skin[data-wmp-skin="headspace"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/headspace/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/headspace/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/headspace/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/headspace/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/headspace/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/headspace/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-prev { background-image: url("../icons/wmp/headspace/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/headspace/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/headspace/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-play { background-image: url("../icons/wmp/headspace/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-play:hover { background-image: url("../icons/wmp/headspace/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-play:active { background-image: url("../icons/wmp/headspace/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/headspace/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/headspace/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/headspace/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-next { background-image: url("../icons/wmp/headspace/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/headspace/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="headspace"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/headspace/controls/next_down.png") !important; }
+
+/* --- Miniplayer --- */
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/miniplayer/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/miniplayer/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/miniplayer/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/miniplayer/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/miniplayer/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/miniplayer/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-prev { background-image: url("../icons/wmp/miniplayer/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/miniplayer/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/miniplayer/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-play { background-image: url("../icons/wmp/miniplayer/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-play:hover { background-image: url("../icons/wmp/miniplayer/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-play:active { background-image: url("../icons/wmp/miniplayer/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/miniplayer/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/miniplayer/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/miniplayer/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-next { background-image: url("../icons/wmp/miniplayer/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/miniplayer/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="miniplayer"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/miniplayer/controls/next_down.png") !important; }
+
+/* --- Optik --- */
+body.has-wmp-skin[data-wmp-skin="optik"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/optik/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/optik/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/optik/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/optik/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/optik/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/optik/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-prev { background-image: url("../icons/wmp/optik/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/optik/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/optik/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-play { background-image: url("../icons/wmp/optik/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-play:hover { background-image: url("../icons/wmp/optik/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-play:active { background-image: url("../icons/wmp/optik/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/optik/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/optik/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/optik/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-next { background-image: url("../icons/wmp/optik/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/optik/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="optik"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/optik/controls/next_down.png") !important; }
+
+/* --- Radio --- */
+body.has-wmp-skin[data-wmp-skin="radio"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/radio/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/radio/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/radio/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/radio/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/radio/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/radio/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-prev { background-image: url("../icons/wmp/radio/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/radio/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/radio/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-play { background-image: url("../icons/wmp/radio/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-play:hover { background-image: url("../icons/wmp/radio/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-play:active { background-image: url("../icons/wmp/radio/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/radio/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/radio/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/radio/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-next { background-image: url("../icons/wmp/radio/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/radio/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="radio"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/radio/controls/next_down.png") !important; }
+
+/* --- Roundlet --- */
+body.has-wmp-skin[data-wmp-skin="roundlet"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/roundlet/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/roundlet/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/roundlet/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/roundlet/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/roundlet/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/roundlet/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-prev { background-image: url("../icons/wmp/roundlet/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/roundlet/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/roundlet/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-play { background-image: url("../icons/wmp/roundlet/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-play:hover { background-image: url("../icons/wmp/roundlet/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-play:active { background-image: url("../icons/wmp/roundlet/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/roundlet/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/roundlet/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/roundlet/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-next { background-image: url("../icons/wmp/roundlet/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/roundlet/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="roundlet"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/roundlet/controls/next_down.png") !important; }
+
+/* --- Rusty --- */
+body.has-wmp-skin[data-wmp-skin="rusty"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/rusty/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/rusty/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/rusty/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/rusty/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/rusty/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/rusty/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-prev { background-image: url("../icons/wmp/rusty/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/rusty/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/rusty/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-play { background-image: url("../icons/wmp/rusty/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-play:hover { background-image: url("../icons/wmp/rusty/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-play:active { background-image: url("../icons/wmp/rusty/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/rusty/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/rusty/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/rusty/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-next { background-image: url("../icons/wmp/rusty/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/rusty/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="rusty"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/rusty/controls/next_down.png") !important; }
+
+/* --- Toothy --- */
+body.has-wmp-skin[data-wmp-skin="toothy"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/toothy/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/toothy/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/toothy/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/toothy/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/toothy/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/toothy/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-prev { background-image: url("../icons/wmp/toothy/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/toothy/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/toothy/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-play { background-image: url("../icons/wmp/toothy/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-play:hover { background-image: url("../icons/wmp/toothy/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-play:active { background-image: url("../icons/wmp/toothy/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/toothy/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/toothy/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/toothy/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-next { background-image: url("../icons/wmp/toothy/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/toothy/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="toothy"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/toothy/controls/next_down.png") !important; }
+
+/* --- Wmp7 --- */
+body.has-wmp-skin[data-wmp-skin="wmp7"] #volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-volume-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-vol-scrubber .scrubber-thumb { background-image: url("../icons/wmp/wmp7/controls/vol_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-volume-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-vol-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/wmp7/controls/vol_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-volume-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-volume-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-vol-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-vol-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/wmp7/controls/vol_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-seek-scrubber .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-seek-scrubber .scrubber-thumb { background-image: url("../icons/wmp/wmp7/controls/seek_knob.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-seek-scrubber:hover .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-seek-scrubber:hover .scrubber-thumb { background-image: url("../icons/wmp/wmp7/controls/seek_knob_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-seek-scrubber.is-scrubbing .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-seek-scrubber:active .scrubber-thumb,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-seek-scrubber.is-scrubbing .scrubber-thumb { background-image: url("../icons/wmp/wmp7/controls/seek_knob_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-prev,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-prev,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-prev { background-image: url("../icons/wmp/wmp7/controls/prev_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-prev:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-prev:hover:not(:disabled) { background-image: url("../icons/wmp/wmp7/controls/prev_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-prev:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-prev.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-prev:active:not(:disabled) { background-image: url("../icons/wmp/wmp7/controls/prev_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-play,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-play { background-image: url("../icons/wmp/wmp7/controls/play_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause:hover,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-play:hover,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-play:hover { background-image: url("../icons/wmp/wmp7/controls/play_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause:active,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause.is-pressed,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-play:active,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-play.is-pressed,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-play:active { background-image: url("../icons/wmp/wmp7/controls/play_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause.is-playing,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-play.is-playing,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-play.is-playing { background-image: url("../icons/wmp/wmp7/controls/pause_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-play.is-playing:hover,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-play.is-playing:hover { background-image: url("../icons/wmp/wmp7/controls/pause_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-play-pause.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-play.is-playing:active,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-play.is-playing.is-pressed,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-play.is-playing:active { background-image: url("../icons/wmp/wmp7/controls/pause_down.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-next,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-next,
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-next { background-image: url("../icons/wmp/wmp7/controls/next_up.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-next:hover:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-next:hover:not(:disabled) { background-image: url("../icons/wmp/wmp7/controls/next_hover.png") !important; }
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #btn-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-next:active:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #fs-next.is-pressed:not(:disabled),
+body.has-wmp-skin[data-wmp-skin="wmp7"] #amp-btn-next:active:not(:disabled) { background-image: url("../icons/wmp/wmp7/controls/next_down.png") !important; }
+
+/* ============================================================================
+   Apple Music Floating MiniPlayer (Compact / Queue / Live Lyrics)
+   ============================================================================ */
+.amp-mini {
+  display: none;
+}
+
+body.mini-player-mode #app-shell,
+body.mini-player-mode #fullscreen-overlay,
+body.mini-player-mode #fs-scrim,
+body.mini-player-mode #ambient-backdrop {
+  display: none !important;
+}
+
+body.mini-player-mode #apple-mini-player {
+  display: flex !important;
+  flex-direction: column;
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+  overflow: hidden;
+  background: linear-gradient(155deg, #271b22 0%, #16161c 100%);
+  color: #ffffff;
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  user-select: none;
+}
+
+.amp-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.amp-bg-img {
+  position: absolute;
+  inset: -24%;
+  width: 148%;
+  height: 148%;
+  object-fit: cover;
+  filter: blur(24px) saturate(158%) brightness(0.56);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.amp-bg-img.has-art {
+  opacity: 1;
+}
+
+.amp-bg-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 16, 20, 0.22) 0%, rgba(12, 12, 16, 0.42) 55%, rgba(8, 8, 12, 0.68) 100%);
+}
+
+.amp-header {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 12px 6px 14px;
+  min-height: 76px;
+  flex-shrink: 0;
+}
+
+.amp-cover-slot {
+  width: 54px;
+  height: 54px;
+  border-radius: 7px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+.amp-cover-slot .cover-frame,
+.amp-cover-slot img,
+.amp-cover-slot video,
+.amp-cover-slot canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 7px;
+}
+
+.amp-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-top: 10px;
+  padding-right: 16px;
+}
+
+.amp-title-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 100%;
+}
+
+.amp-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.015em;
+}
+
+.amp-explicit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.28);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.62rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.amp-explicit.hidden {
+  display: none;
+}
+
+.amp-sub {
+  margin-top: 2px;
+  max-width: 100%;
+  font-size: 0.84rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.amp-win-controls {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+}
+
+.amp-win-btn {
+  width: 24px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.amp-win-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.amp-win-btn.close:hover {
+  background: rgba(232, 17, 35, 0.85);
+  color: #ffffff;
+}
+
+/* Expandable Drawer */
+.amp-drawer {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 14px 4px;
+  overflow: hidden;
+}
+
+.amp-drawer.hidden {
+  display: none;
+}
+
+.amp-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.amp-pane.hidden {
+  display: none;
+}
+
+.amp-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: rgba(0, 0, 0, 0.34);
+  border-radius: 8px;
+  padding: 2px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+
+.amp-seg-btn {
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.amp-seg-btn.active {
+  background: #070709;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.amp-q-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+}
+
+.amp-q-scroll.hidden {
+  display: none;
+}
+
+.amp-q-scroll::-webkit-scrollbar,
+.amp-lyrics-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.amp-q-scroll::-webkit-scrollbar-track,
+.amp-lyrics-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.amp-q-scroll::-webkit-scrollbar-thumb,
+.amp-lyrics-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 99px;
+}
+
+.amp-q-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 2px 0 8px;
+}
+
+.amp-q-heading {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.amp-q-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.amp-q-clear-btn {
+  border: none;
+  background: transparent;
+  color: #ff453a;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.amp-q-clear-btn:hover {
+  opacity: 0.82;
+}
+
+.amp-infinity-pill {
+  width: 34px;
+  height: 22px;
+  border-radius: 6px;
+  border: none;
+  background: rgba(255, 255, 255, 0.24);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 1rem;
+  line-height: 1;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.1s ease;
+}
+
+.amp-infinity-pill.active {
+  background: rgba(255, 255, 255, 0.92);
+  color: #141418;
+}
+
+.amp-track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.amp-q-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.amp-q-row:hover {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.amp-q-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.amp-q-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.amp-q-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.amp-q-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.amp-q-sub {
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.68);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.amp-q-dur {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.68);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.amp-q-empty {
+  padding: 16px 8px;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.6);
+  text-align: center;
+}
+
+.amp-autoplay-block {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.amp-autoplay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.amp-autoplay-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.amp-autoplay-sub {
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.68);
+  margin-top: 1px;
+}
+
+/* MiniPlayer Synced Lyrics */
+.amp-lyrics-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 6px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.amp-lyric-line {
+  font-family: var(--font-classic-lyrics, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-size: 1.48rem;
+  line-height: 1.24;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.34);
+  cursor: pointer;
+  transition: color 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
+}
+
+.amp-lyric-line:hover {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.amp-lyric-line.active {
+  color: #ffffff;
+}
+
+.amp-lyric-line.is-plain {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 1.15rem;
+  cursor: default;
+}
+
+.amp-lyrics-empty {
+  margin: auto 0;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 0.88rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Footer Scrubber & Controls */
+.amp-footer {
+  position: relative;
+  z-index: 4;
+  padding: 4px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.amp-scrubber-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.amp-time {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+  font-variant-numeric: tabular-nums;
+  min-width: 30px;
+}
+
+.amp-time-rem {
+  text-align: right;
+  min-width: 36px;
+}
+
+.amp-scrubber {
+  flex: 1 1 auto;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  position: relative;
+  cursor: pointer;
+}
+
+.amp-scrubber .scrubber-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+
+.amp-scrubber .scrubber-fill {
+  height: 100%;
+  width: 0%;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 99px;
+}
+
+.amp-scrubber .scrubber-thumb {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.amp-controls-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.amp-ctrl-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+}
+
+.amp-ctrl-center {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-self: center;
+}
+
+.amp-ctrl-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: end;
+}
+
+.amp-icon-btn,
+.amp-transport-btn {
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.amp-icon-btn {
+  width: 34px;
+  height: 30px;
+}
+
+.amp-transport-btn {
+  width: 34px;
+  height: 34px;
+  color: #ffffff;
+}
+
+.amp-transport-btn.play {
+  width: 38px;
+  height: 36px;
+}
+
+.amp-icon-btn:hover,
+.amp-transport-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.amp-icon-btn:active,
+.amp-transport-btn:active {
+  transform: scale(0.92);
+}
+
+.amp-mode-btn.active {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.amp-popover {
+  position: absolute;
+  bottom: 50px;
+  background: rgba(30, 30, 36, 0.92);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  z-index: 12;
+}
+
+.amp-popover.hidden {
+  display: none;
+}
+
+.amp-vol-popover {
+  left: 12px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.amp-vol-scrubber {
+  flex: 0 0 104px;
+  width: 104px;
+  height: 16px;
+}
+
+.amp-more-menu {
+  left: 46px;
+  min-width: 168px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.amp-menu-item {
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 0.8rem;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.amp-menu-item:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.amp-menu-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.12);
+  margin: 2px 4px;
+}
+
 
 
 

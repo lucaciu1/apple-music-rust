@@ -72,6 +72,19 @@ impl Default for AppleSession {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SpotifySession {
+    pub client_id: String,
+    pub access_token: Option<String>,
+    pub refresh_token: Option<String>,
+    pub expires_at: u64,
+    pub user_name: String,
+    pub product: String,
+    pub country: String,
+    pub has_spotify_auth: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CustomFontEntry {
@@ -209,6 +222,8 @@ pub struct PersistedStore {
     #[serde(default)]
     pub pinned_albums: Vec<String>,
     pub session: AppleSession,
+    #[serde(default)]
+    pub spotify_session: SpotifySession,
     pub settings: AppSettings,
 }
 
@@ -277,6 +292,15 @@ pub struct AddAlbumResult {
     pub tracks: Vec<Track>,
     pub added_count: usize,
     pub cloud_synced: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoveAlbumResult {
+    pub tracks: Vec<Track>,
+    pub pinned_albums: Vec<String>,
+    pub favorites: Vec<String>,
+    pub removed_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

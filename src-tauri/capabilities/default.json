@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default permissions for Apple Music Rust",
-  "windows": ["main"],
+  "windows": ["main", "miniplayer"],
   "permissions": [
     "core:default",
     "core:window:allow-minimize",

@@ -14,6 +14,10 @@ class CoverShaderEngine {
     this.freqData = null;
     this.energy = { bass: 0.18, mid: 0.15, high: 0.12, pulse: 0.15 };
     this.isPlaying = false;
+    this.externalTelemetry = null;
+    this.externalTelemetryAt = 0;
+    this.telemetryInFlight = false;
+    this.lastTelemetryPollMs = 0;
     this.boundEls = new WeakSet();
     this.connectedEls = new WeakSet();
     this.deckList = [];
@@ -49,8 +53,8 @@ class CoverShaderEngine {
         if (!this.audioCtx) {
           this.audioCtx = new AudioCtx();
           this.analyser = this.audioCtx.createAnalyser();
-          this.analyser.fftSize = 256;
-          this.analyser.smoothingTimeConstant = 0.78;
+          this.analyser.fftSize = 1024;
+          this.analyser.smoothingTimeConstant = 0.25;
           this.analyser.connect(this.audioCtx.destination);
           this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
         } else if (this.audioCtx.state === 'suspended') {
@@ -79,37 +83,114 @@ class CoverShaderEngine {
     audioEl.addEventListener('ended', syncPlayingState);
   }
 
+  setPlaying(playing) {
+    const next = !!playing;
+    if (this.isPlaying !== next) {
+      this.isPlaying = next;
+      if (next && this.instances.size > 0) this.ensureLoop();
+    }
+  }
+
+  setExternalTelemetry(telemetry, nowMs = performance.now()) {
+    if (!telemetry) return;
+    this.externalTelemetry = telemetry;
+    this.externalTelemetryAt = nowMs;
+  }
+
+  pollTelemetry(nowMs) {
+    if (this.telemetryInFlight || nowMs - this.lastTelemetryPollMs < 28) return;
+    const invokeFn = window.__TAURI__?.core?.invoke;
+    if (typeof invokeFn !== 'function') return;
+    this.telemetryInFlight = true;
+    this.lastTelemetryPollMs = nowMs;
+    invokeFn('get_audio_telemetry')
+      .then((res) => {
+        if (res) {
+          this.externalTelemetry = res;
+          this.externalTelemetryAt = performance.now();
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.telemetryInFlight = false;
+      });
+  }
+
   updateEnergy(timeSec, dt = 0.016) {
     let bass = 0;
     let mid = 0;
     let high = 0;
+    let usedLive = false;
 
     if (this.analyser && this.freqData && this.isPlaying) {
       try {
         this.analyser.getByteFrequencyData(this.freqData);
         const n = this.freqData.length;
-        for (let i = 0; i < n; i++) {
+        const sr = this.audioCtx?.sampleRate || 48000;
+        const hzPerBin = sr / (this.analyser.fftSize || 1024);
+        const b0 = Math.max(1, Math.floor(35 / hzPerBin));
+        const b1 = Math.min(n - 1, Math.max(b0, Math.ceil(165 / hzPerBin)));
+        const m0 = Math.min(n - 1, b1 + 1);
+        const m1 = Math.min(n - 1, Math.max(m0, Math.ceil(2200 / hzPerBin)));
+        const h0 = Math.min(n - 1, m1 + 1);
+        const h1 = Math.min(n - 1, Math.max(h0, Math.ceil(14000 / hzPerBin)));
+
+        let sum = 0;
+        let bAvg = 0;
+        let bPeak = 0;
+        for (let i = b0; i <= b1; i++) {
           const v = this.freqData[i] / 255;
-          if (i < 8) bass += v;
-          else if (i < 36) mid += v;
-          else high += v;
+          bAvg += v;
+          if (v > bPeak) bPeak = v;
+          sum += v;
         }
-        bass /= 8;
-        mid /= 28;
-        high /= Math.max(1, n - 36);
+        bass = (bAvg / Math.max(1, b1 - b0 + 1)) * 0.45 + bPeak * 0.55;
+
+        let mAvg = 0;
+        let mPeak = 0;
+        for (let i = m0; i <= m1; i++) {
+          const v = this.freqData[i] / 255;
+          mAvg += v;
+          if (v > mPeak) mPeak = v;
+          sum += v;
+        }
+        mid = (mAvg / Math.max(1, m1 - m0 + 1)) * 0.55 + mPeak * 0.45;
+
+        let hAvg = 0;
+        let hPeak = 0;
+        for (let i = h0; i <= h1; i++) {
+          const v = this.freqData[i] / 255;
+          hAvg += v;
+          if (v > hPeak) hPeak = v;
+          sum += v;
+        }
+        high = (hAvg / Math.max(1, h1 - h0 + 1)) * 0.55 + hPeak * 0.45;
+        if (sum > 0.15) usedLive = true;
       } catch (_) {}
     }
 
-    // Smooth fallback envelope when playing CORS-restricted stream or idle preview
-    if (bass + mid + high < 0.02) {
-      const rate = this.isPlaying ? 3.2 : 1.1;
-      const amp = this.isPlaying ? 0.55 : 0.2;
-      bass = (0.5 + 0.5 * Math.sin(timeSec * rate)) * amp;
-      mid = (0.5 + 0.5 * Math.cos(timeSec * rate * 0.7 + 1.1)) * amp * 0.85;
-      high = (0.5 + 0.5 * Math.sin(timeSec * rate * 1.4 + 2.2)) * amp * 0.7;
+    if (!usedLive && this.isPlaying) {
+      const nowMs = performance.now();
+      if (!window.itunesVisualizer?.activeHost && this.instances.size > 0) {
+        this.pollTelemetry(nowMs);
+      }
+      if (this.externalTelemetry && nowMs - this.externalTelemetryAt < 350 && this.externalTelemetry.activeSignal) {
+        bass = this.externalTelemetry.bass || 0;
+        mid = this.externalTelemetry.mid || 0;
+        high = this.externalTelemetry.high || 0;
+        usedLive = true;
+      }
     }
 
-    const alpha = 1 - Math.pow(0.75, Math.min(0.05, Math.max(0.0005, dt)) * 60);
+    // Gentle idle ambient breathing when paused or completely silent (no off-tempo beat pulse)
+    if (!usedLive) {
+      const amp = this.isPlaying ? 0.14 : 0.08;
+      bass = (0.5 + 0.35 * Math.sin(timeSec * 0.85)) * amp;
+      mid = (0.5 + 0.35 * Math.cos(timeSec * 0.65 + 1.1)) * amp * 0.85;
+      high = (0.5 + 0.35 * Math.sin(timeSec * 1.1 + 2.2)) * amp * 0.7;
+    }
+
+    const alpha = 1 - Math.pow(0.65, Math.min(0.05, Math.max(0.0005, dt)) * 60);
     this.energy.bass += (bass - this.energy.bass) * alpha;
     this.energy.mid += (mid - this.energy.mid) * alpha;
     this.energy.high += (high - this.energy.high) * alpha;
@@ -153,15 +234,15 @@ class CoverShaderEngine {
         this.rafId = null;
         return;
       }
-      // Keep CPU/GPU light: ~30fps while playing, ~8fps when paused/idle
-      const minInterval = this.isPlaying ? 32 : 120;
-      if (this.lastDrawMs && (nowMs - this.lastDrawMs) < minInterval) {
+      // Stop rAF completely when paused after rendering calm state; cap at ~28fps when playing
+      const minInterval = this.isPlaying ? 34 : 0;
+      if (minInterval > 0 && this.lastDrawMs && (nowMs - this.lastDrawMs) < minInterval) {
         this.rafId = requestAnimationFrame(tick);
         return;
       }
       this.lastDrawMs = nowMs;
 
-      const dt = this.lastFrameMs ? Math.min(0.05, (nowMs - this.lastFrameMs) / 1000) : 0.032;
+      const dt = this.lastFrameMs ? Math.min(0.05, (nowMs - this.lastFrameMs) / 1000) : 0.034;
       this.lastFrameMs = nowMs;
 
       const t = nowMs * 0.001;
@@ -180,6 +261,10 @@ class CoverShaderEngine {
         this.renderOne(canvas, st, t);
       }
 
+      if (!this.isPlaying) {
+        this.rafId = null;
+        return;
+      }
       this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
@@ -189,7 +274,7 @@ class CoverShaderEngine {
     const cssW = st.cachedWidth || canvas.clientWidth;
     if (cssW < 8) return;
     st.cachedWidth = cssW;
-    const targetSize = Math.min(280, Math.round(cssW * Math.min(window.devicePixelRatio || 1, 1.25)));
+    const targetSize = Math.min(180, Math.round(cssW));
     if (canvas.width !== targetSize || canvas.height !== targetSize) {
       canvas.width = targetSize;
       canvas.height = targetSize;

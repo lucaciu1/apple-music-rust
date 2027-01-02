@@ -1,6 +1,6 @@
 use crate::models::{
     AiLyricsCacheEntry, AnimatedCoverRule, AppSettings, AppleSession, CustomFontEntry,
-    PersistedStore, Playlist, Track,
+    PersistedStore, Playlist, SpotifySession, Track,
 };
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -291,6 +291,15 @@ impl AppState {
         Ok(session)
     }
 
+    pub fn update_spotify_session(&self, session: SpotifySession) -> Result<SpotifySession, String> {
+        {
+            let mut guard = self.store.lock().map_err(|e| e.to_string())?;
+            guard.spotify_session = session.clone();
+        }
+        self.save()?;
+        Ok(session)
+    }
+
     pub fn update_settings(&self, settings: AppSettings) -> Result<AppSettings, String> {
         {
             let mut guard = self.store.lock().map_err(|e| e.to_string())?;
@@ -341,6 +350,94 @@ impl AppState {
         }
         self.save()?;
         Ok(remaining)
+    }
+
+    pub fn remove_library_album(
+        &self,
+        album_key: &str,
+        group_key: &str,
+        title: &str,
+        artist: &str,
+    ) -> Result<(Vec<Track>, Vec<String>, Vec<String>, usize), String> {
+        let extract_primary = |raw: &str| -> String {
+            let low = raw.trim().to_ascii_lowercase();
+            let mut best = low.as_str();
+            for sep in [" feat.", " ft.", " featuring ", ",", ";", " & ", " x "] {
+                if let Some(idx) = best.find(sep) {
+                    best = best[..idx].trim();
+                }
+            }
+            best.to_string()
+        };
+        let norm_title = title.trim().to_ascii_lowercase();
+        let norm_artist = extract_primary(artist);
+
+        let (remaining, pinned, favs, removed_count, orphan_paths) = {
+            let mut guard = self.store.lock().map_err(|e| e.to_string())?;
+            let mut removed_ids = std::collections::HashSet::new();
+            let mut candidate_paths = Vec::new();
+
+            guard.tracks.retain(|t| {
+                let t_ak = if t.album_key.is_empty() {
+                    crate::models::normalize_key(&t.artist, &t.album)
+                } else {
+                    t.album_key.clone()
+                };
+                let t_primary = extract_primary(&t.artist);
+                let t_gk = crate::models::normalize_key(&t_primary, &t.album);
+                let same_key = (!album_key.is_empty() && t_ak == album_key)
+                    || (!group_key.is_empty() && t_gk == group_key);
+                let same_title_artist = !norm_title.is_empty()
+                    && t.album.trim().eq_ignore_ascii_case(&norm_title)
+                    && (norm_artist.is_empty()
+                        || t_primary == norm_artist
+                        || t.artist.to_ascii_lowercase().contains(&norm_artist)
+                        || norm_artist.contains(&t_primary));
+
+                if same_key || same_title_artist {
+                    removed_ids.insert(t.id.clone());
+                    if let Some(ref p) = t.audio_path {
+                        candidate_paths.push(p.clone());
+                    }
+                    false
+                } else {
+                    true
+                }
+            });
+
+            let count = removed_ids.len();
+            if count > 0 {
+                guard.favorites.retain(|id| !removed_ids.contains(id));
+                for pl in &mut guard.playlists {
+                    pl.track_ids.retain(|id| !removed_ids.contains(id));
+                }
+            }
+            guard.pinned_albums.retain(|k| {
+                (album_key.is_empty() || k != album_key) && (group_key.is_empty() || k != group_key)
+            });
+
+            let orphans: Vec<String> = candidate_paths
+                .into_iter()
+                .filter(|p| !guard.tracks.iter().any(|t| t.audio_path.as_deref() == Some(p.as_str())))
+                .collect();
+
+            (
+                guard.tracks.clone(),
+                guard.pinned_albums.clone(),
+                guard.favorites.clone(),
+                count,
+                orphans,
+            )
+        };
+
+        for p_str in orphan_paths {
+            let p = Path::new(&p_str);
+            if p.starts_with(&self.uploads_dir) && p.exists() {
+                let _ = fs::remove_file(p);
+            }
+        }
+        self.save()?;
+        Ok((remaining, pinned, favs, removed_count))
     }
 
     pub fn import_font_file(
@@ -664,6 +761,59 @@ mod tests {
         assert!(after_del.custom_fonts.is_empty());
         assert_eq!(after_del.active_ui_font, None);
         assert!(!Path::new(&font.file_path).exists());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_remove_library_album_cleans_tracks_favorites_and_pins() {
+        let tmp = std::env::temp_dir().join(format!("am_rust_rm_alb_{}", uuid::Uuid::new_v4()));
+        let state = AppState::new(tmp.clone()).expect("create AppState");
+
+        let mk = |id: &str, alb: &str, key: &str| Track {
+            id: id.to_string(),
+            title: format!("Track {}", id),
+            artist: "Nine Vicious".to_string(),
+            album: alb.to_string(),
+            duration: 120,
+            source_type: "catalog".to_string(),
+            audio_path: None,
+            preview_url: None,
+            artwork_path: None,
+            artwork_url: None,
+            remote_id: Some(id.to_string()),
+            explicit: false,
+            track_number: Some(1),
+            album_key: key.to_string(),
+            track_key: format!("nine vicious::track {}", id),
+            added_at: None,
+        };
+
+        state
+            .merge_tracks(vec![
+                mk("a1", "B4FN - EP", "nine vicious::b4fn - ep"),
+                mk("a2", "B4FN - EP", "nine vicious::b4fn - ep"),
+                mk("b1", "Other Album", "nine vicious::other album"),
+            ])
+            .expect("merge tracks");
+        state.toggle_favorite("a1", None).expect("fav a1");
+        state.toggle_favorite("b1", None).expect("fav b1");
+        state.toggle_pin_album("nine vicious::b4fn - ep").expect("pin");
+
+        let (rem, pins, favs, count) = state
+            .remove_library_album(
+                "nine vicious::b4fn - ep",
+                "nine vicious::b4fn - ep",
+                "B4FN - EP",
+                "Nine Vicious",
+            )
+            .expect("remove album");
+
+        assert_eq!(count, 2);
+        assert_eq!(rem.len(), 1);
+        assert_eq!(rem[0].id, "b1");
+        assert!(pins.is_empty());
+        assert_eq!(favs, vec!["b1".to_string()]);
 
         let _ = fs::remove_dir_all(&tmp);
     }
